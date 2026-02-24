@@ -200,7 +200,7 @@ const onSubmit = () => {
             >
               <!-- 👉 category -->
               <VWindowItem>
-                <AppTextField
+                <VTextField
                   label="Application Name"
                   placeholder="Application Name"
                 />
@@ -289,7 +289,7 @@ const onSubmit = () => {
 
               <!-- 👉 Database Engine -->
               <VWindowItem>
-                <AppTextField
+                <VTextField
                   label="Database Name"
                   placeholder="UserDB"
                 />
@@ -342,7 +342,7 @@ const onSubmit = () => {
                 <VForm>
                   <VRow>
                     <VCol cols="12">
-                      <AppTextField
+                      <VTextField
                         v-model="createAppData.cardNumber"
                         label="Card Number"
                         placeholder="1234 1234 1234 1234"
@@ -354,7 +354,7 @@ const onSubmit = () => {
                       cols="12"
                       md="6"
                     >
-                      <AppTextField
+                      <VTextField
                         v-model="createAppData.cardName"
                         label="Name on Card"
                         placeholder="John Doe"
@@ -365,7 +365,7 @@ const onSubmit = () => {
                       cols="6"
                       md="3"
                     >
-                      <AppTextField
+                      <VTextField
                         v-model="createAppData.cardExpiry"
                         label="Expiry"
                         placeholder="MM/YY"
@@ -376,7 +376,7 @@ const onSubmit = () => {
                       cols="6"
                       md="3"
                     >
-                      <AppTextField
+                      <VTextField
                         v-model="createAppData.cardCvv"
                         label="CVV"
                         placeholder="123"

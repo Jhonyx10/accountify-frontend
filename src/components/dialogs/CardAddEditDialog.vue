@@ -72,7 +72,7 @@ const dialogModelValueUpdate = (val: boolean) => {
           <VRow>
             <!-- 👉 Card Number -->
             <VCol cols="12">
-              <AppTextField
+              <VTextField
                 v-model="cardDetails.number"
                 label="Card Number"
                 placeholder="1356 3215 6548 7898"
@@ -85,7 +85,7 @@ const dialogModelValueUpdate = (val: boolean) => {
               cols="12"
               md="6"
             >
-              <AppTextField
+              <VTextField
                 v-model="cardDetails.name"
                 label="Name"
                 placeholder="John Doe"
@@ -97,7 +97,7 @@ const dialogModelValueUpdate = (val: boolean) => {
               cols="12"
               md="3"
             >
-              <AppTextField
+              <VTextField
                 v-model="cardDetails.expiry"
                 label="Expiry Date"
                 placeholder="MM/YY"
@@ -109,7 +109,7 @@ const dialogModelValueUpdate = (val: boolean) => {
               cols="12"
               md="3"
             >
-              <AppTextField
+              <VTextField
                 v-model="cardDetails.cvv"
                 type="number"
                 label="CVV Code"

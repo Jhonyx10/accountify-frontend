@@ -65,7 +65,7 @@ watch(() => props, () => {
 
           <!-- 👉 Role name -->
           <div class="d-flex gap-4 mb-6 flex-wrap flex-column flex-sm-row">
-            <AppTextField
+            <VTextField
               v-model="currentPermissionName"
               placeholder="Enter Permission Name"
             />

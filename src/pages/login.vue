@@ -98,7 +98,7 @@ const authThemeMask = useGenerateImageVariant(authV2MaskLight, authV2MaskDark)
             <VRow>
               <!-- email -->
               <VCol cols="12">
-                <AppTextField
+                <VTextField
                   v-model="form.email"
                   autofocus
                   label="Email or Username"
@@ -109,7 +109,7 @@ const authThemeMask = useGenerateImageVariant(authV2MaskLight, authV2MaskDark)
 
               <!-- password -->
               <VCol cols="12">
-                <AppTextField
+                <VTextField
                   v-model="form.password"
                   label="Password"
                   placeholder="············"

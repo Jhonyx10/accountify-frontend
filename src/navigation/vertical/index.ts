@@ -1,12 +1,323 @@
 export default [
+  // Dashboard
   {
-    title: 'Home',
-    to: { name: 'root' },
-    icon: { icon: 'tabler-smart-home' },
+    title: "Dashboard",
+    to: { path: "/" },
+    icon: { icon: "tabler-home" },
   },
+
+  // Staff (for company users)
   {
-    title: 'Second page',
-    to: { name: 'second-page' },
-    icon: { icon: 'tabler-file' },
+    title: "Staff",
+    icon: { icon: "tabler-users" },
+    children: [
+      {
+        title: "User",
+        to: { path: "/users" },
+      },
+      {
+        title: "Role",
+        to: { path: "/roles" },
+      },
+    ],
   },
-]
+
+  // Companies (for super admin)
+  {
+    title: "Companies",
+    to: { path: "/companies" },
+    icon: { icon: "tabler-users" },
+  },
+
+  // Product & Services
+  {
+    title: "Product & Services",
+    to: { path: "/products" },
+    icon: { icon: "tabler-shopping-cart" },
+  },
+
+  // Product Stock
+  {
+    title: "Product Stock",
+    to: { path: "/product-stock" },
+    icon: { icon: "tabler-box" },
+  },
+
+  // Customer
+  {
+    title: "Customer",
+    to: { path: "/customers" },
+    icon: { icon: "tabler-user-plus" },
+  },
+
+  // Vendor
+  {
+    title: "Vendor",
+    to: { path: "/vendors" },
+    icon: { icon: "tabler-note" },
+  },
+
+  // Presale
+  {
+    title: "Presale",
+    icon: { icon: "tabler-file-certificate" },
+    children: [
+      {
+        title: "Proposal",
+        to: { path: "/proposals" },
+      },
+      {
+        title: "Retainers",
+        to: { path: "/retainers" },
+      },
+    ],
+  },
+
+  // Banking
+  {
+    title: "Banking",
+    icon: { icon: "tabler-building-bank" },
+    children: [
+      {
+        title: "Account",
+        to: { path: "/bank-accounts" },
+      },
+      {
+        title: "Transfer",
+        to: { path: "/transfers" },
+      },
+    ],
+  },
+
+  // Income
+  {
+    title: "Income",
+    icon: { icon: "tabler-file-invoice" },
+    children: [
+      {
+        title: "Invoice",
+        to: { path: "/invoices" },
+      },
+      {
+        title: "Revenue",
+        to: { path: "/revenues" },
+      },
+      {
+        title: "Credit Note",
+        to: { path: "/credit-notes" },
+      },
+    ],
+  },
+
+  // Expense
+  {
+    title: "Expense",
+    icon: { icon: "tabler-report-money" },
+    children: [
+      {
+        title: "Bill",
+        to: { path: "/bills" },
+      },
+      {
+        title: "Payment",
+        to: { path: "/payments" },
+      },
+      {
+        title: "Debit Note",
+        to: { path: "/debit-notes" },
+      },
+    ],
+  },
+
+  // Double Entry
+  {
+    title: "Double Entry",
+    icon: { icon: "tabler-scale" },
+    children: [
+      {
+        title: "Chart of Accounts",
+        to: { path: "/chart-of-accounts" },
+      },
+      {
+        title: "Journal Entry",
+        to: { path: "/journal-entries" },
+      },
+      {
+        title: "Write Checks",
+        to: { path: "/write-checks" },
+      },
+      {
+        title: "Ledger Summary",
+        to: { path: "/reports/ledger-summary" },
+      },
+      {
+        title: "Balance Sheet",
+        to: { path: "/reports/balance-sheet" },
+      },
+      {
+        title: "Trial Balance",
+        to: { path: "/reports/trial-balance" },
+      },
+    ],
+  },
+
+  // Budget Planner
+  {
+    title: "Budget Planner",
+    to: { path: "/budgets" },
+    icon: { icon: "tabler-businessplan" },
+  },
+
+  // Contract
+  {
+    title: "Contract",
+    to: { path: "/contracts" },
+    icon: { icon: "tabler-device-floppy" },
+  },
+
+  // Assets
+  {
+    title: "Assets",
+    to: { path: "/assets" },
+    icon: { icon: "tabler-calculator" },
+  },
+
+  // Plan (super admin only)
+  {
+    title: "Plan",
+    to: { path: "/plans" },
+    icon: { icon: "tabler-trophy" },
+  },
+
+  // Plan Request (super admin only)
+  {
+    title: "Plan Request",
+    to: { path: "/plan-requests" },
+    icon: { icon: "tabler-arrow-up-right-circle" },
+  },
+
+  // Coupon (super admin only)
+  {
+    title: "Coupon",
+    to: { path: "/coupons" },
+    icon: { icon: "tabler-gift" },
+  },
+
+  // Order (super admin only)
+  {
+    title: "Order",
+    to: { path: "/orders" },
+    icon: { icon: "tabler-shopping-cart-plus" },
+  },
+
+  // Email Template (super admin only)
+  {
+    title: "Email Template",
+    to: { path: "/email-templates" },
+    icon: { icon: "tabler-template" },
+  },
+
+  // Notification Template (company only)
+  {
+    title: "Notification Template",
+    to: { path: "/notification-templates" },
+    icon: { icon: "tabler-bell" },
+  },
+
+  // Report
+  {
+    title: "Report",
+    icon: { icon: "tabler-chart-line" },
+    children: [
+      {
+        title: "Transaction",
+        to: { path: "/transactions" },
+      },
+      {
+        title: "Account Statement",
+        to: { path: "/reports/account-statement" },
+      },
+      {
+        title: "Income Summary",
+        to: { path: "/reports/income-summary" },
+      },
+      {
+        title: "Expense Summary",
+        to: { path: "/reports/expense-summary" },
+      },
+      {
+        title: "Income VS Expense",
+        to: { path: "/reports/income-vs-expense" },
+      },
+      {
+        title: "Tax Summary",
+        to: { path: "/reports/tax-summary" },
+      },
+      {
+        title: "Cash Flow",
+        to: { path: "/reports/cash-flow" },
+      },
+      {
+        title: "Invoice Summary",
+        to: { path: "/reports/invoice-summary" },
+      },
+      {
+        title: "Bill Summary",
+        to: { path: "/reports/bill-summary" },
+      },
+      {
+        title: "Product Stock",
+        to: { path: "/reports/product-stock" },
+      },
+    ],
+  },
+
+  // Constant
+  {
+    title: "Constant",
+    icon: { icon: "tabler-chart-arcs" },
+    children: [
+      {
+        title: "Taxes",
+        to: { path: "/taxes" },
+      },
+      {
+        title: "Category",
+        to: { path: "/categories" },
+      },
+      {
+        title: "Unit",
+        to: { path: "/units" },
+      },
+      {
+        title: "Custom Field",
+        to: { path: "/custom-fields" },
+      },
+      {
+        title: "Contract Type",
+        to: { path: "/contract-types" },
+      },
+    ],
+  },
+
+  // Landing Page (super admin only)
+  {
+    title: "Landing Page",
+    to: { path: "/landing-page" },
+    icon: { icon: "tabler-license" },
+  },
+
+  // Referral Program
+  {
+    title: "Referral Program",
+    to: { path: "/referral-program" },
+    icon: { icon: "tabler-discount-2" },
+  },
+
+  // Settings
+  {
+    title: "Settings",
+    to: { path: "/settings" },
+    icon: { icon: "tabler-settings" },
+  },
+];

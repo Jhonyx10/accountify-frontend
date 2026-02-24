@@ -65,7 +65,7 @@ const resetAuthCode = () => {
           color="warning"
         />
         <VForm @submit.prevent="() => {}">
-          <AppTextField
+          <VTextField
             v-model="authCode"
             name="auth-code"
             label="Enter Authentication Code"

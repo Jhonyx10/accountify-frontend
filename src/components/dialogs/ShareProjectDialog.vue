@@ -103,7 +103,7 @@ const membersList: Member[] = [
           Share project with a team members
         </p>
 
-        <AppAutocomplete
+        <VAutocomplete
           label="Add Members"
           :items="membersList"
           item-title="name"
@@ -120,7 +120,7 @@ const membersList: Member[] = [
               </template>
             </VListItem>
           </template>
-        </AppAutocomplete>
+        </VAutocomplete>
 
         <h5 class="text-h5 mb-4 mt-6">
           8 Members

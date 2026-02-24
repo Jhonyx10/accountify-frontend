@@ -43,7 +43,7 @@ const props = withDefaults(defineProps<Props>(), {
         </p>
         <!-- 👉 Search Input -->
         <div>
-          <AppTextField
+          <VTextField
             v-bind="$attrs"
             class="search-header-input mx-auto my-4"
             :placeholder="props.placeholder"

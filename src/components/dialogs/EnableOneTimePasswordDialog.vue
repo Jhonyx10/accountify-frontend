@@ -49,7 +49,7 @@ const dialogModelValueUpdate = (val: boolean) => {
         </p>
 
         <VForm @submit.prevent="() => {}">
-          <AppTextField
+          <VTextField
             v-model="phoneNumber"
             name="mobile"
             label="Phone Number"

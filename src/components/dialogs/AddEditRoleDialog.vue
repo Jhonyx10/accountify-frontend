@@ -190,7 +190,7 @@ const onReset = () => {
         <!-- 👉 Form -->
         <VForm ref="refPermissionForm">
           <!-- 👉 Role name -->
-          <AppTextField
+          <VTextField
             v-model="role"
             label="Role Name"
             placeholder="Enter Role Name"

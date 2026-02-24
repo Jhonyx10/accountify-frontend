@@ -13,9 +13,9 @@ const colorVariables = (themeColors: ThemeInstance['themes']['value']['colors'])
 
 export const getScatterChartConfig = (themeColors: ThemeInstance['themes']['value']['colors']) => {
   const scatterColors = {
-    series1: '#ff9f43',
-    series2: '#7367f0',
-    series3: '#28c76f',
+    series1: '#826bf8',
+    series2: '#A20000',
+    series3: '#28dac6',
   }
 
   const { themeSecondaryTextColor, themeBorderColor, themeDisabledTextColor } = colorVariables(themeColors)
@@ -230,8 +230,8 @@ export const getRadialBarChartConfig = (themeColors: ThemeInstance['themes']['va
   const radialBarColors = {
     series1: '#fdd835',
     series2: '#32baff',
-    series3: '#00d4bd',
-    series4: '#7367f0',
+    series3: '#ff8131',
+    series4: '#A20000',
     series5: '#FFA1A1',
   }
 
@@ -598,8 +598,8 @@ export const getHeatMapChartConfig = (themeColors: ThemeInstance['themes']['valu
             { to: 20, from: 11, name: '10-20', color: '#aba4f6' },
             { to: 30, from: 21, name: '20-30', color: '#9d95f5' },
             { to: 40, from: 31, name: '30-40', color: '#8f85f3' },
-            { to: 50, from: 41, name: '40-50', color: '#8176f2' },
-            { to: 60, from: 51, name: '50-60', color: '#7367f0' },
+            { to: 50, from: 41, name: '40-50', color: '#ffb400' },
+            { to: 60, from: 51, name: '50-60', color: '#A20000' },
           ],
         },
       },

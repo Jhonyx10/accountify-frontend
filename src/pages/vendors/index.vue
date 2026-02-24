@@ -1,0 +1,173 @@
+<script setup lang="ts">
+import { ref, onMounted } from 'vue'
+
+// Define route meta
+definePage({
+  meta: {
+    title: 'Vendors',
+  },
+})
+
+interface Vendor {
+  id: number
+  vender_id: string
+  name: string
+  email: string
+  contact: string
+  billing_address: string
+  created_at: string
+}
+
+const vendors = ref<Vendor[]>([])
+const loading = ref(true)
+const search = ref('')
+const page = ref(1)
+const itemsPerPage = ref(10)
+const totalItems = ref(0)
+
+// Table headers
+const headers = [
+  { title: 'Vendor ID', key: 'vender_id', sortable: true },
+  { title: 'Name', key: 'name', sortable: true },
+  { title: 'Email', key: 'email', sortable: true },
+  { title: 'Contact', key: 'contact', sortable: false },
+  { title: 'Created At', key: 'created_at', sortable: true },
+  { title: 'Actions', key: 'actions', sortable: false },
+]
+
+// Fetch vendors
+const fetchVendors = async () => {
+  try {
+    loading.value = true
+    // TODO: Replace with actual API call
+    
+    // Simulate API delay
+    await new Promise(resolve => setTimeout(resolve, 500))
+
+    // Mock data for now
+    vendors.value = [
+      {
+        id: 1,
+        vender_id: '#VEND00001',
+        name: 'ABC Supplies',
+        email: 'contact@abcsupplies.com',
+        contact: '+1 555-0100',
+        billing_address: '100 Warehouse Way, NY',
+        created_at: '2024-01-10',
+      },
+      {
+        id: 2,
+        vender_id: '#VEND00002',
+        name: 'Tech Hardware Co',
+        email: 'sales@techhrdw.com',
+        contact: '+1 555-0200',
+        billing_address: '200 Silicon Ave, CA',
+        created_at: '2024-02-15',
+      },
+    ]
+    totalItems.value = 2
+  } catch (error) {
+    console.error('Error fetching vendors:', error)
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(() => {
+  fetchVendors()
+})
+
+// Handle search
+const handleSearch = () => {
+  page.value = 1
+  fetchVendors()
+}
+
+// Handle delete
+const handleDelete = (id: number) => {
+  if (confirm('Are you sure you want to delete this vendor?')) {
+    // TODO: Implement delete API call
+    console.log('Delete vendor:', id)
+  }
+}
+</script>
+
+<template>
+  <div>
+    <!-- Page Header -->
+    <div class="d-flex align-center justify-space-between mb-6">
+      <div>
+        <h2 class="text-h4 font-weight-bold mb-1">
+          Vendors
+        </h2>
+        <p class="text-body-2 text-medium-emphasis">
+          Manage your vendors and suppliers
+        </p>
+      </div>
+      <VBtn color="primary" prepend-icon="tabler-plus" to="/vendors/create">
+        Add Vendor
+      </VBtn>
+    </div>
+
+    <!-- Filters -->
+    <VCard class="mb-6">
+      <VCardText>
+        <VRow>
+          <VCol cols="12" md="4">
+            <VTextField
+              v-model="search"
+              placeholder="Search vendors..."
+              prepend-inner-icon="tabler-search"
+              clearable
+              @keyup.enter="handleSearch"
+              @click:clear="handleSearch"
+            />
+          </VCol>
+          <VCol cols="12" md="2">
+            <VBtn color="primary" block @click="handleSearch">
+              Search
+            </VBtn>
+          </VCol>
+        </VRow>
+      </VCardText>
+    </VCard>
+
+    <!-- Data Table -->
+    <VCard>
+      <VDataTable
+        :headers="headers"
+        :items="vendors"
+        :loading="loading"
+        :items-per-page="itemsPerPage"
+        :page="page"
+        :items-length="totalItems"
+        @update:page="page = $event; fetchVendors()"
+        @update:items-per-page="itemsPerPage = $event; fetchVendors()"
+      >
+        <template #item.actions="{ item }">
+          <VBtn
+            icon="tabler-eye"
+            variant="text"
+            size="small"
+            color="info"
+            :to="`/vendors/${item.id}`"
+          />
+          <VBtn
+            icon="tabler-edit"
+            variant="text"
+            size="small"
+            color="warning"
+            :to="`/vendors/${item.id}/edit`"
+          />
+          <VBtn
+            icon="tabler-trash"
+            variant="text"
+            size="small"
+            color="error"
+            @click="handleDelete(item.id)"
+          />
+        </template>
+      </VDataTable>
+    </VCard>
+  </div>
+</template>

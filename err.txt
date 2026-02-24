@@ -1,0 +1,16 @@
+[36mvite v7.1.12 [32mbuilding for production...[36m[39m
+transforming...
+[32m✓[39m 27 modules transformed.
+[31m✗[39m Build failed in 1.23s
+[31merror during build:
+[31m[vite:vue] Could not load C:/xampp/htdocs/accountify-v2/accountify-frontend/src/pages/contracts/[id].vue?definePage&vue (imported by virtual:vue-router/auto-routes): Error parsing JavaScript expression: Unterminated string constant. (1:19)[31m
+    at createCompilerError (C:\xampp\htdocs\accountify-v2\accountify-frontend\node_modules\.pnpm\@vue+compiler-core@3.5.22\node_modules\@vue\compiler-core\dist\compiler-core.cjs.prod.js:1360:17)
+    at emitError (C:\xampp\htdocs\accountify-v2\accountify-frontend\node_modules\.pnpm\@vue+compiler-core@3.5.22\node_modules\@vue\compiler-core\dist\compiler-core.cjs.prod.js:2957:5)
+    at createExp (C:\xampp\htdocs\accountify-v2\accountify-frontend\node_modules\.pnpm\@vue+compiler-core@3.5.22\node_modules\@vue\compiler-core\dist\compiler-core.cjs.prod.js:2950:7)
+    at Object.oninterpolation (C:\xampp\htdocs\accountify-v2\accountify-frontend\node_modules\.pnpm\@vue+compiler-core@3.5.22\node_modules\@vue\compiler-core\dist\compiler-core.cjs.prod.js:2316:16)
+    at Tokenizer.stateInterpolationClose (C:\xampp\htdocs\accountify-v2\accountify-frontend\node_modules\.pnpm\@vue+compiler-core@3.5.22\node_modules\@vue\compiler-core\dist\compiler-core.cjs.prod.js:582:18)
+    at Tokenizer.parse (C:\xampp\htdocs\accountify-v2\accountify-frontend\node_modules\.pnpm\@vue+compiler-core@3.5.22\node_modules\@vue\compiler-core\dist\compiler-core.cjs.prod.js:1083:16)
+    at Object.baseParse (C:\xampp\htdocs\accountify-v2\accountify-frontend\node_modules\.pnpm\@vue+compiler-core@3.5.22\node_modules\@vue\compiler-core\dist\compiler-core.cjs.prod.js:2989:13)
+    at Object.parse (C:\xampp\htdocs\accountify-v2\accountify-frontend\node_modules\.pnpm\@vue+compiler-dom@3.5.22\node_modules\@vue\compiler-dom\dist\compiler-dom.cjs.prod.js:665:23)
+    at Object.parse$1 [as parse] (C:\xampp\htdocs\accountify-v2\accountify-frontend\node_modules\.pnpm\@vue+compiler-sfc@3.5.22\node_modules\@vue\compiler-sfc\dist\compiler-sfc.cjs.js:1801:24)
+    at createDescriptor (file:///C:/xampp/htdocs/accountify-v2/accountify-frontend/node_modules/.pnpm/@vitejs+plugin-vue@6.0.1_vite@7.1.12_@types+node@24.9.2_sass@1.76.0_tsx@4.20.6_yaml@2.8.1__vue@3.5.22_typescript@5.9.3_/node_modules/@vitejs/plugin-vue/dist/index.js:79:42)[39m

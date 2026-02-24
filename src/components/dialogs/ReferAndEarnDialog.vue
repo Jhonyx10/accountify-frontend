@@ -93,7 +93,7 @@ const referAndEarnSteps = [
           class="d-flex align-center flex-wrap gap-4"
           @submit.prevent="() => {}"
         >
-          <AppTextField
+          <VTextField
             placeholder="johnDoe@gmail.com"
             label="Enter your friend's email address and invite them to join Vuexy 😍"
           />
@@ -114,7 +114,7 @@ const referAndEarnSteps = [
           class="d-flex align-center flex-wrap gap-4"
           @submit.prevent="() => {}"
         >
-          <AppTextField
+          <VTextField
             placeholder="http://pixinvent.link"
             label="You can also copy and send it or share it on your social media. 🚀"
             class="refer-link-input"
@@ -124,7 +124,7 @@ const referAndEarnSteps = [
                 Copy link
               </VBtn>
             </template>
-          </AppTextField>
+          </VTextField>
 
           <div class="d-flex align-self-end gap-1">
             <VBtn

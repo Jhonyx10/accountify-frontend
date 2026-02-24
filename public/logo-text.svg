@@ -1,0 +1,10 @@
+<!-- Placeholder for Accountify text logo with red brackets -->
+<!-- This will be replaced with the actual logo image provided by the user -->
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 40">
+  <text x="10" y="30" font-family="Arial, sans-serif" font-size="24" font-weight="bold">
+    <tspan fill="#dc2626">[</tspan>
+    <tspan fill="#000000">Accountify</tspan>
+    <tspan fill="#dc2626">]</tspan>
+  </text>
+</svg>
+

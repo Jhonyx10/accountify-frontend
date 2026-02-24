@@ -110,7 +110,7 @@ const addressTypes = [
               cols="12"
               md="6"
             >
-              <AppTextField
+              <VTextField
                 v-model="billingAddress.firstName"
                 label="First Name"
                 placeholder="John"
@@ -122,7 +122,7 @@ const addressTypes = [
               cols="12"
               md="6"
             >
-              <AppTextField
+              <VTextField
                 v-model="billingAddress.lastName"
                 label="Last Name"
                 placeholder="Doe"
@@ -131,7 +131,7 @@ const addressTypes = [
 
             <!-- 👉 Select Country -->
             <VCol cols="12">
-              <AppSelect
+              <VSelect
                 v-model="billingAddress.selectedCountry"
                 label="Select Country"
                 placeholder="Select Country"
@@ -141,7 +141,7 @@ const addressTypes = [
 
             <!-- 👉 Address Line 1 -->
             <VCol cols="12">
-              <AppTextField
+              <VTextField
                 v-model="billingAddress.addressLine1"
                 label="Address Line 1"
                 placeholder="12, Business Park"
@@ -150,7 +150,7 @@ const addressTypes = [
 
             <!-- 👉 Address Line 2 -->
             <VCol cols="12">
-              <AppTextField
+              <VTextField
                 v-model="billingAddress.addressLine2"
                 label="Address Line 2"
                 placeholder="Mall Road"
@@ -162,7 +162,7 @@ const addressTypes = [
               cols="12"
               md="6"
             >
-              <AppTextField
+              <VTextField
                 v-model="billingAddress.landmark"
                 label="Landmark"
                 placeholder="Nr. Hard Rock Cafe"
@@ -174,7 +174,7 @@ const addressTypes = [
               cols="12"
               md="6"
             >
-              <AppTextField
+              <VTextField
                 v-model="billingAddress.city"
                 label="City"
                 placeholder="Los Angeles"
@@ -186,7 +186,7 @@ const addressTypes = [
               cols="12"
               md="6"
             >
-              <AppTextField
+              <VTextField
                 v-model="billingAddress.state"
                 label="State"
                 placeholder="California"
@@ -198,7 +198,7 @@ const addressTypes = [
               cols="12"
               md="6"
             >
-              <AppTextField
+              <VTextField
                 v-model="billingAddress.zipCode"
                 label="Zip Code"
                 placeholder="99950"

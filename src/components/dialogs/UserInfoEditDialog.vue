@@ -102,7 +102,7 @@ const dialogModelValueUpdate = (val: boolean) => {
               cols="12"
               md="6"
             >
-              <AppTextField
+              <VTextField
                 v-model="userData.fullName.split(' ')[0]"
                 label="First Name"
                 placeholder="John"
@@ -114,7 +114,7 @@ const dialogModelValueUpdate = (val: boolean) => {
               cols="12"
               md="6"
             >
-              <AppTextField
+              <VTextField
                 v-model="userData.fullName.split(' ')[1]"
                 label="Last Name"
                 placeholder="Doe"
@@ -123,7 +123,7 @@ const dialogModelValueUpdate = (val: boolean) => {
 
             <!-- 👉 Username -->
             <VCol cols="12">
-              <AppTextField
+              <VTextField
                 v-model="userData.username"
                 label="Username"
                 placeholder="john.doe.007"
@@ -135,7 +135,7 @@ const dialogModelValueUpdate = (val: boolean) => {
               cols="12"
               md="6"
             >
-              <AppTextField
+              <VTextField
                 v-model="userData.email"
                 label="Email"
                 placeholder="johndoe@email.com"
@@ -147,7 +147,7 @@ const dialogModelValueUpdate = (val: boolean) => {
               cols="12"
               md="6"
             >
-              <AppSelect
+              <VSelect
                 v-model="userData.status"
                 label="Status"
                 placeholder="Active"
@@ -160,7 +160,7 @@ const dialogModelValueUpdate = (val: boolean) => {
               cols="12"
               md="6"
             >
-              <AppTextField
+              <VTextField
                 v-model="userData.taxId"
                 label="Tax ID"
                 placeholder="123456789"
@@ -172,7 +172,7 @@ const dialogModelValueUpdate = (val: boolean) => {
               cols="12"
               md="6"
             >
-              <AppTextField
+              <VTextField
                 v-model="userData.contact"
                 label="Phone Number"
                 placeholder="+1 9876543210"
@@ -184,7 +184,7 @@ const dialogModelValueUpdate = (val: boolean) => {
               cols="12"
               md="6"
             >
-              <AppSelect
+              <VSelect
                 v-model="userData.language"
                 closable-chips
                 chips
@@ -200,7 +200,7 @@ const dialogModelValueUpdate = (val: boolean) => {
               cols="12"
               md="6"
             >
-              <AppSelect
+              <VSelect
                 v-model="userData.country"
                 label="Country"
                 placeholder="United States"
