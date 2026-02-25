@@ -3,6 +3,7 @@ import { ref, onMounted } from 'vue'
 
 definePage({
     meta: {
+        layout: 'default',
         title: 'Ledger Summary',
     },
 })

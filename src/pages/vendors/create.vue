@@ -3,7 +3,8 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 definePage({
-  meta: {
+    meta: {
+        layout: 'default',
     title: 'Create Vendor',
   },
 })

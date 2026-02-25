@@ -3,7 +3,8 @@ import { ref, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
 
 definePage({
-  meta: {
+    meta: {
+        layout: 'default',
     title: 'Edit Role',
   },
 })

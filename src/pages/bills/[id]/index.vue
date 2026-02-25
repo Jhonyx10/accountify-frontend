@@ -4,6 +4,7 @@ import { useRoute } from 'vue-router'
 
 definePage({
     meta: {
+        layout: 'default',
         title: 'Bill Details',
     },
 })

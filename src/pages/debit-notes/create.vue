@@ -4,6 +4,7 @@ import { useRouter } from 'vue-router'
 
 definePage({
     meta: {
+        layout: 'default',
         title: 'Issue Debit Note',
     },
 })

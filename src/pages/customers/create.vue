@@ -6,6 +6,7 @@ const router = useRouter()
 
 definePage({
     meta: {
+        layout: 'default',
         title: 'Create Customer',
     },
 })

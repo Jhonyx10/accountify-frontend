@@ -4,6 +4,7 @@ import { useRouter, useRoute } from 'vue-router'
 
 definePage({
     meta: {
+        layout: 'default',
         title: 'Add Stock',
     },
 })

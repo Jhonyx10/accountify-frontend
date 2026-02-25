@@ -3,7 +3,8 @@ import { ref, onMounted } from 'vue'
 import { useRoute } from 'vue-router'
 
 definePage({
-  meta: {
+    meta: {
+        layout: 'default',
     title: 'Proposal Details',
   },
 })

@@ -3,6 +3,7 @@ import { ref, onMounted, computed } from 'vue'
 
 definePage({
     meta: {
+        layout: 'default',
         title: 'Trial Balance',
     },
 })

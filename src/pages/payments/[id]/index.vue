@@ -4,21 +4,24 @@ import { useRoute } from 'vue-router'
 
 definePage({
     meta: {
-        title: 'Revenue Details',
+        layout: 'default',
+        title: 'Payment Details',
     },
 })
 
 const route = useRoute()
 const loading = ref(true)
 
-interface Revenue {
+interface Payment {
     id: number
     date: string
     amount: number
     account: string
     account_id: number
-    customer: string | null
-    customer_id: number | null
+    vendor: string | null
+    vendor_id: number | null
+    bill_number: string | null
+    bill_id: number | null
     category: string
     reference: string
     description: string
@@ -26,41 +29,43 @@ interface Revenue {
     created_at: string
 }
 
-const revenue = ref<Revenue | null>(null)
+const payment = ref<Payment | null>(null)
 
-const fetchRevenueDetails = async () => {
+const fetchPaymentDetails = async () => {
     try {
         loading.value = true
-        const revenueId = route.params.id
+        const paymentId = route.params.id
 
         // TODO: Replace with actual API call
         await new Promise(resolve => setTimeout(resolve, 500))
 
         // Mock data
-        revenue.value = {
-            id: Number(revenueId),
-            date: '2024-03-22',
-            amount: 4500.00,
+        payment.value = {
+            id: Number(paymentId),
+            date: '2024-03-24',
+            amount: 3450.00,
             account: 'Chase Business',
             account_id: 1,
-            customer: 'Wayne Enterprises',
-            customer_id: 101,
-            category: 'Consulting',
-            reference: 'INV-10022',
-            description: 'Payment for Q1 strategic consulting sessions. Paid via wire transfer.',
+            vendor: 'Acme Cloud Hosting',
+            vendor_id: 101,
+            bill_number: 'BILL-0042',
+            bill_id: 1,
+            category: 'Operating Expense',
+            reference: 'PAY-10022',
+            description: 'Monthly hosting fee. Applied to invoice #BILL-0042.',
             payment_method: 'Bank Transfer',
-            created_at: '2024-03-22T10:15:00Z',
+            created_at: '2024-03-24T09:15:00Z',
         }
 
     } catch (error) {
-        console.error('Error fetching revenue details:', error)
+        console.error('Error fetching payment details:', error)
     } finally {
         loading.value = false
     }
 }
 
 onMounted(() => {
-    fetchRevenueDetails()
+    fetchPaymentDetails()
 })
 </script>
 
@@ -70,18 +75,18 @@ onMounted(() => {
         <div class="d-flex align-center justify-space-between mb-6">
             <div>
                 <h2 class="text-h4 font-weight-bold mb-1">
-                    Revenue Receipt
+                    Payment Receipt
                 </h2>
                 <p class="text-body-2 text-medium-emphasis">
-                    View details of logged incoming funds
+                    View details of an outgoing transaction
                 </p>
             </div>
             <div class="d-flex gap-4">
-                <VBtn v-if="revenue" color="warning" variant="tonal" prepend-icon="tabler-edit"
-                    :to="`/revenues/${revenue.id}/edit`">
+                <VBtn v-if="payment" color="warning" variant="tonal" prepend-icon="tabler-edit"
+                    :to="`/payments/${payment.id}/edit`">
                     Edit Record
                 </VBtn>
-                <VBtn color="secondary" variant="tonal" prepend-icon="tabler-arrow-left" to="/revenues">
+                <VBtn color="secondary" variant="tonal" prepend-icon="tabler-arrow-left" to="/payments">
                     Back
                 </VBtn>
             </div>
@@ -94,40 +99,40 @@ onMounted(() => {
             </VCol>
         </VRow>
 
-        <div v-else-if="revenue">
+        <div v-else-if="payment">
             <VRow>
                 <VCol cols="12" md="4">
                     <!-- Summary Card -->
                     <VCard class="h-100 text-center custom-padding border bg-var-theme-surface">
                         <VCardText class="pa-6">
-                            <VAvatar size="64" color="success" variant="tonal" class="mb-4">
-                                <VIcon icon="tabler-coin" size="32" />
+                            <VAvatar size="64" color="error" variant="tonal" class="mb-4">
+                                <VIcon icon="tabler-cash-banknote" size="32" />
                             </VAvatar>
 
                             <div class="text-caption text-medium-emphasis text-uppercase font-weight-medium mb-1">Total
-                                Amount</div>
-                            <h3 class="text-h3 font-weight-bold text-success mb-2">
-                                +₱{{ revenue.amount.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
+                                Paid</div>
+                            <h3 class="text-h3 font-weight-bold text-error mb-2">
+                                -₱{{ payment.amount.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
                             </h3>
 
-                            <VChip color="info" size="small" variant="tonal" class="mb-6">
-                                {{ revenue.category }}
+                            <VChip color="warning" size="small" variant="tonal" class="mb-6">
+                                {{ payment.category }}
                             </VChip>
 
                             <VDivider class="mb-4" />
 
                             <div class="text-left">
                                 <div class="d-flex justify-space-between mb-3">
-                                    <span class="text-medium-emphasis">Date of Receipt</span>
-                                    <span class="font-weight-medium">{{ revenue.date }}</span>
+                                    <span class="text-medium-emphasis">Date of Payment</span>
+                                    <span class="font-weight-medium">{{ payment.date }}</span>
                                 </div>
                                 <div class="d-flex justify-space-between mb-3">
                                     <span class="text-medium-emphasis">Reference</span>
-                                    <span class="font-weight-medium">{{ revenue.reference }}</span>
+                                    <span class="font-weight-medium">{{ payment.reference }}</span>
                                 </div>
                                 <div class="d-flex justify-space-between">
                                     <span class="text-medium-emphasis">Method</span>
-                                    <span class="font-weight-medium">{{ revenue.payment_method }}</span>
+                                    <span class="font-weight-medium">{{ payment.payment_method }}</span>
                                 </div>
                             </div>
                         </VCardText>
@@ -136,37 +141,52 @@ onMounted(() => {
 
                 <VCol cols="12" md="8">
                     <!-- Relational Data -->
-                    <VCard title="Transaction Details" class="mb-6">
+                    <VCard title="Transaction Mapping" class="mb-6">
                         <VCardText>
                             <VRow>
                                 <VCol cols="12" sm="6">
-                                    <div class="d-flex align-center gap-3 mb-2">
+                                    <div class="d-flex align-center gap-3 mb-4">
                                         <VAvatar color="primary" variant="tonal" rounded>
                                             <VIcon icon="tabler-building-bank" />
                                         </VAvatar>
                                         <div>
-                                            <div class="text-caption text-medium-emphasis">Deposited To Account</div>
-                                            <RouterLink :to="`/bank-accounts/${revenue.account_id}`"
+                                            <div class="text-caption text-medium-emphasis">Source Account</div>
+                                            <RouterLink :to="`/bank-accounts/${payment.account_id}`"
                                                 class="font-weight-medium text-primary text-decoration-none">
-                                                {{ revenue.account }}
+                                                {{ payment.account }}
                                             </RouterLink>
                                         </div>
                                     </div>
                                 </VCol>
 
                                 <VCol cols="12" sm="6">
-                                    <div class="d-flex align-center gap-3 mb-2" v-if="revenue.customer">
+                                    <div class="d-flex align-center gap-3 mb-4" v-if="payment.vendor">
                                         <VAvatar color="secondary" variant="tonal" rounded>
-                                            <VIcon icon="tabler-user" />
+                                            <VIcon icon="tabler-building-store" />
                                         </VAvatar>
                                         <div>
-                                            <div class="text-caption text-medium-emphasis">Source / Customer</div>
-                                            <!-- Assuming customers link to somewhere, or text if none -->
-                                            <span class="font-weight-medium">{{ revenue.customer }}</span>
+                                            <div class="text-caption text-medium-emphasis">Paid To Vendor</div>
+                                            <!-- Link to vendor when vendor detail is implemented -->
+                                            <span class="font-weight-medium">{{ payment.vendor }}</span>
                                         </div>
                                     </div>
-                                    <div v-else class="text-medium-emphasis font-italic mt-2">
-                                        No associated customer.
+                                    <div v-else class="text-medium-emphasis font-italic mb-4 mt-2">
+                                        No associated vendor.
+                                    </div>
+                                </VCol>
+
+                                <VCol cols="12">
+                                    <div class="d-flex align-center gap-3" v-if="payment.bill_number">
+                                        <VAvatar color="info" variant="tonal" rounded>
+                                            <VIcon icon="tabler-receipt" />
+                                        </VAvatar>
+                                        <div>
+                                            <div class="text-caption text-medium-emphasis">Attached to Bill</div>
+                                            <RouterLink :to="`/bills/${payment.bill_id}`"
+                                                class="font-weight-medium text-info text-decoration-none">
+                                                {{ payment.bill_number }}
+                                            </RouterLink>
+                                        </div>
                                     </div>
                                 </VCol>
                             </VRow>
@@ -176,15 +196,15 @@ onMounted(() => {
 
                         <VCardText class="bg-var-theme-background p-4">
                             <div class="text-caption text-medium-emphasis mb-1">Description / Memo</div>
-                            <p class="text-body-1 mb-0">{{ revenue.description || 'No description provided.' }}</p>
+                            <p class="text-body-1 mb-0">{{ payment.description || 'No description provided.' }}</p>
                         </VCardText>
                     </VCard>
 
                     <!-- System Meta -->
                     <VCard>
                         <VCardText class="d-flex align-center justify-space-between text-caption text-medium-emphasis">
-                            <span>System Record ID: {{ revenue.id }}</span>
-                            <span>Logged At: {{ new Date(revenue.created_at).toLocaleString() }}</span>
+                            <span>System Record ID: {{ payment.id }}</span>
+                            <span>Logged At: {{ new Date(payment.created_at).toLocaleString() }}</span>
                         </VCardText>
                     </VCard>
                 </VCol>
@@ -195,7 +215,7 @@ onMounted(() => {
         <VRow v-else>
             <VCol cols="12">
                 <VAlert color="error" variant="tonal" icon="tabler-alert-circle">
-                    Revenue record not found.
+                    Payment record not found.
                 </VAlert>
             </VCol>
         </VRow>

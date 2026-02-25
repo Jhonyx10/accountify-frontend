@@ -6,6 +6,7 @@ const route = useRoute()
 
 definePage({
     meta: {
+        layout: 'default',
         title: 'Invoice Details',
     },
 })
