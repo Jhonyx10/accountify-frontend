@@ -15,13 +15,26 @@ definePage({
 const form = ref({
     name: '',
     email: '',
-    phone: '',
+    contact: '',
+    tax_number: '',
     website: '',
-    billing_address: '',
-    shipping_address: '',
     currency: 'PHP',
-    notes: '',
     status: 'active',
+    billing_name: '',
+    billing_phone: '',
+    billing_zip: '',
+    billing_address: '',
+    billing_country: '',
+    billing_state: '',
+    billing_city: '',
+    shipping_name: '',
+    shipping_phone: '',
+    shipping_zip: '',
+    shipping_address: '',
+    shipping_country: '',
+    shipping_state: '',
+    shipping_city: '',
+    notes: '',
 })
 
 const loading = ref(true)
@@ -31,8 +44,9 @@ const formRef = ref()
 const rules = {
     required: (value: any) => !!value || 'Required.',
     email: (value: string) => {
-        const pattern = /^(([^\s"(),.:;<>@[\\\]]+(\.[^\s"(),.:;<>@[\\\]]+)*)|(".+"))@((\[(?:\d{1,3}\.){3}\d{1,3}])|(([\w-]+\.)+[a-zA-Z]{2,}))$/
-        return !value || pattern.test(value) || 'Invalid e-mail.'
+        if (!value) return true
+        const pattern = /^(([^<>()[\]\\.,;:\s@"]+(\.[^<>()[\]\\.,;:\s@"]+)*)|(".+"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/
+        return pattern.test(value) || 'Invalid e-mail.'
     },
 }
 
@@ -43,13 +57,26 @@ const fetchCustomer = async (id: string) => {
             form.value = {
                 name: 'Wayne Enterprises',
                 email: 'billing@wayne.com',
-                phone: '+1 555-0100',
+                contact: '+1 555-0100',
+                tax_number: 'TAX-998877',
                 website: 'https://wayneenterprises.com',
-                billing_address: '1007 Mountain Drive, Gotham City',
-                shipping_address: '',
-                currency: 'PHP',
-                notes: '',
+                currency: 'USD',
                 status: 'active',
+                billing_name: 'Wayne Enterprises Billing',
+                billing_phone: '+1 555-0100',
+                billing_zip: '10007',
+                billing_address: '1007 Mountain Drive',
+                billing_country: 'USA',
+                billing_state: 'NY',
+                billing_city: 'Gotham City',
+                shipping_name: 'Wayne Enterprises HQ',
+                shipping_phone: '+1 555-0100',
+                shipping_zip: '10007',
+                shipping_address: '1007 Mountain Drive',
+                shipping_country: 'USA',
+                shipping_state: 'NY',
+                shipping_city: 'Gotham City',
+                notes: 'Priority customer.',
             }
             loading.value = false
         }, 500)
@@ -81,10 +108,22 @@ const submitForm = async () => {
         }
     }
 }
+
+// Function to copy billing address to shipping address
+const copyBillingToShipping = () => {
+    form.value.shipping_name = form.value.billing_name
+    form.value.shipping_phone = form.value.billing_phone
+    form.value.shipping_zip = form.value.billing_zip
+    form.value.shipping_address = form.value.billing_address
+    form.value.shipping_country = form.value.billing_country
+    form.value.shipping_state = form.value.billing_state
+    form.value.shipping_city = form.value.billing_city
+}
 </script>
 
 <template>
     <div>
+        <!-- Page Header -->
         <div class="d-flex align-center justify-space-between mb-6">
             <div>
                 <h2 class="text-h4 font-weight-bold mb-1">Edit Customer</h2>
@@ -95,66 +134,137 @@ const submitForm = async () => {
             </VBtn>
         </div>
 
+        <!-- Loading State -->
         <VCard v-if="loading" class="pa-6 text-center">
             <VProgressCircular indeterminate color="primary" />
         </VCard>
 
-        <VRow v-else justify="center">
-            <VCol cols="12" md="8">
-                <VCard>
-                    <VCardText class="pa-6">
-                        <VForm ref="formRef" @submit.prevent="submitForm">
+        <!-- Form -->
+        <VForm v-else ref="formRef" @submit.prevent="submitForm">
+            <VRow>
+                <!-- Basic Info -->
+                <VCol cols="12">
+                    <VCard title="Basic Information">
+                        <VCardText>
                             <VRow>
-                                <VCol cols="12" md="6">
+                                <VCol cols="12" md="4">
                                     <VTextField v-model="form.name" label="Company / Name" :rules="[rules.required]"
                                         required />
                                 </VCol>
-
-                                <VCol cols="12" md="6">
+                                <VCol cols="12" md="4">
+                                    <VTextField v-model="form.contact" label="Contact Number" :rules="[rules.required]"
+                                        required />
+                                </VCol>
+                                <VCol cols="12" md="4">
                                     <VTextField v-model="form.email" label="Email" type="email"
                                         :rules="[rules.email]" />
                                 </VCol>
-
-                                <VCol cols="12" md="6">
-                                    <VTextField v-model="form.phone" label="Phone" />
+                                <VCol cols="12" md="4">
+                                    <VTextField v-model="form.tax_number" label="Tax Number" />
                                 </VCol>
-
-                                <VCol cols="12" md="6">
+                                <VCol cols="12" md="4">
                                     <VTextField v-model="form.website" label="Website" />
                                 </VCol>
-
-                                <VCol cols="12" md="6">
+                                <VCol cols="12" md="4">
                                     <VSelect v-model="form.currency" :items="['PHP', 'USD', 'EUR', 'GBP']"
                                         label="Default Currency" />
                                 </VCol>
-
-                                <VCol cols="12" md="6">
+                                <VCol cols="12" md="4">
                                     <VSelect v-model="form.status" :items="['active', 'inactive']" label="Status" />
                                 </VCol>
-
-                                <VCol cols="12">
-                                    <VTextarea v-model="form.billing_address" label="Billing Address" rows="3" />
-                                </VCol>
-
-                                <VCol cols="12">
-                                    <VTextarea v-model="form.shipping_address" label="Shipping Address (Optional)"
-                                        rows="3" />
-                                </VCol>
-
                                 <VCol cols="12">
                                     <VTextarea v-model="form.notes" label="Private Notes" rows="2" />
                                 </VCol>
+                            </VRow>
+                        </VCardText>
+                    </VCard>
+                </VCol>
 
-                                <VCol cols="12" class="d-flex justify-end gap-4 mt-4">
-                                    <VBtn color="secondary" variant="tonal" :to="`/customers/${route.params.id}`">Cancel
-                                    </VBtn>
-                                    <VBtn type="submit" color="primary" :loading="saving">Update Customer</VBtn>
+                <!-- Billing & Shipping Details -->
+                <VCol cols="12" md="6">
+                    <VCard title="Billing Address">
+                        <VCardText>
+                            <VRow>
+                                <VCol cols="12" md="6">
+                                    <VTextField v-model="form.billing_name" label="Name" :rules="[rules.required]"
+                                        required />
+                                </VCol>
+                                <VCol cols="12" md="6">
+                                    <VTextField v-model="form.billing_phone" label="Phone" :rules="[rules.required]"
+                                        required />
+                                </VCol>
+                                <VCol cols="12">
+                                    <VTextarea v-model="form.billing_address" label="Address" rows="3"
+                                        :rules="[rules.required]" required />
+                                </VCol>
+                                <VCol cols="12" md="6">
+                                    <VTextField v-model="form.billing_city" label="City" :rules="[rules.required]"
+                                        required />
+                                </VCol>
+                                <VCol cols="12" md="6">
+                                    <VTextField v-model="form.billing_state" label="State" :rules="[rules.required]"
+                                        required />
+                                </VCol>
+                                <VCol cols="12" md="6">
+                                    <VTextField v-model="form.billing_country" label="Country" :rules="[rules.required]"
+                                        required />
+                                </VCol>
+                                <VCol cols="12" md="6">
+                                    <VTextField v-model="form.billing_zip" label="Zip Code" :rules="[rules.required]"
+                                        required />
                                 </VCol>
                             </VRow>
-                        </VForm>
-                    </VCardText>
-                </VCard>
-            </VCol>
-        </VRow>
+                        </VCardText>
+                    </VCard>
+                </VCol>
+
+                <VCol cols="12" md="6">
+                    <VCard>
+                        <VCardHeader class="d-flex justify-space-between align-center">
+                            <VCardTitle>Shipping Address</VCardTitle>
+                            <VBtn size="small" variant="tonal" prepend-icon="tabler-copy"
+                                @click="copyBillingToShipping">
+                                Copy Billing
+                            </VBtn>
+                        </VCardHeader>
+                        <VCardText>
+                            <VRow>
+                                <VCol cols="12" md="6">
+                                    <VTextField v-model="form.shipping_name" label="Name" />
+                                </VCol>
+                                <VCol cols="12" md="6">
+                                    <VTextField v-model="form.shipping_phone" label="Phone" />
+                                </VCol>
+                                <VCol cols="12">
+                                    <VTextarea v-model="form.shipping_address" label="Address" rows="3" />
+                                </VCol>
+                                <VCol cols="12" md="6">
+                                    <VTextField v-model="form.shipping_city" label="City" />
+                                </VCol>
+                                <VCol cols="12" md="6">
+                                    <VTextField v-model="form.shipping_state" label="State" />
+                                </VCol>
+                                <VCol cols="12" md="6">
+                                    <VTextField v-model="form.shipping_country" label="Country" />
+                                </VCol>
+                                <VCol cols="12" md="6">
+                                    <VTextField v-model="form.shipping_zip" label="Zip Code" />
+                                </VCol>
+                            </VRow>
+                        </VCardText>
+                    </VCard>
+                </VCol>
+
+                <!-- Submit Button -->
+                <VCol cols="12" class="d-flex gap-4 mb-10">
+                    <VBtn type="submit" color="primary" :loading="saving">
+                        Update Customer
+                    </VBtn>
+                    <VBtn color="secondary" variant="tonal" :to="`/customers/${route.params.id}`">
+                        Cancel
+                    </VBtn>
+                </VCol>
+            </VRow>
+        </VForm>
     </div>
 </template>

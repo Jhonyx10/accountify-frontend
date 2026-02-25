@@ -1,6 +1,12 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 
+definePage({
+  meta: {
+    title: 'Dashboard',
+  },
+})
+
 // Dashboard statistics
 const stats = ref({
   totalCustomers: 0,

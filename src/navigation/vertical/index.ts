@@ -115,6 +115,10 @@ export default [
     icon: { icon: "tabler-report-money" },
     children: [
       {
+        title: "Purchase Order",
+        to: { path: "/purchase-orders" },
+      },
+      {
         title: "Bill",
         to: { path: "/bills" },
       },

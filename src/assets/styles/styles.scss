@@ -1,1 +1,7 @@
 // Write your overrides
+.v-theme--dark {
+
+    .text-primary {
+        color: #ff4848 !important;
+    }
+}
