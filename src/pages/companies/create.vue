@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { $api } from '@/utils/api'
 
 definePage({
     meta: {
@@ -23,6 +24,8 @@ const form = ref({
     country: '',
     zip: '',
     status: 'Active',
+    password: '',
+    password_confirmation: ''
 })
 
 const loading = ref(false)
@@ -43,18 +46,39 @@ const submitForm = async () => {
     const { valid } = await formRef.value.validate()
 
     if (valid) {
+        if (form.value.password !== form.value.password_confirmation) {
+            alert('Passwords do not match')
+            return
+        }
+
         loading.value = true
         try {
-            // TODO: Replace with actual API call
-            console.log('Submitting company:', form.value)
+            const payload = {
+                name: form.value.name,
+                email: form.value.email,
+                password: form.value.password,
+                password_confirmation: form.value.password_confirmation,
+                contact: form.value.contact,
+                website: form.value.website,
+                address: form.value.address,
+                city: form.value.city,
+                state: form.value.state,
+                country: form.value.country,
+                zip: form.value.zip,
+                is_active: form.value.status === 'Active' ? 1 : 0,
+                is_enable_login: form.value.status !== 'Suspended' ? 1 : 0
+            }
 
-            // Simulate API delay
-            await new Promise(resolve => setTimeout(resolve, 500))
+            await $api('/companies', {
+                method: 'POST',
+                body: payload
+            })
 
             // Navigate back
             router.push('/companies')
-        } catch (error) {
+        } catch (error: any) {
             console.error('Error creating company:', error)
+            alert(error?.response?._data?.message || 'Failed to create company')
         } finally {
             loading.value = false
         }
@@ -104,6 +128,21 @@ const submitForm = async () => {
                                 </VCol>
                                 <VCol cols="12" md="4">
                                     <VTextField v-model="form.website" label="Website URL" placeholder="https://" />
+                                </VCol>
+                            </VRow>
+                        </VCardText>
+                    </VCard>
+
+                    <VCard title="Security Credentials" class="mb-6">
+                        <VCardText>
+                            <VRow>
+                                <VCol cols="12" md="6">
+                                    <VTextField v-model="form.password" label="Password" type="password"
+                                        :rules="[rules.required]" required />
+                                </VCol>
+                                <VCol cols="12" md="6">
+                                    <VTextField v-model="form.password_confirmation" label="Confirm Password"
+                                        type="password" :rules="[rules.required]" required />
                                 </VCol>
                             </VRow>
                         </VCardText>

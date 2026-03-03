@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
+import { $api } from '@/utils/api'
 
 definePage({
     meta: {
@@ -15,7 +16,7 @@ interface Coupon {
     limit: number
     description: string
     is_active: number
-    user_coupons_count?: number
+    used_count?: number
 }
 
 const coupons = ref<Coupon[]>([])
@@ -36,7 +37,7 @@ const headers = [
     { title: 'Code', key: 'code', sortable: true },
     { title: 'Discount (%)', key: 'discount', sortable: true },
     { title: 'Limit', key: 'limit', sortable: true },
-    { title: 'Used', key: 'user_coupons_count', sortable: true },
+    { title: 'Used', key: 'used_count', sortable: true },
     { title: 'Status', key: 'is_active', sortable: true },
     { title: 'Actions', key: 'actions', sortable: false },
 ]
@@ -69,57 +70,20 @@ const rules = {
 const fetchCoupons = async () => {
     try {
         loading.value = true
-        // Simulate API
-        await new Promise(resolve => setTimeout(resolve, 500))
 
-        // Mock data
-        let data = [
-            {
-                id: 1,
-                name: 'Summer Sale 2024',
-                code: 'SUMMER24',
-                discount: 20,
-                limit: 100,
-                description: '20% off all annual plans.',
-                is_active: 1,
-                user_coupons_count: 45,
-            },
-            {
-                id: 2,
-                name: 'Welcome Bonus',
-                code: 'WELCOME',
-                discount: 10,
-                limit: 500,
-                description: '10% off for new signups.',
-                is_active: 1,
-                user_coupons_count: 490,
-            },
-            {
-                id: 3,
-                name: 'Black Friday 2023',
-                code: 'BF2023',
-                discount: 50,
-                limit: 50,
-                description: '50% off lifetime.',
-                is_active: 0,
-                user_coupons_count: 50,
-            }
-        ]
+        let url = `/coupons?page=${page.value}&per_page=${itemsPerPage.value}`
 
         if (selectedStatus.value !== null) {
-            data = data.filter(c => c.is_active === selectedStatus.value)
+            url += `&is_active=${selectedStatus.value}`
         }
 
         if (search.value) {
-            const q = search.value.toLowerCase()
-            data = data.filter(c =>
-                c.name.toLowerCase().includes(q) ||
-                c.code.toLowerCase().includes(q)
-            )
+            url += `&search=${search.value}`
         }
 
-        coupons.value = data
-        totalItems.value = data.length
+        const response = await $api(url)
+        coupons.value = response?.data ?? []
+        totalItems.value = response?.meta?.total ?? coupons.value.length
     } catch (error) {
         console.error('Error fetching coupons:', error)
     } finally {
@@ -153,9 +117,15 @@ const openEditDialog = (item: any) => {
     isDialogVisible.value = true
 }
 
-const handleDelete = (id: number) => {
+const handleDelete = async (id: number) => {
     if (confirm('Are you sure you want to delete this coupon?')) {
-        console.log('Delete coupon:', id)
+        try {
+            await $api(`/coupons/${id}`, { method: 'DELETE' })
+            fetchCoupons()
+        } catch (error: any) {
+            console.error('Error deleting coupon:', error)
+            alert(error?.response?._data?.message || 'Failed to delete coupon')
+        }
     }
 }
 
@@ -165,14 +135,19 @@ const submitForm = async () => {
     if (valid) {
         isSubmitting.value = true
         try {
-            console.log(`Submit Coupon (${dialogMode.value}):`, form.value)
-            // Simulate API
-            await new Promise(resolve => setTimeout(resolve, 800))
+            const url = dialogMode.value === 'add' ? '/coupons' : `/coupons/${form.value.id}`
+            const method = dialogMode.value === 'add' ? 'POST' : 'PUT'
+
+            await $api(url, {
+                method,
+                body: form.value
+            })
 
             isDialogVisible.value = false
             fetchCoupons()
-        } catch (error) {
+        } catch (error: any) {
             console.error('Submission error', error)
+            alert(error?.response?._data?.message || 'Failed to save coupon')
         } finally {
             isSubmitting.value = false
         }
@@ -244,9 +219,9 @@ const submitForm = async () => {
                     <span class="text-success font-weight-bold">{{ item.discount }}%</span>
                 </template>
 
-                <template #item.user_coupons_count="{ item }">
-                    <span :class="{ 'text-error font-weight-bold': item.user_coupons_count >= item.limit }">
-                        {{ item.user_coupons_count }} / {{ item.limit }}
+                <template #item.used_count="{ item }">
+                    <span :class="{ 'text-error font-weight-bold': (item.used_count || 0) >= item.limit }">
+                        {{ item.used_count || 0 }} / {{ item.limit }}
                     </span>
                 </template>
 

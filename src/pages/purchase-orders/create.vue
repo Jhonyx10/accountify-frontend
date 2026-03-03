@@ -85,10 +85,38 @@ const removeLineItem = (index: number) => {
     }
 }
 
+import { $api } from '@/utils/api'
+
 const savePO = async () => {
-    // Mock API Call
-    console.log("Saving Purchase Order...", { ...form.value, items: items.value })
-    router.push('/purchase-orders')
+    try {
+        const payload = {
+            vender_id: form.value.vender_id,
+            po_date: form.value.po_date,
+            delivery_date: form.value.delivery_date,
+            status: form.value.status === 'Sent' ? 1 : (form.value.status === 'Billed' ? 2 : (form.value.status === 'Canceled' ? 3 : 0)),
+            shipping_display: form.value.shipping_display,
+            discount_apply: form.value.discount_apply,
+            items: items.value.map(i => ({
+                product_id: i.product_id,
+                quantity: i.quantity,
+                tax: i.tax_rate,
+                discount: 0,
+                price: i.price,
+                description: i.description || ''
+            }))
+        }
+
+        await $api('/purchase-orders', {
+            method: 'POST',
+            body: payload
+        })
+
+        console.log("Purchase Order created.")
+        router.push('/purchase-orders')
+    } catch (error) {
+        console.error("Error creating PO:", error)
+        alert('Failed to create purchase order. Please check inputs.')
+    }
 }
 </script>
 

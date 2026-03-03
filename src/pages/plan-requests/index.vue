@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
+import { $api } from '@/utils/api'
 
 definePage({
     meta: {
@@ -40,47 +41,35 @@ const headers = [
 const fetchRequests = async () => {
     try {
         loading.value = true
-        // Simulate API
-        await new Promise(resolve => setTimeout(resolve, 500))
-
-        // Mock data
-        let data = [
-            {
-                id: 1,
-                user_id: 101,
-                user_name: 'John Doe',
-                user_company: 'Acme Corp',
-                plan_id: 2,
-                plan_name: 'Pro Plan',
-                duration: 'yearly',
-                created_at: '2024-03-10T14:30:00Z',
-            },
-            {
-                id: 2,
-                user_id: 105,
-                user_name: 'Sarah Smith',
-                user_company: 'TechNova',
-                plan_id: 2,
-                plan_name: 'Pro Plan',
-                duration: 'monthly',
-                created_at: '2024-03-12T09:15:00Z',
-            }
-        ]
+        let url = `/plan-requests?page=${page.value}&per_page=${itemsPerPage.value}`
 
         if (selectedDuration.value) {
-            data = data.filter(r => r.duration === selectedDuration.value)
+            url += `&duration=${selectedDuration.value}`
         }
+
+        const response = await $api(url)
+
+        let data = (response?.data ?? []).map((r: any) => ({
+            id: r.id,
+            user_id: r.user_id,
+            user_name: r.user?.email || 'N/A',
+            user_company: r.user?.name || 'Unknown Company',
+            plan_id: r.plan_id,
+            plan_name: r.plan?.name || 'Unknown Plan',
+            duration: r.duration,
+            created_at: r.created_at,
+        }))
 
         if (search.value) {
             const q = search.value.toLowerCase()
-            data = data.filter(r =>
+            data = data.filter((r: any) =>
                 r.user_company.toLowerCase().includes(q) ||
                 r.user_name.toLowerCase().includes(q)
             )
         }
 
         requests.value = data
-        totalItems.value = data.length
+        totalItems.value = response?.meta?.total ?? data.length
     } catch (error) {
         console.error('Error fetching plan requests:', error)
     } finally {
@@ -99,19 +88,25 @@ const handleSearch = () => {
 
 const handleApprove = async (id: number) => {
     if (confirm('Are you sure you want to approve this plan upgrade?')) {
-        console.log('Approve plan request:', id)
-        // Refresh
-        requests.value = requests.value.filter(r => r.id !== id)
-        totalItems.value--
+        try {
+            await $api(`/plan-requests/${id}/approve`, { method: 'POST' })
+            fetchRequests()
+        } catch (error: any) {
+            console.error('Error approving plan request:', error)
+            alert(error?.response?._data?.message || 'Failed to approve plan request')
+        }
     }
 }
 
 const handleReject = async (id: number) => {
     if (confirm('Are you sure you want to reject this plan upgrade entirely?')) {
-        console.log('Reject and delete plan request:', id)
-        // Refresh
-        requests.value = requests.value.filter(r => r.id !== id)
-        totalItems.value--
+        try {
+            await $api(`/plan-requests/${id}`, { method: 'DELETE' })
+            fetchRequests()
+        } catch (error: any) {
+            console.error('Error rejecting plan request:', error)
+            alert(error?.response?._data?.message || 'Failed to reject plan request')
+        }
     }
 }
 

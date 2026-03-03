@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, computed } from 'vue'
 import { useRouter } from 'vue-router'
+import { $api } from '@/utils/api'
 
 definePage({
     meta: {
@@ -115,15 +116,30 @@ const submitForm = async () => {
     if (valid) {
         loading.value = true
         try {
-            // TODO: Replace with actual API call
-            console.log('Submitting written check:', form.value)
+            const payload = {
+                bank_account_id: form.value.bank_account_id,
+                payee_id: form.value.payee_id,
+                payee_type: 0,
+                date: form.value.check_date,
+                reference: form.value.check_number,
+                amount: form.value.amount,
+                description: form.value.description,
+                items: form.value.splits.map(s => ({
+                    chart_of_account_id: s.account_id,
+                    amount: s.amount,
+                    description: s.description || ''
+                }))
+            }
 
-            // Simulate API delay
-            await new Promise(resolve => setTimeout(resolve, 500))
+            await $api('/write-checks', {
+                method: 'POST',
+                body: payload
+            })
 
             router.push('/write-checks')
         } catch (error) {
             console.error('Error writing check:', error)
+            alert('Failed to write check. Ensure all required fields are filled.')
         } finally {
             loading.value = false
         }

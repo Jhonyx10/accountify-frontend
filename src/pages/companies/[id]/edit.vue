@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
 import { useRouter, useRoute } from 'vue-router'
+import { $api } from '@/utils/api'
 
 definePage({
     meta: {
@@ -24,6 +25,8 @@ const form = ref({
     country: '',
     zip: '',
     status: 'Active',
+    password: '',
+    password_confirmation: ''
 })
 
 const loadingForm = ref(true)
@@ -46,26 +49,19 @@ const fetchCompanyData = async () => {
         loadingForm.value = true
         const companyId = route.params.id
 
-        // TODO: Replace with actual API call
-        await new Promise(resolve => setTimeout(resolve, 500))
+        const response = await $api(`/companies/${companyId}`)
+        const company = response.data
 
-        // Mock data population
         form.value = {
-            name: 'Acme Corporation',
-            email: 'info@acmecorp.com',
-            contact: '+1 555-0199',
-            tax_number: 'TX-998877',
-            website: 'https://acmecorp.com',
-            address: '123 Business Rd, Suite 100',
-            city: 'Metropolis',
-            state: 'NY',
-            country: 'USA',
-            zip: '10001',
-            status: 'Active',
+            ...form.value,
+            name: company.name || '',
+            email: company.email || '',
+            status: company.status || 'Active'
         }
 
-    } catch (error) {
+    } catch (error: any) {
         console.error('Error fetching company data:', error)
+        alert(error?.response?._data?.message || 'Failed to fetch company data')
     } finally {
         loadingForm.value = false
     }
@@ -75,17 +71,35 @@ const submitForm = async () => {
     const { valid } = await formRef.value.validate()
 
     if (valid) {
+        if (form.value.password && form.value.password !== form.value.password_confirmation) {
+            alert('Passwords do not match')
+            return
+        }
+
         loadingSubmit.value = true
         try {
-            // TODO: Replace with actual API call
-            console.log('Submitting updated company:', form.value)
+            const companyId = route.params.id
+            const payload: any = {
+                name: form.value.name,
+                email: form.value.email,
+                is_active: form.value.status === 'Active' ? 1 : 0,
+                is_enable_login: form.value.status !== 'Suspended' ? 1 : 0
+            }
 
-            // Simulate API delay
-            await new Promise(resolve => setTimeout(resolve, 500))
+            if (form.value.password) {
+                payload.password = form.value.password
+                payload.password_confirmation = form.value.password_confirmation
+            }
 
-            router.push(`/companies/${route.params.id}`)
-        } catch (error) {
+            await $api(`/companies/${companyId}`, {
+                method: 'PUT',
+                body: payload
+            })
+
+            router.push(`/companies`)
+        } catch (error: any) {
             console.error('Error updating company:', error)
+            alert(error?.response?._data?.message || 'Failed to update company')
         } finally {
             loadingSubmit.value = false
         }
@@ -146,6 +160,20 @@ onMounted(() => {
                                 </VCol>
                                 <VCol cols="12" md="4">
                                     <VTextField v-model="form.website" label="Website URL" placeholder="https://" />
+                                </VCol>
+                            </VRow>
+                        </VCardText>
+                    </VCard>
+
+                    <VCard title="Security Credentials (Leave blank to keep current)" class="mb-6">
+                        <VCardText>
+                            <VRow>
+                                <VCol cols="12" md="6">
+                                    <VTextField v-model="form.password" label="New Password" type="password" />
+                                </VCol>
+                                <VCol cols="12" md="6">
+                                    <VTextField v-model="form.password_confirmation" label="Confirm Password"
+                                        type="password" />
                                 </VCol>
                             </VRow>
                         </VCardText>

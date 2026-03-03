@@ -42,64 +42,23 @@ const headers = [
     { title: 'Actions', key: 'actions', sortable: false },
 ]
 
+import { $api } from '@/utils/api'
+
 // Fetch checks
 const fetchWriteChecks = async () => {
     try {
         loading.value = true
-        // TODO: Replace with actual API call
-        await new Promise(resolve => setTimeout(resolve, 500))
-
-        // Mock data
-        let data = [
-            {
-                id: 1,
-                transaction_date: '2024-03-24',
-                check_date: '2024-03-25',
-                check_number: '10045',
-                payee: 'Acme Cloud Hosting',
-                amount: 1500.00,
-                bank_account: 'Chase Business',
-                status: 'Cleared',
-                category: 'Split (2 lines)',
-            },
-            {
-                id: 2,
-                transaction_date: '2024-03-25',
-                check_date: '2024-03-26',
-                check_number: '10046',
-                payee: 'LexCorp Logistics',
-                amount: 850.50,
-                bank_account: 'Chase Business',
-                status: 'Printed',
-                category: 'Cost of Goods',
-            },
-            {
-                id: 3,
-                transaction_date: '2024-03-28',
-                check_date: '2024-03-29',
-                check_number: '10047',
-                payee: 'Local Print Shop',
-                amount: 120.00,
-                bank_account: 'Bank of America',
-                status: 'Voided',
-                category: 'Marketing',
+        const response = await $api('/write-checks', {
+            query: {
+                page: page.value,
+                per_page: itemsPerPage.value,
+                search: search.value,
+                status: selectedStatus.value && selectedStatus.value !== 'All' ? selectedStatus.value : undefined
             }
-        ]
+        })
 
-        if (selectedStatus.value && selectedStatus.value !== 'All') {
-            data = data.filter(c => c.status === selectedStatus.value)
-        }
-
-        if (search.value) {
-            const q = search.value.toLowerCase()
-            data = data.filter(c =>
-                c.check_number.toLowerCase().includes(q) ||
-                (c.payee && c.payee.toLowerCase().includes(q))
-            )
-        }
-
-        writeChecks.value = data
-        totalItems.value = data.length
+        writeChecks.value = response.data || []
+        totalItems.value = response.meta?.total || response.data?.length || 0
     } catch (error) {
         console.error('Error fetching write checks:', error)
     } finally {

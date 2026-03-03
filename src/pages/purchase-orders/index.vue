@@ -38,58 +38,24 @@ const headers = [
     { title: 'Actions', key: 'actions', sortable: false },
 ]
 
+import { $api } from '@/utils/api'
+
 // Fetch purchase orders
 const fetchPOs = async () => {
     try {
         loading.value = true
-        // TODO: Replace with actual API call to /api/purchase-orders
-        await new Promise(resolve => setTimeout(resolve, 500))
-
-        // Mock data
-        let data = [
-            {
-                id: 1,
-                po_number: 'PO-0001',
-                vendor: 'Acme Cloud Hosting',
-                po_date: '2024-03-01',
-                delivery_date: '2024-03-31',
-                amount: 3450.00,
-                status: 'Sent',
-            },
-            {
-                id: 2,
-                po_number: 'PO-0002',
-                vendor: 'LexCorp Logistics',
-                po_date: '2024-02-15',
-                delivery_date: '2024-03-15',
-                amount: 8200.50,
-                status: 'Draft',
-            },
-            {
-                id: 3,
-                po_number: 'PO-0003',
-                vendor: 'Central City Supplies',
-                po_date: '2024-03-20',
-                delivery_date: '2024-04-20',
-                amount: 540.00,
-                status: 'Billed',
+        const response = await $api('/purchase-orders', {
+            query: {
+                page: page.value,
+                per_page: itemsPerPage.value,
+                search: search.value,
+                status: selectedStatus.value && selectedStatus.value !== 'All' ? selectedStatus.value : undefined
             }
-        ]
+        })
 
-        if (selectedStatus.value && selectedStatus.value !== 'All') {
-            data = data.filter(b => b.status === selectedStatus.value)
-        }
-
-        if (search.value) {
-            const q = search.value.toLowerCase()
-            data = data.filter(b =>
-                b.po_number.toLowerCase().includes(q) ||
-                b.vendor.toLowerCase().includes(q)
-            )
-        }
-
-        purchaseOrders.value = data
-        totalItems.value = data.length
+        // Depending on Laravel resource formatting
+        purchaseOrders.value = response.data || []
+        totalItems.value = response.meta?.total || response.data?.length || 0
     } catch (error) {
         console.error('Error fetching POs:', error)
     } finally {

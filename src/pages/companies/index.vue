@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
-
+import { $api } from '@/utils/api'
 definePage({
     meta: {
         title: 'Companies',
@@ -40,43 +40,22 @@ const headers = [
 const fetchCompanies = async () => {
     try {
         loading.value = true
-        // TODO: Replace with actual API call
-        await new Promise(resolve => setTimeout(resolve, 500))
 
-        // Mock data
-        let data = [
-            {
-                id: 1,
-                name: 'Acme Corporation',
-                email: 'info@acmecorp.com',
-                contact: '+1 555-0199',
-                status: 'Active',
-                created_at: '2023-11-15',
-            },
-            {
-                id: 2,
-                name: 'Stark Industries',
-                email: 'contact@stark.com',
-                contact: '+1 555-0200',
-                status: 'Active',
-                created_at: '2024-01-10',
-            },
-            {
-                id: 3,
-                name: 'Globex Corp',
-                email: 'hello@globex.com',
-                contact: '+1 555-0300',
-                status: 'Suspended',
-                created_at: '2023-08-22',
-            }
-        ]
+        let url = `/companies?page=${page.value}&per_page=${itemsPerPage.value}`
+        if (search.value) {
+            url += `&search=${search.value}`
+        }
+
+        const response = await $api(url)
+
+        let data = response?.data ?? []
 
         if (selectedStatus.value && selectedStatus.value !== 'All') {
-            data = data.filter(c => c.status === selectedStatus.value)
+            data = data.filter((c: any) => c.status === selectedStatus.value)
         }
 
         companies.value = data
-        totalItems.value = data.length
+        totalItems.value = response?.meta?.total ?? data.length
     } catch (error) {
         console.error('Error fetching companies:', error)
     } finally {
@@ -93,10 +72,15 @@ const handleSearch = () => {
     fetchCompanies()
 }
 
-const handleDelete = (id: number) => {
+const handleDelete = async (id: number) => {
     if (confirm('Are you sure you want to delete this company? This action cannot be undone.')) {
-        // TODO: Implement delete API call
-        console.log('Delete company:', id)
+        try {
+            await $api(`/companies/${id}`, { method: 'DELETE' })
+            fetchCompanies()
+        } catch (error: any) {
+            console.error('Error deleting company:', error)
+            alert(error?.response?._data?.message || 'Failed to delete company')
+        }
     }
 }
 

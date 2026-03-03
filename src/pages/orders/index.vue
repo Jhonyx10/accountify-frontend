@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
+import { $api } from '@/utils/api'
 
 definePage({
     meta: {
@@ -50,67 +51,20 @@ const headers = [
 const fetchOrders = async () => {
     try {
         loading.value = true
-        // Simulate API
-        await new Promise(resolve => setTimeout(resolve, 600))
 
-        // Mock data
-        let data = [
-            {
-                id: 1,
-                order_id: 'ORD-000003',
-                name: 'TechNova Group',
-                email: 'billing@technova.com',
-                plan_name: 'Pro Plan',
-                price: 49.99,
-                price_currency: 'PHP',
-                payment_status: 'succeeded',
-                payment_type: 'Stripe',
-                created_at: '2024-03-12T10:15:00Z',
-                is_refund: 0,
-            },
-            {
-                id: 2,
-                order_id: 'ORD-000002',
-                name: 'Acme Corp',
-                email: 'finance@acme.com',
-                plan_name: 'Basic Plan',
-                price: 19.99,
-                price_currency: 'PHP',
-                payment_status: 'succeeded',
-                payment_type: 'PayPal',
-                created_at: '2024-03-10T08:30:00Z',
-                is_refund: 1,
-            },
-            {
-                id: 3,
-                order_id: 'ORD-000001',
-                name: 'Global Industries',
-                email: 'account@global.com',
-                plan_name: 'Pro Plan',
-                price: 49.99,
-                price_currency: 'PHP',
-                payment_status: 'failed',
-                payment_type: 'Stripe',
-                created_at: '2024-03-05T14:45:00Z',
-                is_refund: 0,
-            }
-        ]
+        let url = `/orders?page=${page.value}&per_page=${itemsPerPage.value}`
 
         if (selectedStatus.value) {
-            data = data.filter(o => o.payment_status === selectedStatus.value)
+            url += `&payment_status=${selectedStatus.value}`
         }
 
         if (search.value) {
-            const q = search.value.toLowerCase()
-            data = data.filter(o =>
-                o.order_id.toLowerCase().includes(q) ||
-                o.name.toLowerCase().includes(q) ||
-                o.email.toLowerCase().includes(q)
-            )
+            url += `&search=${search.value}`
         }
 
-        orders.value = data
-        totalItems.value = data.length
+        const response = await $api(url)
+        orders.value = response?.data ?? []
+        totalItems.value = response?.meta?.total ?? orders.value.length
     } catch (error) {
         console.error('Error fetching orders:', error)
     } finally {
@@ -129,11 +83,13 @@ const handleSearch = () => {
 
 const handleRefund = async (id: number) => {
     if (confirm('Are you sure you want to mark this order as refunded?')) {
-        console.log('Refund order:', id)
-        // Refresh mock state
-        const idx = orders.value.findIndex(o => o.id === id)
-        if (idx !== -1) {
-            orders.value[idx].is_refund = 1
+        try {
+            await $api(`/orders/${id}/refund`, { method: 'POST' })
+            fetchOrders()
+            alert('Order marked as refunded.')
+        } catch (error: any) {
+            console.error('Error refunding order:', error)
+            alert(error?.response?._data?.message || 'Failed to refund order')
         }
     }
 }

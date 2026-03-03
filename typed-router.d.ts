@@ -98,6 +98,7 @@ declare module 'vue-router/auto-routes' {
     'roles': RouteRecordInfo<'roles', '/roles', Record<never, never>, Record<never, never>>,
     'roles-id-edit': RouteRecordInfo<'roles-id-edit', '/roles/:id/edit', { id: ParamValue<true> }, { id: ParamValue<false> }>,
     'roles-create': RouteRecordInfo<'roles-create', '/roles/create', Record<never, never>, Record<never, never>>,
+    'settings': RouteRecordInfo<'settings', '/settings', Record<never, never>, Record<never, never>>,
     'transfers': RouteRecordInfo<'transfers', '/transfers', Record<never, never>, Record<never, never>>,
     'transfers-id': RouteRecordInfo<'transfers-id', '/transfers/:id', { id: ParamValue<true> }, { id: ParamValue<false> }>,
     'transfers-id-edit': RouteRecordInfo<'transfers-id-edit', '/transfers/:id/edit', { id: ParamValue<true> }, { id: ParamValue<false> }>,

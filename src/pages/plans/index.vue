@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted } from 'vue'
+import { $api } from '@/utils/api'
 
 definePage({
     meta: {
@@ -79,68 +80,21 @@ const rules = {
 const fetchPlans = async () => {
     try {
         loading.value = true
-        // TODO: Replace with actual API call
-        await new Promise(resolve => setTimeout(resolve, 500))
-
-        // Mock data
-        let data = [
-            {
-                id: 1,
-                name: 'Basic Plan',
-                price: 19.99,
-                duration: 'Monthly',
-                max_users: 5,
-                max_customers: 50,
-                max_venders: 50,
-                storage_limit: 10, // GB
-                trial: 'on',
-                trial_days: 14,
-                is_disable: 0,
-                users_count: 145,
-            },
-            {
-                id: 2,
-                name: 'Pro Plan',
-                price: 49.99,
-                duration: 'Monthly',
-                max_users: -1, // Unlimited
-                max_customers: -1,
-                max_venders: -1,
-                storage_limit: 100,
-                trial: 'off',
-                trial_days: 0,
-                is_disable: 0,
-                users_count: 89,
-            },
-            {
-                id: 3,
-                name: 'Legacy Free',
-                price: 0,
-                duration: 'Lifetime',
-                max_users: 1,
-                max_customers: 5,
-                max_venders: 5,
-                storage_limit: 1,
-                trial: 'off',
-                trial_days: 0,
-                is_disable: 1,
-                users_count: 5,
-            }
-        ]
-
-        if (selectedFilter.value === 'active') {
-            data = data.filter(p => p.is_disable === 0)
-        } else if (selectedFilter.value === 'disabled') {
-            data = data.filter(p => p.is_disable === 1)
-        }
+        let url = `/plans?page=${page.value}&per_page=${itemsPerPage.value}`
 
         if (search.value) {
-            const q = search.value.toLowerCase()
-            data = data.filter(p => p.name.toLowerCase().includes(q))
+            url += `&search=${search.value}`
         }
 
-        plans.value = data
-        totalItems.value = data.length
+        if (selectedFilter.value === 'active') {
+            url += `&is_disable=0`
+        } else if (selectedFilter.value === 'disabled') {
+            url += `&is_disable=1`
+        }
+
+        const response = await $api(url)
+        plans.value = response?.data ?? []
+        totalItems.value = response?.meta?.total ?? plans.value.length
     } catch (error) {
         console.error('Error fetching plans:', error)
     } finally {
@@ -169,9 +123,15 @@ const openEditDialog = (item: any) => {
     isDialogVisible.value = true
 }
 
-const handleDelete = (id: number) => {
+const handleDelete = async (id: number) => {
     if (confirm('Are you sure you want to delete this plan? Active subscriptions will not be affected.')) {
-        console.log('Delete plan:', id)
+        try {
+            await $api(`/plans/${id}`, { method: 'DELETE' })
+            fetchPlans()
+        } catch (error: any) {
+            console.error('Error deleting plan:', error)
+            alert(error?.response?._data?.message || 'Failed to delete plan')
+        }
     }
 }
 
@@ -181,14 +141,19 @@ const submitForm = async () => {
     if (valid) {
         isSubmitting.value = true
         try {
-            console.log(`Submit Plan (${dialogMode.value}):`, form.value)
-            // Simulate API
-            await new Promise(resolve => setTimeout(resolve, 800))
+            const url = dialogMode.value === 'add' ? '/plans' : `/plans/${form.value.id}`
+            const method = dialogMode.value === 'add' ? 'POST' : 'PUT'
+
+            await $api(url, {
+                method,
+                body: form.value
+            })
 
             isDialogVisible.value = false
             fetchPlans()
-        } catch (error) {
+        } catch (error: any) {
             console.error('Submission error', error)
+            alert(error?.response?._data?.message || 'Failed to save plan')
         } finally {
             isSubmitting.value = false
         }
@@ -329,8 +294,8 @@ const formatLimit = (val: number) => {
                                             type="number" :rules="[rules.required]" />
                                     </VCol>
                                     <VCol cols="12" md="3">
-                                        <VTextField v-model.number="form.max_venders" label="Max Vendors"
-                                            type="number" :rules="[rules.required]" />
+                                        <VTextField v-model.number="form.max_venders" label="Max Vendors" type="number"
+                                            :rules="[rules.required]" />
                                     </VCol>
                                     <VCol cols="12" md="3">
                                         <VTextField v-model.number="form.storage_limit" label="Storage Limit (GB)"
