@@ -217,14 +217,14 @@ export default [
   // Email Template (super admin only)
   {
     title: "Email Template",
-    to: { path: "/email-templates" },
+    to: { path: "/templates/email" },
     icon: { icon: "tabler-template" },
   },
 
   // Notification Template (company only)
   {
     title: "Notification Template",
-    to: { path: "/notification-templates" },
+    to: { path: "/templates/notification" },
     icon: { icon: "tabler-bell" },
   },
 
@@ -234,47 +234,39 @@ export default [
     icon: { icon: "tabler-chart-line" },
     children: [
       {
-        title: "Transaction",
-        to: { path: "/transactions" },
+        title: "Financial Statement",
+        children: [
+          { title: "Account Statement", to: { path: "/reports/financial/account-statement" } },
+          { title: "Balance Sheet", to: { path: "/reports/financial/balance-sheet" } },
+          { title: "Trial Balance", to: { path: "/reports/financial/trial-balance" } },
+          { title: "Cash Flow", to: { path: "/reports/financial/cash-flow" } },
+          { title: "Income VS Expense", to: { path: "/reports/financial/profit-loss" } },
+        ]
       },
       {
-        title: "Account Statement",
-        to: { path: "/reports/account-statement" },
+        title: "Inventory Report",
+        children: [
+          { title: "Product Stock", to: { path: "/reports/inventory/product-stock" } },
+        ]
       },
       {
-        title: "Income Summary",
-        to: { path: "/reports/income-summary" },
+        title: "Customer & Receivables",
+        children: [
+          { title: "Invoice Summary", to: { path: "/reports/customer/invoice-summary" } },
+          { title: "Income Summary", to: { path: "/reports/customer/income-summary" } },
+        ]
       },
       {
-        title: "Expense Summary",
-        to: { path: "/reports/expense-summary" },
-      },
-      {
-        title: "Income VS Expense",
-        to: { path: "/reports/income-vs-expense" },
-      },
-      {
-        title: "Tax Summary",
-        to: { path: "/reports/tax-summary" },
-      },
-      {
-        title: "Cash Flow",
-        to: { path: "/reports/cash-flow" },
-      },
-      {
-        title: "Invoice Summary",
-        to: { path: "/reports/invoice-summary" },
-      },
-      {
-        title: "Bill Summary",
-        to: { path: "/reports/bill-summary" },
-      },
-      {
-        title: "Product Stock",
-        to: { path: "/reports/product-stock" },
+        title: "Vendors & Payables",
+        children: [
+          { title: "Bill Summary", to: { path: "/reports/vendor/bill-summary" } },
+          { title: "Expense Summary", to: { path: "/reports/vendor/expense-summary" } },
+          { title: "Tax Summary", to: { path: "/reports/vendor/tax-summary" } },
+        ]
       },
     ],
   },
+
 
   // Constant
   {
