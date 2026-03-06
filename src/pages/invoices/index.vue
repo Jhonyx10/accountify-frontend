@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
 
 definePage({
   meta: {
@@ -46,6 +46,7 @@ const statusOptions = [
 const fetchInvoices = async () => {
   try {
     loading.value = true
+
     // Mock data
     invoices.value = [
       {
@@ -68,9 +69,11 @@ const fetchInvoices = async () => {
       },
     ]
     totalItems.value = 2
-  } catch (error) {
+  }
+  catch (error) {
     console.error('Error fetching invoices:', error)
-  } finally {
+  }
+  finally {
     loading.value = false
   }
 }
@@ -93,6 +96,7 @@ const getStatusColor = (status: string) => {
     paid: 'success',
     overdue: 'error',
   }
+
   return colors[status] || 'secondary'
 }
 </script>
@@ -108,7 +112,11 @@ const getStatusColor = (status: string) => {
           Manage your invoices
         </p>
       </div>
-      <VBtn color="primary" prepend-icon="tabler-plus" to="/invoices/create">
+      <VBtn
+        color="primary"
+        prepend-icon="tabler-plus"
+        to="/invoices/create"
+      >
         Create Invoice
       </VBtn>
     </div>
@@ -116,31 +124,68 @@ const getStatusColor = (status: string) => {
     <VCard class="mb-6">
       <VCardText>
         <VRow>
-          <VCol cols="12" md="4">
-            <VTextField v-model="search" placeholder="Search invoices..." prepend-inner-icon="tabler-search" clearable
-              @keyup.enter="fetchInvoices" />
+          <VCol
+            cols="12"
+            md="4"
+          >
+            <VTextField
+              v-model="search"
+              placeholder="Search invoices..."
+              prepend-inner-icon="tabler-search"
+              clearable
+              @keyup.enter="fetchInvoices"
+            />
           </VCol>
-          <VCol cols="12" md="3">
-            <VSelect v-model="statusFilter" :items="statusOptions" label="Status" @update:model-value="fetchInvoices" />
+          <VCol
+            cols="12"
+            md="3"
+          >
+            <VSelect
+              v-model="statusFilter"
+              :items="statusOptions"
+              label="Status"
+              @update:model-value="fetchInvoices"
+            />
           </VCol>
         </VRow>
       </VCardText>
     </VCard>
 
     <VCard>
-      <VDataTable :headers="headers" :items="invoices" :loading="loading" :items-per-page="itemsPerPage" :page="page"
-        :items-length="totalItems">
+      <VDataTable
+        :headers="headers"
+        :items="invoices"
+        :loading="loading"
+        :items-per-page="itemsPerPage"
+        :page="page"
+        :items-length="totalItems"
+      >
         <template #item.total_amount="{ item }">
           {{ formatCurrency(item.total_amount) }}
         </template>
         <template #item.status="{ item }">
-          <VChip :color="getStatusColor(item.status)" size="small">
+          <VChip
+            :color="getStatusColor(item.status)"
+            size="small"
+          >
             {{ item.status.toUpperCase() }}
           </VChip>
         </template>
         <template #item.actions="{ item }">
-          <VBtn icon="tabler-eye" variant="text" size="small" color="info" :to="`/invoices/${item.id}`" />
-          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/invoices/${item.id}/edit`" />
+          <VBtn
+            icon="tabler-eye"
+            variant="text"
+            size="small"
+            color="info"
+            :to="`/invoices/${item.id}`"
+          />
+          <VBtn
+            icon="tabler-edit"
+            variant="text"
+            size="small"
+            color="warning"
+            :to="`/invoices/${item.id}/edit`"
+          />
         </template>
       </VDataTable>
     </VCard>

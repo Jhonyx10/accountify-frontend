@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { ref, computed } from 'vue'
+import { computed, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 definePage({
-    meta: {
-        layout: 'default',
+  meta: {
+    layout: 'default',
     title: 'Create Proposal',
   },
 })
@@ -29,7 +29,7 @@ interface LineItem {
 }
 
 const items = ref<LineItem[]>([
-  { id: Date.now(), product_id: null, description: '', quantity: 1, price: 0, tax_rate: 0 }
+  { id: Date.now(), product_id: null, description: '', quantity: 1, price: 0, tax_rate: 0 },
 ])
 
 const loading = ref(false)
@@ -74,9 +74,8 @@ const addItem = () => {
 }
 
 const removeItem = (index: number) => {
-  if (items.value.length > 1) {
+  if (items.value.length > 1)
     items.value.splice(index, 1)
-  }
 }
 
 // Auto-populate price when product changes
@@ -96,6 +95,7 @@ const subtotal = computed(() => {
 const totalTax = computed(() => {
   return items.value.reduce((acc, item) => {
     const itemTotal = item.quantity * item.price
+
     return acc + (itemTotal * (item.tax_rate / 100))
   }, 0)
 })
@@ -110,8 +110,9 @@ const submitForm = async () => {
   if (valid) {
     // Validate line items
     if (items.value.some(i => !i.product_id || i.quantity <= 0)) {
-       alert('Please ensure all line items have a product and valid quantity selected.')
-       return
+      alert('Please ensure all line items have a product and valid quantity selected.')
+
+      return
     }
 
     loading.value = true
@@ -121,19 +122,21 @@ const submitForm = async () => {
         items: items.value,
         subtotal: subtotal.value,
         total_tax: totalTax.value,
-        grand_total: grandTotal.value
+        grand_total: grandTotal.value,
       }
 
       // TODO: Replace with actual API call
       console.log('Submitting proposal:', payload)
-      
+
       // Simulate API delay
       await new Promise(resolve => setTimeout(resolve, 500))
-      
+
       router.push('/proposals')
-    } catch (error) {
+    }
+    catch (error) {
       console.error('Error creating proposal:', error)
-    } finally {
+    }
+    finally {
       loading.value = false
     }
   }
@@ -152,19 +155,30 @@ const submitForm = async () => {
           Generate an estimate for products or services
         </p>
       </div>
-      <VBtn color="secondary" variant="tonal" prepend-icon="tabler-arrow-left" to="/proposals">
+      <VBtn
+        color="secondary"
+        variant="tonal"
+        prepend-icon="tabler-arrow-left"
+        to="/proposals"
+      >
         Back
       </VBtn>
     </div>
 
-    <VForm ref="formRef" @submit.prevent="submitForm">
+    <VForm
+      ref="formRef"
+      @submit.prevent="submitForm"
+    >
       <VRow>
         <!-- Top Section: Customer & Dates -->
         <VCol cols="12">
           <VCard title="Proposal Details">
             <VCardText>
               <VRow>
-                <VCol cols="12" md="6">
+                <VCol
+                  cols="12"
+                  md="6"
+                >
                   <VSelect
                     v-model="form.customer_id"
                     :items="customers"
@@ -174,7 +188,10 @@ const submitForm = async () => {
                     required
                   />
                 </VCol>
-                <VCol cols="12" md="6">
+                <VCol
+                  cols="12"
+                  md="6"
+                >
                   <VSelect
                     v-model="form.status"
                     :items="statuses"
@@ -184,20 +201,26 @@ const submitForm = async () => {
                   />
                 </VCol>
 
-                <VCol cols="12" md="6">
+                <VCol
+                  cols="12"
+                  md="6"
+                >
                   <AppDateTimePicker
                     v-model="form.issue_date"
                     label="Issue Date"
-                    
+
                     :rules="[rules.required]"
                     required
                   />
                 </VCol>
-                <VCol cols="12" md="6">
+                <VCol
+                  cols="12"
+                  md="6"
+                >
                   <AppDateTimePicker
                     v-model="form.due_date"
                     label="Valid Until"
-                    
+
                     :rules="[rules.required]"
                     required
                   />
@@ -211,21 +234,28 @@ const submitForm = async () => {
         <VCol cols="12">
           <VCard title="Products & Services">
             <VCardText>
-              <div v-for="(item, index) in items" :key="item.id" class="d-flex flex-column mb-4 border rounded pa-4 bg-var-theme-background">
+              <div
+                v-for="(item, index) in items"
+                :key="item.id"
+                class="d-flex flex-column mb-4 border rounded pa-4 bg-var-theme-background"
+              >
                 <div class="d-flex justify-space-between align-center mb-3">
                   <span class="text-subtitle-1 font-weight-bold">Item #{{ index + 1 }}</span>
-                  <VBtn 
-                    icon="tabler-trash" 
-                    variant="text" 
-                    color="error" 
+                  <VBtn
+                    icon="tabler-trash"
+                    variant="text"
+                    color="error"
                     size="small"
-                    @click="removeItem(index)"
                     :disabled="items.length === 1"
+                    @click="removeItem(index)"
                   />
                 </div>
-                
+
                 <VRow>
-                  <VCol cols="12" md="4">
+                  <VCol
+                    cols="12"
+                    md="4"
+                  >
                     <VSelect
                       v-model="item.product_id"
                       :items="products"
@@ -233,15 +263,21 @@ const submitForm = async () => {
                       @update:model-value="onProductChange(item)"
                     />
                   </VCol>
-                  
-                  <VCol cols="12" md="4">
+
+                  <VCol
+                    cols="12"
+                    md="4"
+                  >
                     <VTextField
                       v-model="item.description"
                       label="Description"
                     />
                   </VCol>
 
-                  <VCol cols="12" md="2">
+                  <VCol
+                    cols="12"
+                    md="2"
+                  >
                     <VTextField
                       v-model.number="item.quantity"
                       label="Qty"
@@ -250,7 +286,10 @@ const submitForm = async () => {
                     />
                   </VCol>
 
-                  <VCol cols="12" md="2">
+                  <VCol
+                    cols="12"
+                    md="2"
+                  >
                     <VTextField
                       v-model.number="item.price"
                       label="Price"
@@ -258,29 +297,36 @@ const submitForm = async () => {
                       prefix="₱"
                     />
                   </VCol>
-                  
-                  <VCol cols="12" md="4">
+
+                  <VCol
+                    cols="12"
+                    md="4"
+                  >
                     <VSelect
                       v-model="item.tax_rate"
                       :items="taxes"
                       label="Tax"
                     />
                   </VCol>
-                  
-                  <VCol cols="12" md="8" class="d-flex align-center justify-end">
+
+                  <VCol
+                    cols="12"
+                    md="8"
+                    class="d-flex align-center justify-end"
+                  >
                     <span class="text-h6 font-weight-bold">
-                      Line Total: ₱{{ ((item.quantity * item.price) * (1 + (item.tax_rate/100))).toFixed(2) }}
+                      Line Total: ₱{{ ((item.quantity * item.price) * (1 + (item.tax_rate / 100))).toFixed(2) }}
                     </span>
                   </VCol>
                 </VRow>
               </div>
 
-              <VBtn 
-                color="primary" 
-                variant="tonal" 
+              <VBtn
+                color="primary"
+                variant="tonal"
                 prepend-icon="tabler-plus"
-                @click="addItem"
                 class="mt-2"
+                @click="addItem"
               >
                 Add Another Item
               </VBtn>
@@ -289,8 +335,14 @@ const submitForm = async () => {
         </VCol>
 
         <!-- Calculations & Notes -->
-        <VCol cols="12" md="6">
-          <VCard title="Additional Notes" class="h-100">
+        <VCol
+          cols="12"
+          md="6"
+        >
+          <VCard
+            title="Additional Notes"
+            class="h-100"
+          >
             <VCardText>
               <VTextarea
                 v-model="form.notes"
@@ -302,7 +354,10 @@ const submitForm = async () => {
           </VCard>
         </VCol>
 
-        <VCol cols="12" md="6">
+        <VCol
+          cols="12"
+          md="6"
+        >
           <VCard class="h-100">
             <VCardText class="pa-6">
               <div class="d-flex justify-space-between mb-4">
@@ -323,11 +378,24 @@ const submitForm = async () => {
         </VCol>
 
         <!-- Submit Button -->
-        <VCol cols="12" class="d-flex gap-4 mt-6">
-          <VBtn type="submit" color="primary" size="large" :loading="loading">
+        <VCol
+          cols="12"
+          class="d-flex gap-4 mt-6"
+        >
+          <VBtn
+            type="submit"
+            color="primary"
+            size="large"
+            :loading="loading"
+          >
             Save Proposal
           </VBtn>
-          <VBtn color="secondary" variant="tonal" size="large" to="/proposals">
+          <VBtn
+            color="secondary"
+            variant="tonal"
+            size="large"
+            to="/proposals"
+          >
             Cancel
           </VBtn>
         </VCol>

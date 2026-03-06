@@ -3,8 +3,8 @@ import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 definePage({
-    meta: {
-        layout: 'default',
+  meta: {
+    layout: 'default',
     title: 'Create User',
   },
 })
@@ -26,7 +26,8 @@ const roles = ref(['Administrator', 'Manager', 'Staff']) // Mock roles
 const rules = {
   required: (value: any) => !!value || 'Required.',
   email: (value: string) => {
-    const pattern = /^(([^<>()[\]\\.,;:\s@"]+(\.[^<>()[\]\\.,;:\s@"]+)*)|(".+"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/
+    const pattern = /^(([^<>()[\]\\.,;:\s@"]+(\.[^<>()[\]\\.,;:\s@"]+)*)|(".+"))@((\[\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\])|(([a-z\-0-9]+\.)+[a-z]{2,}))$/i
+
     return pattern.test(value) || 'Invalid e-mail.'
   },
   matchPassword: (value: string) => value === form.value.password || 'Passwords must match.',
@@ -42,15 +43,17 @@ const submitForm = async () => {
     try {
       // TODO: Replace with actual API call
       console.log('Submitting:', form.value)
-      
+
       // Simulate API delay
       await new Promise(resolve => setTimeout(resolve, 500))
-      
+
       // Navigate back to users list
       router.push('/users')
-    } catch (error) {
+    }
+    catch (error) {
       console.error('Error creating user:', error)
-    } finally {
+    }
+    finally {
       loading.value = false
     }
   }
@@ -69,7 +72,12 @@ const submitForm = async () => {
           Add a new staff member to your company
         </p>
       </div>
-      <VBtn color="secondary" variant="tonal" prepend-icon="tabler-arrow-left" to="/users">
+      <VBtn
+        color="secondary"
+        variant="tonal"
+        prepend-icon="tabler-arrow-left"
+        to="/users"
+      >
         Back to Users
       </VBtn>
     </div>
@@ -77,14 +85,22 @@ const submitForm = async () => {
     <!-- Form Card -->
     <VCard>
       <VCardText>
-        <VForm ref="formRef" @submit.prevent="submitForm">
+        <VForm
+          ref="formRef"
+          @submit.prevent="submitForm"
+        >
           <VRow>
             <!-- User Details -->
             <VCol cols="12">
-              <h6 class="text-h6 mb-3">User Details</h6>
+              <h6 class="text-h6 mb-3">
+                User Details
+              </h6>
             </VCol>
 
-            <VCol cols="12" md="6">
+            <VCol
+              cols="12"
+              md="6"
+            >
               <VTextField
                 v-model="form.name"
                 label="Full Name"
@@ -94,7 +110,10 @@ const submitForm = async () => {
               />
             </VCol>
 
-            <VCol cols="12" md="6">
+            <VCol
+              cols="12"
+              md="6"
+            >
               <VTextField
                 v-model="form.email"
                 label="Email Address"
@@ -105,7 +124,10 @@ const submitForm = async () => {
               />
             </VCol>
 
-            <VCol cols="12" md="6">
+            <VCol
+              cols="12"
+              md="6"
+            >
               <VSelect
                 v-model="form.role"
                 :items="roles"
@@ -116,7 +138,10 @@ const submitForm = async () => {
               />
             </VCol>
 
-            <VCol cols="12" md="6">
+            <VCol
+              cols="12"
+              md="6"
+            >
               <VSwitch
                 v-model="form.is_active"
                 label="Account Active"
@@ -127,11 +152,16 @@ const submitForm = async () => {
 
             <!-- Password -->
             <VCol cols="12">
-              <VDivider class="my-3"/>
-              <h6 class="text-h6 mb-3">Security</h6>
+              <VDivider class="my-3" />
+              <h6 class="text-h6 mb-3">
+                Security
+              </h6>
             </VCol>
 
-            <VCol cols="12" md="6">
+            <VCol
+              cols="12"
+              md="6"
+            >
               <VTextField
                 v-model="form.password"
                 label="Password"
@@ -141,7 +171,10 @@ const submitForm = async () => {
               />
             </VCol>
 
-            <VCol cols="12" md="6">
+            <VCol
+              cols="12"
+              md="6"
+            >
               <VTextField
                 v-model="form.password_confirmation"
                 label="Confirm Password"
@@ -152,11 +185,22 @@ const submitForm = async () => {
             </VCol>
 
             <!-- Submit Button -->
-            <VCol cols="12" class="d-flex gap-4 mt-4">
-              <VBtn type="submit" color="primary" :loading="loading">
+            <VCol
+              cols="12"
+              class="d-flex gap-4 mt-4"
+            >
+              <VBtn
+                type="submit"
+                color="primary"
+                :loading="loading"
+              >
                 Create User
               </VBtn>
-              <VBtn color="secondary" variant="tonal" to="/users">
+              <VBtn
+                color="secondary"
+                variant="tonal"
+                to="/users"
+              >
                 Cancel
               </VBtn>
             </VCol>

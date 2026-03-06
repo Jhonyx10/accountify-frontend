@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
-import { useRouter, useRoute } from 'vue-router'
+import { onMounted, ref } from 'vue'
+import { useRoute, useRouter } from 'vue-router'
 
 definePage({
-    meta: {
-        layout: 'default',
+  meta: {
+    layout: 'default',
     title: 'Edit User',
   },
 })
@@ -28,11 +28,14 @@ const roles = ref(['Administrator', 'Manager', 'Staff']) // Mock roles
 const rules = {
   required: (value: any) => !!value || 'Required.',
   email: (value: string) => {
-    const pattern = /^(([^<>()[\]\\.,;:\s@"]+(\.[^<>()[\]\\.,;:\s@"]+)*)|(".+"))@((\[[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}\.[0-9]{1,3}])|(([a-zA-Z\-0-9]+\.)+[a-zA-Z]{2,}))$/
+    const pattern = /^(([^<>()[\]\\.,;:\s@"]+(\.[^<>()[\]\\.,;:\s@"]+)*)|(".+"))@((\[\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\])|(([a-z\-0-9]+\.)+[a-z]{2,}))$/i
+
     return pattern.test(value) || 'Invalid e-mail.'
   },
   matchPassword: (value: string) => {
-    if (!form.value.password) return true
+    if (!form.value.password)
+      return true
+
     return value === form.value.password || 'Passwords must match.'
   },
 }
@@ -42,6 +45,7 @@ const formRef = ref()
 const fetchUserData = async () => {
   try {
     loadingForm.value = true
+
     const userId = route.params.id
 
     // TODO: Replace with actual API call fetching user ID
@@ -56,10 +60,11 @@ const fetchUserData = async () => {
       role: 'Administrator',
       is_active: true,
     }
-
-  } catch (error) {
+  }
+  catch (error) {
     console.error('Error fetching user data for editing:', error)
-  } finally {
+  }
+  finally {
     loadingForm.value = false
   }
 }
@@ -72,15 +77,17 @@ const submitForm = async () => {
     try {
       // TODO: Replace with actual API call
       console.log('Submitting edit:', form.value, 'User ID:', route.params.id)
-      
+
       // Simulate API delay
       await new Promise(resolve => setTimeout(resolve, 500))
-      
+
       // Navigate back to users list
       router.push('/users')
-    } catch (error) {
+    }
+    catch (error) {
       console.error('Error updating user:', error)
-    } finally {
+    }
+    finally {
       loadingSubmit.value = false
     }
   }
@@ -103,29 +110,48 @@ onMounted(() => {
           Update staff member details
         </p>
       </div>
-      <VBtn color="secondary" variant="tonal" prepend-icon="tabler-arrow-left" to="/users">
+      <VBtn
+        color="secondary"
+        variant="tonal"
+        prepend-icon="tabler-arrow-left"
+        to="/users"
+      >
         Back to Users
       </VBtn>
     </div>
 
     <!-- Form skeleton when loading -->
     <VRow v-if="loadingForm">
-      <VCol cols="12" class="text-center">
-        <VProgressCircular indeterminate color="primary" />
+      <VCol
+        cols="12"
+        class="text-center"
+      >
+        <VProgressCircular
+          indeterminate
+          color="primary"
+        />
       </VCol>
     </VRow>
 
     <!-- Form Card -->
     <VCard v-else>
       <VCardText>
-        <VForm ref="formRef" @submit.prevent="submitForm">
+        <VForm
+          ref="formRef"
+          @submit.prevent="submitForm"
+        >
           <VRow>
             <!-- User Details -->
             <VCol cols="12">
-              <h6 class="text-h6 mb-3">User Details</h6>
+              <h6 class="text-h6 mb-3">
+                User Details
+              </h6>
             </VCol>
 
-            <VCol cols="12" md="6">
+            <VCol
+              cols="12"
+              md="6"
+            >
               <VTextField
                 v-model="form.name"
                 label="Full Name"
@@ -135,7 +161,10 @@ onMounted(() => {
               />
             </VCol>
 
-            <VCol cols="12" md="6">
+            <VCol
+              cols="12"
+              md="6"
+            >
               <VTextField
                 v-model="form.email"
                 label="Email Address"
@@ -146,7 +175,10 @@ onMounted(() => {
               />
             </VCol>
 
-            <VCol cols="12" md="6">
+            <VCol
+              cols="12"
+              md="6"
+            >
               <VSelect
                 v-model="form.role"
                 :items="roles"
@@ -157,7 +189,10 @@ onMounted(() => {
               />
             </VCol>
 
-            <VCol cols="12" md="6">
+            <VCol
+              cols="12"
+              md="6"
+            >
               <VSwitch
                 v-model="form.is_active"
                 label="Account Active"
@@ -168,12 +203,19 @@ onMounted(() => {
 
             <!-- Password -->
             <VCol cols="12">
-              <VDivider class="my-3"/>
-              <h6 class="text-h6 mb-1">Security</h6>
-              <p class="text-body-2 text-medium-emphasis mb-3">Leave blank if you don't want to change the password.</p>
+              <VDivider class="my-3" />
+              <h6 class="text-h6 mb-1">
+                Security
+              </h6>
+              <p class="text-body-2 text-medium-emphasis mb-3">
+                Leave blank if you don't want to change the password.
+              </p>
             </VCol>
 
-            <VCol cols="12" md="6">
+            <VCol
+              cols="12"
+              md="6"
+            >
               <VTextField
                 v-model="form.password"
                 label="New Password"
@@ -181,7 +223,10 @@ onMounted(() => {
               />
             </VCol>
 
-            <VCol cols="12" md="6">
+            <VCol
+              cols="12"
+              md="6"
+            >
               <VTextField
                 v-model="form.password_confirmation"
                 label="Confirm New Password"
@@ -191,11 +236,22 @@ onMounted(() => {
             </VCol>
 
             <!-- Submit Button -->
-            <VCol cols="12" class="d-flex gap-4 mt-4">
-              <VBtn type="submit" color="primary" :loading="loadingSubmit">
+            <VCol
+              cols="12"
+              class="d-flex gap-4 mt-4"
+            >
+              <VBtn
+                type="submit"
+                color="primary"
+                :loading="loadingSubmit"
+              >
                 Update User
               </VBtn>
-              <VBtn color="secondary" variant="tonal" to="/users">
+              <VBtn
+                color="secondary"
+                variant="tonal"
+                to="/users"
+              >
                 Cancel
               </VBtn>
             </VCol>

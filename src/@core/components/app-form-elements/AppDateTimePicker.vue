@@ -122,10 +122,10 @@ watch(() => props, () => {
   fieldProps.value = VField.filterProps(props)
   inputProps.value = VInput.filterProps(props)
 },
-  {
-    deep: true,
-    immediate: true,
-  })
+{
+  deep: true,
+  immediate: true,
+})
 
 const elementId = computed(() => {
   const _elementIdToken = fieldProps.id || fieldProps.label || inputProps.value.id
@@ -139,29 +139,57 @@ const elementId = computed(() => {
 <template>
   <div class="app-picker-field">
     <!-- v-input -->
-    <VInput v-bind="{ ...inputProps, ...rootAttrs }" :model-value="props.modelValue" :hide-details="props.hideDetails"
+    <VInput
+      v-bind="{ ...inputProps, ...rootAttrs }"
+      :model-value="props.modelValue"
+      :hide-details="props.hideDetails"
       :class="[{
         'v-text-field--prefixed': props.prefix,
         'v-text-field--suffixed': props.suffix,
         'v-text-field--flush-details': ['plain', 'underlined'].includes(props.variant),
-      }, props.class]" class="position-relative v-text-field" :style="props.style">
+      }, props.class]"
+      class="position-relative v-text-field"
+      :style="props.style"
+    >
       <template #default="{ id, isDirty, isValid, isDisabled, isReadonly, validate }">
         <!-- v-field -->
-        <VField v-bind="fieldProps" :id="id.value" role="textbox" :active="focused || isDirty.value || isCalendarOpen"
-          :focused="focused || isCalendarOpen" :dirty="isDirty.value || props.dirty" :error="isValid.value === false"
-          :disabled="isDisabled.value" @click:clear="onClear">
+        <VField
+          v-bind="fieldProps"
+          :id="id.value"
+          role="textbox"
+          :active="focused || isDirty.value || isCalendarOpen"
+          :focused="focused || isCalendarOpen"
+          :dirty="isDirty.value || props.dirty"
+          :error="isValid.value === false"
+          :disabled="isDisabled.value"
+          @click:clear="onClear"
+        >
           <template #default="{ props: vFieldProps }">
             <div v-bind="vFieldProps">
               <!-- flat-picker  -->
-              <FlatPickr v-if="!isInlinePicker" v-bind="compAttrs" ref="refFlatPicker" :model-value="props.modelValue"
-                :placeholder="props.placeholder" :readonly="isReadonly.value"
-                class="flat-picker-custom-style h-100 w-100" :disabled="isReadonly.value"
-                @on-open="isCalendarOpen = true" @on-close="isCalendarOpen = false; validate()"
-                @update:model-value="emitModelValue" />
+              <FlatPickr
+                v-if="!isInlinePicker"
+                v-bind="compAttrs"
+                ref="refFlatPicker"
+                :model-value="props.modelValue"
+                :placeholder="props.placeholder"
+                :readonly="isReadonly.value"
+                class="flat-picker-custom-style h-100 w-100"
+                :disabled="isReadonly.value"
+                @on-open="isCalendarOpen = true"
+                @on-close="isCalendarOpen = false; validate()"
+                @update:model-value="emitModelValue"
+              />
 
               <!-- simple input for inline prop -->
-              <input v-if="isInlinePicker" :value="props.modelValue" :placeholder="props.placeholder"
-                :readonly="isReadonly.value" class="flat-picker-custom-style h-100 w-100" type="text">
+              <input
+                v-if="isInlinePicker"
+                :value="props.modelValue"
+                :placeholder="props.placeholder"
+                :readonly="isReadonly.value"
+                class="flat-picker-custom-style h-100 w-100"
+                type="text"
+              >
             </div>
           </template>
         </VField>
@@ -169,8 +197,15 @@ const elementId = computed(() => {
     </VInput>
 
     <!-- flat picker for inline props -->
-    <FlatPickr v-if="isInlinePicker" v-bind="compAttrs" ref="refFlatPicker" :model-value="props.modelValue"
-      @update:model-value="emitModelValue" @on-open="isCalendarOpen = true" @on-close="isCalendarOpen = false" />
+    <FlatPickr
+      v-if="isInlinePicker"
+      v-bind="compAttrs"
+      ref="refFlatPicker"
+      :model-value="props.modelValue"
+      @update:model-value="emitModelValue"
+      @on-open="isCalendarOpen = true"
+      @on-close="isCalendarOpen = false"
+    />
   </div>
 </template>
 

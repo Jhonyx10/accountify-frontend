@@ -38,7 +38,8 @@ router.beforeEach((to, from, next) => {
   // Try to use a meta title if explicitly set, else capitalize the route name
   if (to.meta && to.meta.title) {
     document.title = `${to.meta.title} - ${baseTitle}`
-  } else if (to.name) {
+  }
+  else if (to.name) {
     // Basic formatting for names like "contracts-id-edit" -> "Contracts Id Edit"
     const formattedName = String(to.name)
       .split('-')
@@ -47,7 +48,8 @@ router.beforeEach((to, from, next) => {
       .join(' ')
 
     document.title = formattedName ? `${formattedName} - ${baseTitle}` : baseTitle
-  } else {
+  }
+  else {
     document.title = baseTitle
   }
 

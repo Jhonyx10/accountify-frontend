@@ -1,5 +1,8 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
+
+// Compute filtered items for search
+import { computed } from 'vue'
 
 // Define route meta
 definePage({
@@ -33,8 +36,9 @@ const headers = [
 const fetchRoles = async () => {
   try {
     loading.value = true
+
     // TODO: Replace with actual API call
-    
+
     // Simulate API delay
     await new Promise(resolve => setTimeout(resolve, 500))
 
@@ -62,9 +66,11 @@ const fetchRoles = async () => {
         created_at: '2024-03-10',
       },
     ]
-  } catch (error) {
+  }
+  catch (error) {
     console.error('Error fetching roles:', error)
-  } finally {
+  }
+  finally {
     loading.value = false
   }
 }
@@ -81,11 +87,11 @@ const handleDelete = (id: number) => {
   }
 }
 
-// Compute filtered items for search
-import { computed } from 'vue'
 const filteredRoles = computed(() => {
-  if (!search.value) return roles.value
+  if (!search.value)
+    return roles.value
   const q = search.value.toLowerCase()
+
   return roles.value.filter(r => r.name.toLowerCase().includes(q))
 })
 </script>
@@ -102,7 +108,11 @@ const filteredRoles = computed(() => {
           Manage roles and permissions for your staff
         </p>
       </div>
-      <VBtn color="primary" prepend-icon="tabler-plus" to="/roles/create">
+      <VBtn
+        color="primary"
+        prepend-icon="tabler-plus"
+        to="/roles/create"
+      >
         Add Role
       </VBtn>
     </div>
@@ -111,7 +121,10 @@ const filteredRoles = computed(() => {
     <VCard class="mb-6">
       <VCardText>
         <VRow>
-          <VCol cols="12" md="4">
+          <VCol
+            cols="12"
+            md="4"
+          >
             <VTextField
               v-model="search"
               placeholder="Search roles..."
@@ -134,7 +147,7 @@ const filteredRoles = computed(() => {
         <template #bottom>
           <!-- Hide pagination for roles as there are usually very few -->
         </template>
-        
+
         <template #item.actions="{ item }">
           <VBtn
             icon="tabler-edit"

@@ -29,8 +29,11 @@ const dialogModelValueUpdate = (val: boolean) => {
 
 <template>
   <!-- 👉 upgrade plan -->
-  <VDialog :width="$vuetify.display.smAndDown ? 'auto' : 650" :model-value="props.isDialogVisible"
-    @update:model-value="dialogModelValueUpdate">
+  <VDialog
+    :width="$vuetify.display.smAndDown ? 'auto' : 650"
+    :model-value="props.isDialogVisible"
+    @update:model-value="dialogModelValueUpdate"
+  >
     <!-- Dialog close btn -->
     <DialogCloseBtn @click="dialogModelValueUpdate(false)" />
 
@@ -45,8 +48,16 @@ const dialogModelValueUpdate = (val: boolean) => {
         </p>
 
         <div class="d-flex justify-space-between flex-column flex-sm-row gap-4">
-          <VSelect v-model="selectedPlan" :items="plansList" label="Choose a plan" placeholder="Basic" />
-          <VBtn class="align-self-end" :block="$vuetify.display.xs">
+          <VSelect
+            v-model="selectedPlan"
+            :items="plansList"
+            label="Choose a plan"
+            placeholder="Basic"
+          />
+          <VBtn
+            class="align-self-end"
+            :block="$vuetify.display.xs"
+          >
             Upgrade
           </VBtn>
         </div>
@@ -66,16 +77,25 @@ const dialogModelValueUpdate = (val: boolean) => {
               / month
             </sub>
           </div>
-          <VBtn color="error" variant="tonal" @click="isConfirmDialogVisible = true">
+          <VBtn
+            color="error"
+            variant="tonal"
+            @click="isConfirmDialogVisible = true"
+          >
             Cancel Subscription
           </VBtn>
         </div>
       </VCardText>
 
       <!-- 👉 Confirm Dialog -->
-      <ConfirmDialog v-model:is-dialog-visible="isConfirmDialogVisible" cancel-title="Cancelled"
-        confirm-title="Unsubscribed!" confirm-msg="Your subscription cancelled successfully."
-        confirmation-question="Are you sure to cancel your subscription?" cancel-msg="Unsubscription Cancelled!!" />
+      <ConfirmDialog
+        v-model:is-dialog-visible="isConfirmDialogVisible"
+        cancel-title="Cancelled"
+        confirm-title="Unsubscribed!"
+        confirm-msg="Your subscription cancelled successfully."
+        confirmation-question="Are you sure to cancel your subscription?"
+        cancel-msg="Unsubscription Cancelled!!"
+      />
     </VCard>
   </VDialog>
 </template>

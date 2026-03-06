@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
 
 // Define route meta
 definePage({
@@ -39,10 +39,11 @@ const headers = [
 const fetchCustomers = async () => {
   try {
     loading.value = true
+
     // TODO: Replace with actual API call
     // const response = await fetch(`http://localhost:8000/api/customers?page=${page.value}&per_page=${itemsPerPage.value}&search=${search.value}`)
     // const data = await response.json()
-    
+
     // Mock data for now
     customers.value = [
       {
@@ -65,9 +66,11 @@ const fetchCustomers = async () => {
       },
     ]
     totalItems.value = 2
-  } catch (error) {
+  }
+  catch (error) {
     console.error('Error fetching customers:', error)
-  } finally {
+  }
+  finally {
     loading.value = false
   }
 }
@@ -103,7 +106,11 @@ const handleDelete = (id: number) => {
           Manage your customers
         </p>
       </div>
-      <VBtn color="primary" prepend-icon="tabler-plus" to="/customers/create">
+      <VBtn
+        color="primary"
+        prepend-icon="tabler-plus"
+        to="/customers/create"
+      >
         Add Customer
       </VBtn>
     </div>
@@ -112,7 +119,10 @@ const handleDelete = (id: number) => {
     <VCard class="mb-6">
       <VCardText>
         <VRow>
-          <VCol cols="12" md="4">
+          <VCol
+            cols="12"
+            md="4"
+          >
             <VTextField
               v-model="search"
               placeholder="Search customers..."
@@ -122,8 +132,15 @@ const handleDelete = (id: number) => {
               @click:clear="handleSearch"
             />
           </VCol>
-          <VCol cols="12" md="2">
-            <VBtn color="primary" block @click="handleSearch">
+          <VCol
+            cols="12"
+            md="2"
+          >
+            <VBtn
+              color="primary"
+              block
+              @click="handleSearch"
+            >
               Search
             </VBtn>
           </VCol>
@@ -170,4 +187,3 @@ const handleDelete = (id: number) => {
     </VCard>
   </div>
 </template>
-

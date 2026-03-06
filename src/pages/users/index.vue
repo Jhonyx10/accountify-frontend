@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
 
 // Define route meta
 definePage({
@@ -38,8 +38,9 @@ const headers = [
 const fetchUsers = async () => {
   try {
     loading.value = true
+
     // TODO: Replace with actual API call
-    
+
     // Mock data for now
     users.value = [
       {
@@ -68,9 +69,11 @@ const fetchUsers = async () => {
       },
     ]
     totalItems.value = 3
-  } catch (error) {
+  }
+  catch (error) {
     console.error('Error fetching users:', error)
-  } finally {
+  }
+  finally {
     loading.value = false
   }
 }
@@ -106,7 +109,11 @@ const handleDelete = (id: number) => {
           Manage your company staff
         </p>
       </div>
-      <VBtn color="primary" prepend-icon="tabler-plus" to="/users/create">
+      <VBtn
+        color="primary"
+        prepend-icon="tabler-plus"
+        to="/users/create"
+      >
         Add User
       </VBtn>
     </div>
@@ -115,7 +122,10 @@ const handleDelete = (id: number) => {
     <VCard class="mb-6">
       <VCardText>
         <VRow>
-          <VCol cols="12" md="4">
+          <VCol
+            cols="12"
+            md="4"
+          >
             <VTextField
               v-model="search"
               placeholder="Search users..."
@@ -125,8 +135,15 @@ const handleDelete = (id: number) => {
               @click:clear="handleSearch"
             />
           </VCol>
-          <VCol cols="12" md="2">
-            <VBtn color="primary" block @click="handleSearch">
+          <VCol
+            cols="12"
+            md="2"
+          >
+            <VBtn
+              color="primary"
+              block
+              @click="handleSearch"
+            >
               Search
             </VBtn>
           </VCol>
@@ -155,7 +172,7 @@ const handleDelete = (id: number) => {
             {{ item.is_active ? 'Active' : 'Inactive' }}
           </VChip>
         </template>
-        
+
         <template #item.actions="{ item }">
           <VBtn
             icon="tabler-eye"

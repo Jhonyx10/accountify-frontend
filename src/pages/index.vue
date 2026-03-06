@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
 
 definePage({
   meta: {
@@ -25,6 +25,7 @@ const loading = ref(true)
 const fetchDashboardData = async () => {
   try {
     loading.value = true
+
     // TODO: Replace with actual API call
     // const response = await fetch('http://localhost:8000/api/dashboard')
     // const data = await response.json()
@@ -40,9 +41,11 @@ const fetchDashboardData = async () => {
       netProfit: 40000,
       pendingInvoices: 45,
     }
-  } catch (error) {
+  }
+  catch (error) {
     console.error('Error fetching dashboard data:', error)
-  } finally {
+  }
+  finally {
     loading.value = false
   }
 }
@@ -75,7 +78,11 @@ const formatCurrency = (value: number) => {
     <!-- Statistics Cards -->
     <VRow v-if="!loading">
       <!-- Total Customers -->
-      <VCol cols="12" sm="6" md="3">
+      <VCol
+        cols="12"
+        sm="6"
+        md="3"
+      >
         <VCard>
           <VCardText class="d-flex align-center justify-space-between">
             <div>
@@ -86,15 +93,26 @@ const formatCurrency = (value: number) => {
                 {{ stats.totalCustomers }}
               </h3>
             </div>
-            <VAvatar color="primary" variant="tonal" size="42">
-              <VIcon icon="tabler-user-plus" size="24" />
+            <VAvatar
+              color="primary"
+              variant="tonal"
+              size="42"
+            >
+              <VIcon
+                icon="tabler-user-plus"
+                size="24"
+              />
             </VAvatar>
           </VCardText>
         </VCard>
       </VCol>
 
       <!-- Total Vendors -->
-      <VCol cols="12" sm="6" md="3">
+      <VCol
+        cols="12"
+        sm="6"
+        md="3"
+      >
         <VCard>
           <VCardText class="d-flex align-center justify-space-between">
             <div>
@@ -105,15 +123,26 @@ const formatCurrency = (value: number) => {
                 {{ stats.totalVendors }}
               </h3>
             </div>
-            <VAvatar color="success" variant="tonal" size="42">
-              <VIcon icon="tabler-note" size="24" />
+            <VAvatar
+              color="success"
+              variant="tonal"
+              size="42"
+            >
+              <VIcon
+                icon="tabler-note"
+                size="24"
+              />
             </VAvatar>
           </VCardText>
         </VCard>
       </VCol>
 
       <!-- Total Invoices -->
-      <VCol cols="12" sm="6" md="3">
+      <VCol
+        cols="12"
+        sm="6"
+        md="3"
+      >
         <VCard>
           <VCardText class="d-flex align-center justify-space-between">
             <div>
@@ -124,15 +153,26 @@ const formatCurrency = (value: number) => {
                 {{ stats.totalInvoices }}
               </h3>
             </div>
-            <VAvatar color="info" variant="tonal" size="42">
-              <VIcon icon="tabler-file-invoice" size="24" />
+            <VAvatar
+              color="info"
+              variant="tonal"
+              size="42"
+            >
+              <VIcon
+                icon="tabler-file-invoice"
+                size="24"
+              />
             </VAvatar>
           </VCardText>
         </VCard>
       </VCol>
 
       <!-- Pending Invoices -->
-      <VCol cols="12" sm="6" md="3">
+      <VCol
+        cols="12"
+        sm="6"
+        md="3"
+      >
         <VCard>
           <VCardText class="d-flex align-center justify-space-between">
             <div>
@@ -143,8 +183,15 @@ const formatCurrency = (value: number) => {
                 {{ stats.pendingInvoices }}
               </h3>
             </div>
-            <VAvatar color="warning" variant="tonal" size="42">
-              <VIcon icon="tabler-clock" size="24" />
+            <VAvatar
+              color="warning"
+              variant="tonal"
+              size="42"
+            >
+              <VIcon
+                icon="tabler-clock"
+                size="24"
+              />
             </VAvatar>
           </VCardText>
         </VCard>
@@ -152,16 +199,25 @@ const formatCurrency = (value: number) => {
     </VRow>
 
     <!-- Financial Overview -->
-    <VRow v-if="!loading" class="mt-4">
+    <VRow
+      v-if="!loading"
+      class="mt-4"
+    >
       <!-- Total Revenue -->
-      <VCol cols="12" md="4">
+      <VCol
+        cols="12"
+        md="4"
+      >
         <VCard color="success">
           <VCardText>
             <div class="d-flex align-center justify-space-between mb-2">
               <p class="text-caption text-white mb-0">
                 Total Revenue
               </p>
-              <VIcon icon="tabler-trending-up" color="white" />
+              <VIcon
+                icon="tabler-trending-up"
+                color="white"
+              />
             </div>
             <h2 class="text-h3 font-weight-bold text-white">
               {{ formatCurrency(stats.totalRevenue) }}
@@ -171,14 +227,20 @@ const formatCurrency = (value: number) => {
       </VCol>
 
       <!-- Total Expense -->
-      <VCol cols="12" md="4">
+      <VCol
+        cols="12"
+        md="4"
+      >
         <VCard color="error">
           <VCardText>
             <div class="d-flex align-center justify-space-between mb-2">
               <p class="text-caption text-white mb-0">
                 Total Expense
               </p>
-              <VIcon icon="tabler-trending-down" color="white" />
+              <VIcon
+                icon="tabler-trending-down"
+                color="white"
+              />
             </div>
             <h2 class="text-h3 font-weight-bold text-white">
               {{ formatCurrency(stats.totalExpense) }}
@@ -188,14 +250,20 @@ const formatCurrency = (value: number) => {
       </VCol>
 
       <!-- Net Profit -->
-      <VCol cols="12" md="4">
+      <VCol
+        cols="12"
+        md="4"
+      >
         <VCard color="primary">
           <VCardText>
             <div class="d-flex align-center justify-space-between mb-2">
               <p class="text-caption text-white mb-0">
                 Net Profit
               </p>
-              <VIcon icon="tabler-chart-line" color="white" />
+              <VIcon
+                icon="tabler-chart-line"
+                color="white"
+              />
             </div>
             <h2 class="text-h3 font-weight-bold text-white">
               {{ formatCurrency(stats.netProfit) }}
@@ -210,7 +278,11 @@ const formatCurrency = (value: number) => {
       <VCol cols="12">
         <VCard>
           <VCardText class="text-center py-10">
-            <VProgressCircular indeterminate color="primary" size="64" />
+            <VProgressCircular
+              indeterminate
+              color="primary"
+              size="64"
+            />
             <p class="text-body-1 mt-4">
               Loading dashboard data...
             </p>

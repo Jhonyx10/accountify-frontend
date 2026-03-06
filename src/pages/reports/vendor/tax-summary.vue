@@ -16,8 +16,8 @@ interface TaxSummary {
 }
 
 const loading = ref(true)
-const startDate = ref('')
-const endDate = ref('')
+const startDate = ref(new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().substring(0, 10))
+const endDate = ref(new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).toISOString().substring(0, 10))
 
 const taxes = ref<TaxSummary[]>([])
 
@@ -55,12 +55,21 @@ onMounted(() => {
 const printReport = () => {
     window.print()
 }
+
+const exportExcel = () => {
+    alert("Exporting to Excel (Mock)")
+}
+
+const formatCurrency = (value: number) => {
+    if (value === 0) return '-'
+    return new Intl.NumberFormat('en-PH', { style: 'currency', currency: 'PHP' }).format(value)
+}
 </script>
 
 <template>
-    <div>
+    <div class="print-area">
         <!-- Page Header -->
-        <div class="d-flex align-center justify-space-between mb-6">
+        <div class="d-print-none d-flex align-center justify-space-between mb-6">
             <div>
                 <h2 class="text-h4 font-weight-bold mb-1">
                     Tax Summary
@@ -69,24 +78,28 @@ const printReport = () => {
                     A summary of taxes collected on sales and paid on purchases.
                 </p>
             </div>
-            <VBtn color="primary" prepend-icon="tabler-printer" @click="printReport" variant="tonal">
-                Print
-            </VBtn>
+            <div>
+                <VBtn color="secondary" prepend-icon="tabler-download" @click="exportExcel" variant="tonal" class="mr-2">
+                    Export
+                </VBtn>
+                <VBtn color="primary" prepend-icon="tabler-printer" @click="printReport" variant="tonal">
+                    Print
+                </VBtn>
+            </div>
         </div>
 
         <!-- Filters -->
-        <VCard class="mb-6">
+        <VCard class="mb-6 d-print-none">
             <VCardText>
-                <VRow>
+                <VRow align="center">
                     <VCol cols="12" md="3">
-                        <VTextField v-model="startDate" type="date" label="Start Date" variant="outlined"
-                            hide-details />
+                        <AppDateTimePicker v-model="startDate" label="Start Date" variant="outlined" hide-details />
                     </VCol>
                     <VCol cols="12" md="3">
-                        <VTextField v-model="endDate" type="date" label="End Date" variant="outlined" hide-details />
+                        <AppDateTimePicker v-model="endDate" label="End Date" variant="outlined" hide-details />
                     </VCol>
                     <VCol cols="12" md="2">
-                        <VBtn color="primary" block @click="fetchReport" class="mt-1" height="40">
+                        <VBtn color="primary" block @click="fetchReport" height="40">
                             Apply
                         </VBtn>
                     </VCol>
@@ -94,16 +107,16 @@ const printReport = () => {
             </VCardText>
         </VCard>
 
-        <VProgressLinear v-if="loading" indeterminate color="primary" class="mb-4" rounded />
+        <VProgressLinear v-if="loading" indeterminate color="primary" class="mb-4 d-print-none" rounded />
 
         <!-- Summary Cards -->
-        <VRow class="mb-6" v-if="!loading">
+        <VRow class="mb-6 d-print-none" v-if="!loading">
             <VCol cols="12" md="4">
                 <VCard class="bg-primary-lighten-1 text-white">
                     <VCardText class="pa-6 d-flex justify-space-between align-center">
                         <div>
                             <div class="text-subtitle-1 mb-1">Tax Collected</div>
-                            <div class="text-h4 font-weight-bold">${{ totalCollected.toFixed(2) }}</div>
+                            <div class="text-h4 font-weight-bold">{{ formatCurrency(totalCollected) }}</div>
                         </div>
                         <VIcon icon="tabler-arrow-down-right" size="48" class="opacity-50" />
                     </VCardText>
@@ -114,7 +127,7 @@ const printReport = () => {
                     <VCardText class="pa-6 d-flex justify-space-between align-center">
                         <div>
                             <div class="text-subtitle-1 mb-1">Tax Paid</div>
-                            <div class="text-h4 font-weight-bold">${{ totalPaid.toFixed(2) }}</div>
+                            <div class="text-h4 font-weight-bold">{{ formatCurrency(totalPaid) }}</div>
                         </div>
                         <VIcon icon="tabler-arrow-up-right" size="48" class="opacity-50" />
                     </VCardText>
@@ -124,9 +137,8 @@ const printReport = () => {
                 <VCard :class="netTaxOwed >= 0 ? 'bg-warning text-white' : 'bg-success text-white'">
                     <VCardText class="pa-6 d-flex justify-space-between align-center">
                         <div>
-                            <div class="text-subtitle-1 mb-1">{{ netTaxOwed >= 0 ? 'Net Tax Owed' : 'Net Tax Refundable'
-                                }}</div>
-                            <div class="text-h4 font-weight-bold">${{ Math.abs(netTaxOwed).toFixed(2) }}</div>
+                            <div class="text-subtitle-1 mb-1">{{ netTaxOwed >= 0 ? 'Net Tax Owed' : 'Net Tax Refundable' }}</div>
+                            <div class="text-h4 font-weight-bold">{{ formatCurrency(Math.abs(netTaxOwed)) }}</div>
                         </div>
                         <VIcon icon="tabler-building-bank" size="48" class="opacity-50" />
                     </VCardText>
@@ -134,18 +146,34 @@ const printReport = () => {
             </VCol>
         </VRow>
 
+        <!-- Print Header -->
+        <div class="d-none d-print-block text-center mb-6 mt-4">
+            <h2 class="text-h5 font-weight-bold">Accountify Solutions</h2>
+            <h3 class="text-h6">Tax Summary</h3>
+            <p class="text-medium-emphasis">{{ startDate }} to {{ endDate }}</p>
+        </div>
+
         <!-- Data Table -->
-        <VCard>
-            <VDataTable :headers="headers" :items="taxes" :loading="loading" hover>
+        <VCard flat class="border" :class="{'d-print-border-none': false}" v-if="!loading">
+            <VDataTable :headers="headers" :items="taxes" hover items-per-page="-1" hide-default-footer class="qbo-table position-relative">
                 <template #item.taxableAmount="{ item }">
-                    ${{ item.taxableAmount.toFixed(2) }}
+                    <span class="font-weight-medium">{{ formatCurrency(item.taxableAmount) }}</span>
                 </template>
                 <template #item.taxCollected="{ item }">
-                    <span class="text-success">${{ item.taxCollected.toFixed(2) }}</span>
+                    <span class="text-success font-weight-medium">{{ formatCurrency(item.taxCollected) }}</span>
                 </template>
                 <template #item.taxPaid="{ item }">
-                    <span class="text-error">${{ item.taxPaid.toFixed(2) }}</span>
+                    <span class="text-error font-weight-medium">{{ formatCurrency(item.taxPaid) }}</span>
                 </template>
+
+                <template #body.append v-if="taxes.length > 0">
+                    <tr class="bg-surface-variant font-weight-bold">
+                        <td colspan="3" class="text-h6 pt-4 pb-4 px-6 text-uppercase text-right">Totals</td>
+                        <td class="text-right border-double-bottom pt-4 pb-4 px-4 text-success text-h6">{{ formatCurrency(totalCollected) }}</td>
+                        <td class="text-right border-double-bottom pt-4 pb-4 px-4 text-error text-h6">{{ formatCurrency(totalPaid) }}</td>
+                    </tr>
+                </template>
+                
                 <template #no-data>
                     <div class="pa-8 text-center text-medium-emphasis">
                         <VIcon icon="tabler-receipt-tax" size="48" class="mb-2 opacity-50" />
@@ -156,3 +184,28 @@ const printReport = () => {
         </VCard>
     </div>
 </template>
+
+<style scoped>
+.border-double-bottom {
+    border-bottom: 3px double rgba(var(--v-border-color), var(--v-border-opacity));
+}
+
+@media print {
+    .d-print-none {
+        display: none !important;
+    }
+    .print-area {
+        position: absolute;
+        left: 0;
+        top: 0;
+        width: 100%;
+        background-color: white; /* Ensure white background on print */
+    }
+    body * {
+        visibility: hidden;
+    }
+    .print-area, .print-area * {
+        visibility: visible;
+    }
+}
+</style>

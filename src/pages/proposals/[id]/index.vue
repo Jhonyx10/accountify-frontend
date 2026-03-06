@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 
 definePage({
-    meta: {
-        layout: 'default',
+  meta: {
+    layout: 'default',
     title: 'Proposal Details',
   },
 })
@@ -40,6 +40,7 @@ const proposal = ref<Proposal | null>(null)
 const fetchProposalDetails = async () => {
   try {
     loading.value = true
+
     const proposalId = route.params.id
 
     // TODO: Replace with actual API call
@@ -60,12 +61,13 @@ const fetchProposalDetails = async () => {
       items: [
         { id: 1, description: 'Server Hosting (Year)', quantity: 1, price: 1200.00, tax_amount: 60.00, total: 1260.00 },
         { id: 2, description: 'Web Development (Hour)', quantity: 39, price: 100.00, tax_amount: 195.00, total: 4095.00 },
-      ]
+      ],
     }
-
-  } catch (error) {
+  }
+  catch (error) {
     console.error('Error fetching proposal details:', error)
-  } finally {
+  }
+  finally {
     loading.value = false
   }
 }
@@ -76,11 +78,12 @@ onMounted(() => {
 
 const getStatusColor = (status: string) => {
   const map: Record<string, string> = {
-    'Draft': 'secondary',
-    'Sent': 'info',
-    'Accepted': 'success',
-    'Declined': 'error'
+    Draft: 'secondary',
+    Sent: 'info',
+    Accepted: 'success',
+    Declined: 'error',
   }
+
   return map[status] || 'primary'
 }
 
@@ -120,7 +123,12 @@ const headers = [
         >
           Print/PDF
         </VBtn>
-        <VBtn color="secondary" variant="tonal" prepend-icon="tabler-arrow-left" to="/proposals">
+        <VBtn
+          color="secondary"
+          variant="tonal"
+          prepend-icon="tabler-arrow-left"
+          to="/proposals"
+        >
           Back
         </VBtn>
       </div>
@@ -128,35 +136,59 @@ const headers = [
 
     <!-- Content Skeleton -->
     <VRow v-if="loading">
-      <VCol cols="12" class="text-center">
-        <VProgressCircular indeterminate color="primary" />
+      <VCol
+        cols="12"
+        class="text-center"
+      >
+        <VProgressCircular
+          indeterminate
+          color="primary"
+        />
       </VCol>
     </VRow>
 
     <div v-else-if="proposal">
       <VRow>
-        <VCol cols="12" md="4">
+        <VCol
+          cols="12"
+          md="4"
+        >
           <VCard class="h-100">
             <VCardText>
-              <h6 class="text-h6 mb-4">Customer Details</h6>
+              <h6 class="text-h6 mb-4">
+                Customer Details
+              </h6>
               <div class="d-flex align-center gap-3 mb-4">
-                <VAvatar color="primary" variant="tonal">
+                <VAvatar
+                  color="primary"
+                  variant="tonal"
+                >
                   <span class="font-weight-bold">{{ proposal.customer_name.charAt(0) }}</span>
                 </VAvatar>
                 <div>
-                  <h6 class="text-subtitle-1 font-weight-bold">{{ proposal.customer_name }}</h6>
+                  <h6 class="text-subtitle-1 font-weight-bold">
+                    {{ proposal.customer_name }}
+                  </h6>
                 </div>
               </div>
             </VCardText>
           </VCard>
         </VCol>
 
-        <VCol cols="12" md="8">
+        <VCol
+          cols="12"
+          md="8"
+        >
           <VCard class="h-100">
             <VCardText>
               <VRow>
-                <VCol cols="6" sm="3">
-                  <div class="text-caption text-medium-emphasis">Status</div>
+                <VCol
+                  cols="6"
+                  sm="3"
+                >
+                  <div class="text-caption text-medium-emphasis">
+                    Status
+                  </div>
                   <VChip
                     :color="getStatusColor(proposal.status)"
                     size="small"
@@ -165,17 +197,38 @@ const headers = [
                     {{ proposal.status }}
                   </VChip>
                 </VCol>
-                <VCol cols="6" sm="3">
-                  <div class="text-caption text-medium-emphasis">Issue Date</div>
-                  <div class="font-weight-medium mt-1">{{ proposal.issue_date }}</div>
+                <VCol
+                  cols="6"
+                  sm="3"
+                >
+                  <div class="text-caption text-medium-emphasis">
+                    Issue Date
+                  </div>
+                  <div class="font-weight-medium mt-1">
+                    {{ proposal.issue_date }}
+                  </div>
                 </VCol>
-                <VCol cols="6" sm="3">
-                  <div class="text-caption text-medium-emphasis">Due Date</div>
-                  <div class="font-weight-medium mt-1">{{ proposal.due_date }}</div>
+                <VCol
+                  cols="6"
+                  sm="3"
+                >
+                  <div class="text-caption text-medium-emphasis">
+                    Due Date
+                  </div>
+                  <div class="font-weight-medium mt-1">
+                    {{ proposal.due_date }}
+                  </div>
                 </VCol>
-                <VCol cols="6" sm="3">
-                  <div class="text-caption text-medium-emphasis">Grand Total</div>
-                  <div class="font-weight-bold text-primary mt-1">₱{{ proposal.grand_total.toFixed(2) }}</div>
+                <VCol
+                  cols="6"
+                  sm="3"
+                >
+                  <div class="text-caption text-medium-emphasis">
+                    Grand Total
+                  </div>
+                  <div class="font-weight-bold text-primary mt-1">
+                    ₱{{ proposal.grand_total.toFixed(2) }}
+                  </div>
                 </VCol>
               </VRow>
             </VCardText>
@@ -223,20 +276,26 @@ const headers = [
           </div>
         </div>
       </VCard>
-      
-      <VCard class="mt-6" v-if="proposal.notes">
+
+      <VCard
+        v-if="proposal.notes"
+        class="mt-6"
+      >
         <VCardTitle>Notes / Terms</VCardTitle>
         <VCardText class="text-body-1">
           {{ proposal.notes }}
         </VCardText>
       </VCard>
-
     </div>
 
     <!-- Error State -->
     <VRow v-else>
       <VCol cols="12">
-        <VAlert color="error" variant="tonal" icon="tabler-alert-circle">
+        <VAlert
+          color="error"
+          variant="tonal"
+          icon="tabler-alert-circle"
+        >
           Proposal not found.
         </VAlert>
       </VCol>

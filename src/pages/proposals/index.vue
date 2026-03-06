@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
 
 // Define route meta
 definePage({
@@ -42,8 +42,9 @@ const headers = [
 const fetchProposals = async () => {
   try {
     loading.value = true
+
     // TODO: Replace with actual API call
-    
+
     // Simulate API delay
     await new Promise(resolve => setTimeout(resolve, 500))
 
@@ -75,18 +76,19 @@ const fetchProposals = async () => {
         due_date: '2024-03-25',
         amount: 800.00,
         status: 'Draft',
-      }
+      },
     ]
 
-    if (selectedStatus.value && selectedStatus.value !== 'All') {
+    if (selectedStatus.value && selectedStatus.value !== 'All')
       data = data.filter(p => p.status === selectedStatus.value)
-    }
 
     proposals.value = data
     totalItems.value = data.length
-  } catch (error) {
+  }
+  catch (error) {
     console.error('Error fetching proposals:', error)
-  } finally {
+  }
+  finally {
     loading.value = false
   }
 }
@@ -112,11 +114,12 @@ const handleDelete = (id: number) => {
 // Status Color Mapper
 const getStatusColor = (status: string) => {
   const map: Record<string, string> = {
-    'Draft': 'secondary',
-    'Sent': 'info',
-    'Accepted': 'success',
-    'Declined': 'error'
+    Draft: 'secondary',
+    Sent: 'info',
+    Accepted: 'success',
+    Declined: 'error',
   }
+
   return map[status] || 'primary'
 }
 </script>
@@ -133,7 +136,11 @@ const getStatusColor = (status: string) => {
           Manage and track estimates sent to customers
         </p>
       </div>
-      <VBtn color="primary" prepend-icon="tabler-plus" to="/proposals/create">
+      <VBtn
+        color="primary"
+        prepend-icon="tabler-plus"
+        to="/proposals/create"
+      >
         Create Proposal
       </VBtn>
     </div>
@@ -142,7 +149,10 @@ const getStatusColor = (status: string) => {
     <VCard class="mb-6">
       <VCardText>
         <VRow>
-          <VCol cols="12" md="4">
+          <VCol
+            cols="12"
+            md="4"
+          >
             <VTextField
               v-model="search"
               placeholder="Search proposals..."
@@ -152,7 +162,10 @@ const getStatusColor = (status: string) => {
               @click:clear="handleSearch"
             />
           </VCol>
-          <VCol cols="12" md="3">
+          <VCol
+            cols="12"
+            md="3"
+          >
             <VSelect
               v-model="selectedStatus"
               :items="statusOptions"
@@ -162,8 +175,16 @@ const getStatusColor = (status: string) => {
               @update:model-value="handleSearch"
             />
           </VCol>
-          <VCol cols="12" md="2">
-            <VBtn color="primary" block @click="handleSearch" class="mt-1">
+          <VCol
+            cols="12"
+            md="2"
+          >
+            <VBtn
+              color="primary"
+              block
+              class="mt-1"
+              @click="handleSearch"
+            >
               Search
             </VBtn>
           </VCol>
@@ -184,11 +205,14 @@ const getStatusColor = (status: string) => {
         @update:items-per-page="itemsPerPage = $event; fetchProposals()"
       >
         <template #item.proposal_id="{ item }">
-          <RouterLink :to="`/proposals/${item.id}`" class="text-primary font-weight-medium text-decoration-none">
+          <RouterLink
+            :to="`/proposals/${item.id}`"
+            class="text-primary font-weight-medium text-decoration-none"
+          >
             {{ item.proposal_id }}
           </RouterLink>
         </template>
-        
+
         <template #item.amount="{ item }">
           ₱{{ item.amount.toFixed(2) }}
         </template>
