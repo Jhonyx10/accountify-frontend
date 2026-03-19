@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { useApi } from '@/composables/useApi'
+import { API_BASE_URL } from '@/utils/constants'
 
 const route = useRoute()
 
@@ -16,77 +18,128 @@ interface InvoiceItem {
   description: string
   quantity: number
   price: number
-  total: number
+  tax: string
 }
 
 interface Invoice {
   id: number
-  invoice_id: string
-  customer_name: string
+  invoice_id: string | number
+  customer_id: number
   issue_date: string
   due_date: string
-  status: string
+  status: number
   notes?: string
-  items: InvoiceItem[]
   subtotal: number
-  tax_total: number
+  total_tax: number
   grand_total: number
+  products: InvoiceItem[]
+  customer: {
+    id: number
+    name: string
+    email: string
+  }
 }
 
 const invoice = ref<Invoice | null>(null)
 const loading = ref(true)
+const snackbar = ref(false)
+const snackbarText = ref('')
+const snackbarColor = ref('success')
 
 const fetchInvoice = async (id: string) => {
   loading.value = true
   try {
-    // Mock data for invoice details
-    setTimeout(() => {
-      invoice.value = {
-        id: Number(id),
-        invoice_id: `INV-000${id}`,
-        customer_name: 'John Doe',
-        issue_date: '2024-01-15',
-        due_date: '2024-02-15',
-        status: 'paid',
-        notes: 'Thank you for your business.',
-        items: [
-          { id: 1, description: 'Web Development Services', quantity: 1, price: 1500, total: 1500 },
-          { id: 2, description: 'Server Hosting (1 Year)', quantity: 1, price: 200, total: 200 },
-        ],
-        subtotal: 1700,
-        tax_total: 170, // Assuming 10% tax
-        grand_total: 1870,
-      }
-      loading.value = false
-    }, 500)
+    const { data, error } = await useApi(`/invoices/${id}`).json()
+
+    if (error.value) {
+      showSnackbar('Failed to load invoice details', 'error')
+      return
+    }
+
+    const resData = data.value.data || data.value
+    invoice.value = Array.isArray(resData) ? resData[0] : resData
   }
   catch (error) {
     console.error('Error fetching invoice:', error)
+    showSnackbar('An error occurred', 'error')
+  }
+  finally {
     loading.value = false
   }
 }
 
+const downloadPDF = async () => {
+  if (!invoice.value) return
+  
+  try {
+    const token = localStorage.getItem('accessToken') || ''
+    
+    // Create an invisible anchor to download
+    const anchor = document.createElement('a')
+    anchor.href = `${API_BASE_URL}/pdf/invoice/${invoice.value.id}?token=${token}`
+    anchor.target = '_blank'
+    anchor.download = `Invoice-${invoice.value.invoice_id}.pdf`
+    anchor.click()
+  } catch (error) {
+    showSnackbar('Failed to download PDF', 'error')
+  }
+}
+
+const sendEmail = async () => {
+  if (!invoice.value) return
+  
+  try {
+    const { error } = await useApi(`/invoices/${invoice.value.id}/send`, {
+      method: 'POST'
+    }).json()
+
+    if (error.value) {
+      showSnackbar('Failed to send invoice', 'error')
+      return
+    }
+
+    showSnackbar('Invoice sent successfully to the customer!', 'success')
+    fetchInvoice(route.params.id as string) // Refresh to see updated status
+  } catch (err) {
+    showSnackbar('Failed to send invoice', 'error')
+  }
+}
+
 onMounted(() => {
-  if (route.params.id)
+  if (route.params.id) {
     fetchInvoice(route.params.id as string)
+  }
 })
 
 const formatCurrency = (value: number) => {
   return new Intl.NumberFormat('en-PH', {
     style: 'currency',
     currency: 'PHP',
-  }).format(value)
+  }).format(value || 0)
 }
 
-const getStatusColor = (status: string) => {
-  const colors: Record<string, string> = {
-    draft: 'secondary',
-    sent: 'info',
-    paid: 'success',
-    overdue: 'error',
+const getStatusLabel = (status: number) => {
+  const map: Record<number, string> = {
+    0: 'Draft',
+    1: 'Sent',
+    2: 'Paid',
   }
+  return map[status] || 'Unknown'
+}
 
+const getStatusColor = (status: number) => {
+  const colors: Record<number, string> = {
+    0: 'secondary',
+    1: 'info',
+    2: 'success',
+  }
   return colors[status] || 'secondary'
+}
+
+const showSnackbar = (text: string, color: string = 'success') => {
+  snackbarText.value = text
+  snackbarColor.value = color
+  snackbar.value = true
 }
 </script>
 
@@ -99,7 +152,7 @@ const getStatusColor = (status: string) => {
         </h2>
         <div class="d-flex align-center gap-2">
           <p class="text-body-2 text-medium-emphasis mb-0">
-            View details for Invoice {{ invoice?.invoice_id || route.params.id }}
+            View details for Invoice #INV{{ invoice ? String(invoice.invoice_id).padStart(5, '0') : '' }}
           </p>
           <VChip
             v-if="invoice"
@@ -107,7 +160,7 @@ const getStatusColor = (status: string) => {
             size="small"
             class="ml-2"
           >
-            {{ invoice.status.toUpperCase() }}
+            {{ getStatusLabel(invoice.status).toUpperCase() }}
           </VChip>
         </div>
       </div>
@@ -120,8 +173,16 @@ const getStatusColor = (status: string) => {
           Back
         </VBtn>
         <VBtn
+          color="success"
+          prepend-icon="tabler-mail"
+          @click="sendEmail"
+        >
+          Send via Email
+        </VBtn>
+        <VBtn
           color="primary"
-          append-icon="tabler-download"
+          prepend-icon="tabler-download"
+          @click="downloadPDF"
         >
           Download PDF
         </VBtn>
@@ -151,11 +212,14 @@ const getStatusColor = (status: string) => {
                 sm="6"
                 class="mb-4"
               >
-                <h6 class="text-h6 mb-2">
+                <h6 class="text-h6 mb-2 text-primary">
                   Billed To:
                 </h6>
-                <div class="text-body-1">
-                  {{ invoice.customer_name }}
+                <div class="text-body-1 font-weight-bold">
+                  {{ invoice.customer?.name || 'Unknown' }}
+                </div>
+                <div class="text-body-2 text-medium-emphasis">
+                  {{ invoice.customer?.email }}
                 </div>
               </VCol>
 
@@ -168,7 +232,7 @@ const getStatusColor = (status: string) => {
                   <div>
                     <div class="mb-1">
                       <span class="font-weight-bold me-2">Invoice No:</span>
-                      <span>{{ invoice.invoice_id }}</span>
+                      <span>#INV{{ String(invoice.invoice_id).padStart(5, '0') }}</span>
                     </div>
                     <div class="mb-1">
                       <span class="font-weight-bold me-2">Issue Date:</span>
@@ -186,26 +250,36 @@ const getStatusColor = (status: string) => {
             <VTable class="text-no-wrap mt-6">
               <thead>
                 <tr>
-                  <th class="text-uppercase font-weight-bold">
+                  <th class="text-uppercase font-weight-bold bg-var-theme-background">
                     Item Description
                   </th>
-                  <th class="text-uppercase font-weight-bold text-center">
+                  <th class="text-uppercase font-weight-bold text-center bg-var-theme-background">
                     Qty
                   </th>
-                  <th class="text-uppercase font-weight-bold text-right">
+                  <th class="text-uppercase font-weight-bold text-right bg-var-theme-background">
                     Price
                   </th>
-                  <th class="text-uppercase font-weight-bold text-right">
+                  <th class="text-uppercase font-weight-bold text-right bg-var-theme-background">
                     Total
                   </th>
                 </tr>
               </thead>
               <tbody>
                 <tr
-                  v-for="item in invoice.items"
+                  v-for="item in invoice.products"
                   :key="item.id"
                 >
-                  <td>{{ item.description }}</td>
+                  <td class="py-3">
+                    <div class="font-weight-medium">
+                      {{ item.description || 'Unknown Product' }}
+                    </div>
+                    <div
+                      v-if="item.tax && item.tax !== '0'"
+                      class="text-caption text-medium-emphasis"
+                    >
+                      Tax: {{ item.tax }}%
+                    </div>
+                  </td>
                   <td class="text-center">
                     {{ item.quantity }}
                   </td>
@@ -213,7 +287,7 @@ const getStatusColor = (status: string) => {
                     {{ formatCurrency(item.price) }}
                   </td>
                   <td class="text-right font-weight-bold">
-                    {{ formatCurrency(item.total) }}
+                    {{ formatCurrency(item.quantity * item.price * (1 + (parseFloat(item.tax || '0') / 100))) }}
                   </td>
                 </tr>
               </tbody>
@@ -224,9 +298,9 @@ const getStatusColor = (status: string) => {
         <VCard v-if="invoice.notes">
           <VCardText>
             <h6 class="text-h6 mb-2">
-              Notes
+              Additional Notes
             </h6>
-            <p class="mb-0 text-body-1">
+            <p class="mb-0 text-body-1 text-medium-emphasis">
               {{ invoice.notes }}
             </p>
           </VCardText>
@@ -237,21 +311,23 @@ const getStatusColor = (status: string) => {
         cols="12"
         md="4"
       >
-        <VCard class="mb-6">
+        <VCard class="mb-6 border border-primary">
           <VCardText>
+            <h3 class="text-h5 mb-4 font-weight-bold text-primary">
+              Payment Summary
+            </h3>
             <div class="d-flex justify-space-between mb-4">
               <span class="text-medium-emphasis">Subtotal</span>
               <span class="font-weight-medium">{{ formatCurrency(invoice.subtotal) }}</span>
             </div>
             <div class="d-flex justify-space-between mb-4">
-              <span class="text-medium-emphasis">Tax</span>
-              <span class="font-weight-medium">{{ formatCurrency(invoice.tax_total) }}</span>
+              <span class="text-medium-emphasis">Estimated Tax</span>
+              <span class="font-weight-medium">{{ formatCurrency(invoice.total_tax) }}</span>
             </div>
             <VDivider class="mb-4" />
             <div class="d-flex justify-space-between align-center mb-2">
               <span class="text-h6 font-weight-bold">Total Due</span>
-              <span class="text-h6 font-weight-bold text-primary">{{ formatCurrency(invoice.grand_total)
-              }}</span>
+              <span class="text-h5 font-weight-bold text-primary">{{ formatCurrency(invoice.grand_total) }}</span>
             </div>
           </VCardText>
         </VCard>
@@ -274,5 +350,13 @@ const getStatusColor = (status: string) => {
         </VBtn>
       </VCardText>
     </VCard>
+
+    <VSnackbar
+      v-model="snackbar"
+      :color="snackbarColor"
+      :timeout="3000"
+    >
+      {{ snackbarText }}
+    </VSnackbar>
   </div>
 </template>
