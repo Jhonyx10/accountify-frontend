@@ -33,9 +33,11 @@ interface Invoice {
   total_tax: number
   grand_total: number
   total_paid: number
+  total_credits: number
   balance_due: number
   products: InvoiceItem[]
   payments: any[]
+  credit_notes: any[]
   customer: {
     id: number
     name: string
@@ -413,6 +415,10 @@ const showSnackbar = (text: string, color: string = 'success') => {
               <span class="text-medium-emphasis">Total Paid</span>
               <span class="font-weight-medium text-success">{{ formatCurrency(invoice.total_paid) }}</span>
             </div>
+            <div v-if="invoice.total_credits > 0" class="d-flex justify-space-between mb-4">
+              <span class="text-medium-emphasis">Credits Applied</span>
+              <span class="font-weight-medium text-info">{{ formatCurrency(invoice.total_credits) }}</span>
+            </div>
             <div class="d-flex justify-space-between align-center mb-2">
               <span class="text-h6 font-weight-bold">Balance Due</span>
               <span class="text-h5 font-weight-bold" :class="invoice.balance_due > 0 ? 'text-error' : 'text-success'">
@@ -443,6 +449,30 @@ const showSnackbar = (text: string, color: string = 'success') => {
             <td class="font-weight-bold text-success">{{ formatCurrency(payment.amount) }}</td>
             <td>{{ payment.account?.bank_name || 'N/A' }}</td>
             <td>{{ payment.reference || '-' }}</td>
+          </tr>
+        </tbody>
+      </VTable>
+    </VCard>
+
+    <VCard v-if="invoice && invoice.credit_notes && invoice.credit_notes.length > 0" class="mt-6">
+      <VCardTitle class="pa-6 text-info">
+        Credits Applied
+      </VCardTitle>
+      <VTable>
+        <thead>
+          <tr>
+            <th class="font-weight-bold">Date</th>
+            <th class="font-weight-bold">Amount</th>
+            <th class="font-weight-bold">Reference</th>
+            <th class="font-weight-bold">Description</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr v-for="credit in invoice.credit_notes" :key="credit.id">
+            <td>{{ new Date(credit.date).toLocaleDateString() }}</td>
+            <td class="font-weight-bold text-info">{{ formatCurrency(credit.amount) }}</td>
+            <td>{{ credit.reference || 'N/A' }}</td>
+            <td>{{ credit.description || '-' }}</td>
           </tr>
         </tbody>
       </VTable>
