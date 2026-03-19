@@ -45,6 +45,7 @@ const statusOptions = [
   { title: 'All Statuses', value: null },
   { title: 'Draft', value: 0 },
   { title: 'Sent', value: 1 },
+  { title: 'Partially Paid', value: 3 },
   { title: 'Paid', value: 2 },
 ]
 
@@ -145,6 +146,7 @@ const getStatusLabel = (status: number) => {
     0: 'Draft',
     1: 'Sent',
     2: 'Paid',
+    3: 'Partially Paid',
   }
 
   return map[status] || 'Unknown'
@@ -156,6 +158,7 @@ const getStatusColor = (status: number) => {
     0: 'secondary', // Draft
     1: 'info',      // Sent
     2: 'success',   // Paid
+    3: 'warning',   // Partially Paid
   }
 
   return map[status] || 'primary'
