@@ -33,6 +33,46 @@ const authThemeImg = useGenerateImageVariant(
   true)
 
 const authThemeMask = useGenerateImageVariant(authV2MaskLight, authV2MaskDark)
+
+import { $api } from '@/utils/api'
+import { useRouter } from 'vue-router'
+
+const router = useRouter()
+const isSubmitting = ref(false)
+const errorMessage = ref('')
+
+const onSubmit = async () => {
+  isSubmitting.value = true
+  errorMessage.value = ''
+  
+  try {
+    const res = await $api('/api/login', {
+      method: 'POST',
+      body: {
+        email: form.value.email,
+        password: form.value.password,
+        remember: form.value.remember,
+      },
+    })
+    
+    const token = res.token || res.access_token
+    const user = res.user
+    
+    if (token) {
+      useCookie('accessToken').value = token
+      if (user) {
+        useCookie('userData').value = JSON.stringify(user)
+      }
+      router.push('/')
+    } else {
+      errorMessage.value = 'Invalid login response'
+    }
+  } catch (error: any) {
+    errorMessage.value = error.data?.message || error.message || 'Login failed'
+  } finally {
+    isSubmitting.value = false
+  }
+}
 </script>
 
 <template>
@@ -94,7 +134,16 @@ const authThemeMask = useGenerateImageVariant(authV2MaskLight, authV2MaskDark)
           </p>
         </VCardText>
         <VCardText>
-          <VForm @submit.prevent="() => {}">
+          <VAlert
+            v-if="errorMessage"
+            type="error"
+            variant="tonal"
+            class="mb-4"
+          >
+            {{ errorMessage }}
+          </VAlert>
+
+          <VForm @submit.prevent="onSubmit">
             <VRow>
               <!-- email -->
               <VCol cols="12">
@@ -135,6 +184,7 @@ const authThemeMask = useGenerateImageVariant(authV2MaskLight, authV2MaskDark)
                 <VBtn
                   block
                   type="submit"
+                  :loading="isSubmitting"
                 >
                   Login
                 </VBtn>
