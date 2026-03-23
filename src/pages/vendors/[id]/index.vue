@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -19,20 +20,24 @@ interface Vendor {
   email: string
   contact: string
   tax_number: string
-  billing_name: string
-  billing_phone: string
-  billing_address: string
-  billing_city: string
-  billing_state: string
-  billing_country: string
-  billing_zip: string
-  shipping_name: string
-  shipping_phone: string
-  shipping_address: string
-  shipping_city: string
-  shipping_state: string
-  shipping_country: string
-  shipping_zip: string
+  billing: {
+    name: string
+    phone: string
+    address: string
+    city: string
+    state: string
+    country: string
+    zip: string
+  }
+  shipping: {
+    name: string
+    phone: string
+    address: string
+    city: string
+    state: string
+    country: string
+    zip: string
+  }
   created_at: string
 }
 
@@ -44,33 +49,8 @@ const fetchVendorDetails = async () => {
 
     const vendorId = route.params.id
 
-    // TODO: Replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 500))
-
-    // Mock data
-    vendor.value = {
-      id: Number(vendorId),
-      vender_id: '#VEND00001',
-      name: 'ABC Supplies',
-      email: 'contact@abcsupplies.com',
-      contact: '+1 555-0100',
-      tax_number: 'TAX-00123',
-      billing_name: 'ABC Supplies HQ',
-      billing_phone: '+1 555-0100',
-      billing_address: '100 Warehouse Way',
-      billing_city: 'New York',
-      billing_state: 'NY',
-      billing_country: 'USA',
-      billing_zip: '10001',
-      shipping_name: 'ABC Supplies Depot',
-      shipping_phone: '+1 555-0100',
-      shipping_address: '200 Supply Chain Rd',
-      shipping_city: 'Newark',
-      shipping_state: 'NJ',
-      shipping_country: 'USA',
-      shipping_zip: '07101',
-      created_at: '2024-01-10',
-    }
+    const response = await $api(`/venders/${vendorId}`)
+    vendor.value = response.data
   }
   catch (error) {
     console.error('Error fetching vendor details:', error)
@@ -148,7 +128,7 @@ onMounted(() => {
                 {{ vendor.name }}
               </h3>
               <p class="text-body-1 text-medium-emphasis mt-1">
-                {{ vendor.vender_id }}
+                VEND-{{ String(vendor.vender_id).padStart(4, '0') }}
               </p>
             </div>
           </VCardText>
@@ -238,15 +218,15 @@ onMounted(() => {
               class="h-100"
             >
               <VCardText>
-                <div><strong>{{ vendor.billing_name }}</strong></div>
-                <div>{{ vendor.billing_address }}</div>
-                <div>{{ vendor.billing_city }}, {{ vendor.billing_state }} {{ vendor.billing_zip }}</div>
-                <div>{{ vendor.billing_country }}</div>
+                <div><strong>{{ vendor.billing?.name }}</strong></div>
+                <div>{{ vendor.billing?.address }}</div>
+                <div>{{ vendor.billing?.city }}, {{ vendor.billing?.state }} {{ vendor.billing?.zip }}</div>
+                <div>{{ vendor.billing?.country }}</div>
                 <div class="mt-2 text-medium-emphasis">
                   <VIcon
                     icon="tabler-phone"
                     size="16"
-                  /> {{ vendor.billing_phone }}
+                  /> {{ vendor.billing?.phone }}
                 </div>
               </VCardText>
             </VCard>
@@ -261,15 +241,15 @@ onMounted(() => {
               class="h-100"
             >
               <VCardText>
-                <div><strong>{{ vendor.shipping_name }}</strong></div>
-                <div>{{ vendor.shipping_address }}</div>
-                <div>{{ vendor.shipping_city }}, {{ vendor.shipping_state }} {{ vendor.shipping_zip }}</div>
-                <div>{{ vendor.shipping_country }}</div>
+                <div><strong>{{ vendor.shipping?.name }}</strong></div>
+                <div>{{ vendor.shipping?.address }}</div>
+                <div>{{ vendor.shipping?.city }}, {{ vendor.shipping?.state }} {{ vendor.shipping?.zip }}</div>
+                <div>{{ vendor.shipping?.country }}</div>
                 <div class="mt-2 text-medium-emphasis">
                   <VIcon
                     icon="tabler-phone"
                     size="16"
-                  /> {{ vendor.shipping_phone }}
+                  /> {{ vendor.shipping?.phone }}
                 </div>
               </VCardText>
             </VCard>
