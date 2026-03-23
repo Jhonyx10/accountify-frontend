@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { $api } from '@/utils/api'
 import { onMounted, ref } from 'vue'
 
 // Define route meta
@@ -40,32 +41,23 @@ const fetchCustomers = async () => {
   try {
     loading.value = true
 
-    // TODO: Replace with actual API call
-    // const response = await fetch(`http://localhost:8000/api/customers?page=${page.value}&per_page=${itemsPerPage.value}&search=${search.value}`)
-    // const data = await response.json()
+    const response = await $api('/customers', {
+      params: {
+        page: page.value,
+        per_page: itemsPerPage.value,
+        search: search.value,
+      },
+    })
 
-    // Mock data for now
-    customers.value = [
-      {
-        id: 1,
-        customer_id: 'CUST-0001',
-        name: 'John Doe',
-        email: 'john@example.com',
-        contact: '+1234567890',
-        billing_address: '123 Main St, New York, NY',
-        created_at: '2024-01-15',
-      },
-      {
-        id: 2,
-        customer_id: 'CUST-0002',
-        name: 'Jane Smith',
-        email: 'jane@example.com',
-        contact: '+1234567891',
-        billing_address: '456 Oak Ave, Los Angeles, CA',
-        created_at: '2024-01-20',
-      },
-    ]
-    totalItems.value = 2
+    // Handle different response structures (standard pagination or direct array)
+    if (response.data && Array.isArray(response.data)) {
+      customers.value = response.data
+      totalItems.value = response.total || response.data.length
+    }
+    else {
+      customers.value = response
+      totalItems.value = response.length
+    }
   }
   catch (error) {
     console.error('Error fetching customers:', error)

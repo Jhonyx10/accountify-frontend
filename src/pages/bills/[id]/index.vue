@@ -34,11 +34,38 @@ interface Bill {
   grand_total: number
   notes: string
   items: LineItem[]
+  items: LineItem[]
   products?: any[]
+  payments?: any[]
   created_at: string
 }
 
 const bill = ref<Bill | null>(null)
+const bankAccounts = ref<any[]>([])
+
+// Dialog States
+const isPaymentDialogOpen = ref(false)
+const isSubmittingPayment = ref(false)
+const paymentFormRef = ref()
+
+const paymentForm = ref({
+  date: new Date().toISOString().split('T')[0],
+  amount: 0,
+  account_id: null,
+  reference: '',
+  description: '',
+  payment_method: 1, // Default e.g. Cash
+})
+
+const fetchBankAccounts = async () => {
+    try {
+        const res = await $api('/bank-accounts', { params: { per_page: 50 } })
+        bankAccounts.value = res.data.map((acc: any) => ({
+            title: `${acc.bank_name} - ${acc.holder_name}`,
+            value: acc.id
+        }))
+    } catch(e) { console.error('Error fetching bank accounts', e) }
+}
 
 const fetchBillDetails = async () => {
   try {
@@ -68,7 +95,13 @@ const fetchBillDetails = async () => {
       subtotal,
       tax_total,
       grand_total: data.amount || (subtotal + tax_total),
+      payments: data.payments || [],
     }
+
+    // Default payment amount to remaining balance if applicable
+    const paidSoFar = bill.value.payments?.reduce((s, p) => s + Number(p.amount), 0) || 0;
+    const remaining = bill.value.grand_total - paidSoFar;
+    paymentForm.value.amount = remaining > 0 ? remaining : 0;
   }
   catch (error) {
     console.error('Error fetching bill details:', error)
@@ -78,8 +111,44 @@ const fetchBillDetails = async () => {
   }
 }
 
+const submitPayment = async () => {
+  const { valid } = await paymentFormRef.value?.validate() || { valid: false }
+  
+  if (valid && bill.value) {
+    try {
+      isSubmittingPayment.value = true
+      
+      await $api(`/bills/${bill.value.id}/payments`, {
+        method: 'POST',
+        body: paymentForm.value
+      })
+      
+      isPaymentDialogOpen.value = false
+      fetchBillDetails() // Remount data and history
+    } catch (error) {
+       console.error('Error submitting payment:', error)
+    } finally {
+       isSubmittingPayment.value = false
+    }
+  }
+}
+
+const deletePayment = async (paymentId: number) => {
+    if(!confirm('Are you sure you want to void this payment?')) return;
+    
+    try {
+        await $api(`/bills/${bill.value?.id}/payments/${paymentId}`, {
+            method: 'DELETE'
+        });
+        fetchBillDetails();
+    } catch(e) {
+        console.error('Error deleting payment:', e)
+    }
+}
+
 onMounted(() => {
   fetchBillDetails()
+  fetchBankAccounts()
 })
 
 const getStatusColor = (statusValue: number) => {
@@ -114,6 +183,14 @@ const itemHeaders = [
   { title: 'Tax %', key: 'tax_rate', align: 'end' },
   { title: 'Total', key: 'total', align: 'end' },
 ]
+
+const paymentHeaders = [
+  { title: 'Date', key: 'date' },
+  { title: 'Account', key: 'account_id' },
+  { title: 'Reference', key: 'reference' },
+  { title: 'Amount', key: 'amount', align: 'end' },
+  { title: 'Actions', key: 'actions', align: 'end', sortable: false },
+]
 </script>
 
 <template>
@@ -142,7 +219,7 @@ const itemHeaders = [
           v-if="bill && getStatusLabel(bill.status) !== 'Paid'"
           color="success"
           prepend-icon="tabler-cash-banknote"
-          to="/payments/create"
+          @click="isPaymentDialogOpen = true"
         >
           Record Payment
         </VBtn>
@@ -313,16 +390,44 @@ const itemHeaders = [
                 </template>
               </VDataTable>
             </VCardText>
+          </VCard>
 
-            <VDivider />
+          <VCard
+            v-if="bill.payments && bill.payments.length > 0"
+            title="Payment History"
+            class="mb-6"
+          >
+            <VCardText class="pa-0">
+               <VDataTable
+                :headers="paymentHeaders as any"
+                :items="bill.payments"
+                hide-default-footer
+                class="elevation-0"
+               >
+                 <template #item.account_id="{ item }">
+                     {{ item.account ? item.account.bank_name : (item.account_id || 'Cash') }}
+                 </template>
+                 <template #item.amount="{ item }">
+                     <span class="font-weight-bold text-success">₱{{ Number(item.amount).toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}</span>
+                 </template>
+                 <template #item.actions="{ item }">
+                     <VBtn
+                        icon="tabler-trash"
+                        variant="text"
+                        size="small"
+                        color="error"
+                        @click="deletePayment(item.id)"
+                     />
+                 </template>
+               </VDataTable>
+            </VCardText>
+          </VCard>
 
-            <VCardText
-              v-if="bill.notes"
-              class="bg-var-theme-background p-4"
-            >
-              <div class="text-caption text-medium-emphasis mb-1">
-                Notes / Terms
-              </div>
+          <VCard
+            v-if="bill.notes"
+            title="Notes / Terms"
+          >
+            <VCardText class="bg-var-theme-background p-4">
               <p class="text-body-1 mb-0">
                 {{ bill.notes }}
               </p>
@@ -344,5 +449,79 @@ const itemHeaders = [
         </VAlert>
       </VCol>
     </VRow>
+
+    <!-- Record Payment Dialog -->
+    <VDialog
+      v-model="isPaymentDialogOpen"
+      max-width="500"
+    >
+      <VCard title="Record Bill Payment">
+        <VCardText>
+          <VForm ref="paymentFormRef" @submit.prevent="submitPayment">
+            <VRow>
+              <VCol cols="12" md="6">
+                <AppDateTimePicker
+                  v-model="paymentForm.date"
+                  label="Payment Date"
+                  :rules="[v => !!v || 'Required']"
+                  required
+                />
+              </VCol>
+              <VCol cols="12" md="6">
+                <VTextField
+                  v-model.number="paymentForm.amount"
+                  label="Amount"
+                  type="number"
+                  prefix="₱"
+                  step="0.01"
+                  :rules="[v => v > 0 || 'Amount must be greater than 0']"
+                  required
+                />
+              </VCol>
+              <VCol cols="12">
+                <VSelect
+                  v-model="paymentForm.account_id"
+                  :items="bankAccounts"
+                  label="Payment Account"
+                  :rules="[v => !!v || 'Select a bank/cash account']"
+                  required
+                />
+              </VCol>
+              <VCol cols="12">
+                <VTextField
+                  v-model="paymentForm.reference"
+                  label="Reference (Check #, Txn ID)"
+                />
+              </VCol>
+              <VCol cols="12">
+                <VTextarea
+                  v-model="paymentForm.description"
+                  label="Description / Memo"
+                  rows="2"
+                />
+              </VCol>
+            </VRow>
+          </VForm>
+        </VCardText>
+        <VCardActions>
+          <VSpacer />
+          <VBtn
+            color="secondary"
+            variant="tonal"
+            @click="isPaymentDialogOpen = false"
+            :disabled="isSubmittingPayment"
+          >
+            Cancel
+          </VBtn>
+          <VBtn
+            color="success"
+            @click="submitPayment"
+            :loading="isSubmittingPayment"
+          >
+            Save Payment
+          </VBtn>
+        </VCardActions>
+      </VCard>
+    </VDialog>
   </div>
 </template>

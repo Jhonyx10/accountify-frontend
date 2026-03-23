@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { $api } from '@/utils/api'
 import { onMounted, ref } from 'vue'
 
 definePage({
@@ -47,28 +48,23 @@ const fetchInvoices = async () => {
   try {
     loading.value = true
 
-    // Mock data
-    invoices.value = [
-      {
-        id: 1,
-        invoice_id: 'INV-0001',
-        customer_name: 'John Doe',
-        issue_date: '2024-01-15',
-        due_date: '2024-02-15',
-        total_amount: 5000,
-        status: 'paid',
+    const response = await $api('/invoices', {
+      params: {
+        page: page.value,
+        per_page: itemsPerPage.value,
+        search: search.value,
+        status: statusFilter.value,
       },
-      {
-        id: 2,
-        invoice_id: 'INV-0002',
-        customer_name: 'Jane Smith',
-        issue_date: '2024-01-20',
-        due_date: '2024-02-20',
-        total_amount: 3500,
-        status: 'sent',
-      },
-    ]
-    totalItems.value = 2
+    })
+
+    if (response.data && Array.isArray(response.data)) {
+      invoices.value = response.data
+      totalItems.value = response.meta?.total || response.total || response.data.length
+    }
+    else {
+      invoices.value = response
+      totalItems.value = response.length
+    }
   }
   catch (error) {
     console.error('Error fetching invoices:', error)

@@ -31,8 +31,14 @@ const router = createRouter({
 
 export { router }
 
-// Dynamic Document Title
+// Dynamic Document Title and Auth Guard
 router.beforeEach((to, from, next) => {
+  const isLoggedIn = !!useCookie('accessToken').value
+
+  if (!to.meta.public && !isLoggedIn && to.path !== '/login') {
+    return next({ path: '/login', query: { to: to.fullPath } })
+  }
+
   const baseTitle = 'Accountify'
 
   // Try to use a meta title if explicitly set, else capitalize the route name
