@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -22,18 +23,18 @@ interface LineItem {
 
 interface Bill {
   id: number
-  bill_number: string
+  bill_id: string
   order_number: string | null
-  vendor: string
-  vendor_id: number
+  vender: { id: number; name: string } | null
   bill_date: string
   due_date: string
-  status: string
+  status: number
   subtotal: number
   tax_total: number
   grand_total: number
   notes: string
   items: LineItem[]
+  products?: any[]
   created_at: string
 }
 
@@ -45,28 +46,28 @@ const fetchBillDetails = async () => {
 
     const billId = route.params.id
 
-    // TODO: Replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 600))
+    const response = await $api(`/bills/${billId}`)
+    const data = response.data
 
-    // Mock data
+    const items = data.products || []
+    
+    // Calculate totals
+    const subtotal = items.reduce((sum: number, item: any) => sum + (item.quantity * item.price), 0)
+    const tax_total = items.reduce((sum: number, item: any) => sum + ((item.quantity * item.price) * ((item.tax || 0) / 100)), 0)
+
     bill.value = {
-      id: Number(billId),
-      bill_number: 'BILL-0042',
-      order_number: 'PO-99120',
-      vendor: 'Acme Cloud Hosting',
-      vendor_id: 101,
-      bill_date: '2024-03-01',
-      due_date: '2024-03-31',
-      status: 'Open',
-      subtotal: 3200.00,
-      tax_total: 250.00,
-      grand_total: 3450.00,
-      notes: 'Monthly enterprise tier hosting including dedicated database cluster.',
-      items: [
-        { id: 1, description: 'Enterprise Server Plan', quantity: 1, price: 3000.00, tax_rate: 8.0 },
-        { id: 2, description: 'DDoS Protection Add-on', quantity: 1, price: 200.00, tax_rate: 5.0 },
-      ],
-      created_at: '2024-03-02T11:00:00Z',
+      ...data,
+      vender: data.vender || { name: 'Unknown' },
+      items: items.map((i: any) => ({
+        id: i.id,
+        description: i.description,
+        quantity: i.quantity,
+        price: i.price,
+        tax_rate: i.tax || 0
+      })),
+      subtotal,
+      tax_total,
+      grand_total: data.amount || (subtotal + tax_total),
     }
   }
   catch (error) {
@@ -81,17 +82,29 @@ onMounted(() => {
   fetchBillDetails()
 })
 
-const getStatusColor = (status: string) => {
-  const map: Record<string, string> = {
-    'Paid': 'success',
-    'Open': 'info',
-    'Partially Paid': 'primary',
-    'Draft': 'secondary',
-    'Overdue': 'error',
-    'Cancelled': 'warning',
+const getStatusColor = (statusValue: number) => {
+  const map: Record<number, string> = {
+    0: 'secondary', // Draft
+    1: 'info', // Open
+    2: 'primary', // Partially Paid
+    3: 'success', // Paid
+    4: 'error', // Overdue
+    5: 'warning', // Cancelled
   }
 
-  return map[status] || 'secondary'
+  return map[statusValue] || 'secondary'
+}
+
+const getStatusLabel = (statusValue: number) => {
+  const map: Record<number, string> = {
+    0: 'Draft',
+    1: 'Open',
+    2: 'Partially Paid',
+    3: 'Paid',
+    4: 'Overdue',
+    5: 'Cancelled',
+  }
+  return map[statusValue] || 'Draft'
 }
 
 const itemHeaders = [
@@ -109,7 +122,7 @@ const itemHeaders = [
     <div class="d-flex align-center justify-space-between mb-6">
       <div>
         <h2 class="text-h4 font-weight-bold mb-1">
-          Bill {{ bill?.bill_number ? `#${bill.bill_number}` : '' }}
+          Bill {{ bill?.bill_id ? `BILL-${String(bill.bill_id).padStart(4, '0')}` : '' }}
         </h2>
         <p class="text-body-2 text-medium-emphasis">
           Detailed review of vendor invoice and line items
@@ -126,7 +139,7 @@ const itemHeaders = [
           Edit Bill
         </VBtn>
         <VBtn
-          v-if="bill && bill.status !== 'Paid'"
+          v-if="bill && getStatusLabel(bill.status) !== 'Paid'"
           color="success"
           prepend-icon="tabler-cash-banknote"
           to="/payments/create"
@@ -172,10 +185,10 @@ const itemHeaders = [
                     Billed By / Vendor
                   </div>
                   <RouterLink
-                    :to="`/vendors/${bill.vendor_id}`"
+                    :to="`/vendors/${bill.vender?.id}`"
                     class="text-h5 font-weight-bold text-decoration-none text-primary"
                   >
-                    {{ bill.vendor }}
+                    {{ bill.vender?.name }}
                   </RouterLink>
                 </div>
                 <VChip
@@ -183,7 +196,7 @@ const itemHeaders = [
                   size="small"
                   class="text-uppercase"
                 >
-                  {{ bill.status }}
+                  {{ getStatusLabel(bill.status) }}
                 </VChip>
               </div>
 
@@ -208,7 +221,7 @@ const itemHeaders = [
                   </div>
                   <div
                     class="font-weight-bold"
-                    :class="{ 'text-error': bill.status === 'Overdue' }"
+                    :class="{ 'text-error': getStatusLabel(bill.status) === 'Overdue' }"
                   >
                     {{
                       bill.due_date }}
@@ -222,7 +235,7 @@ const itemHeaders = [
                     Internal Ref
                   </div>
                   <div class="font-weight-medium">
-                    {{ bill.bill_number }}
+                    BILL-{{ String(bill.bill_id).padStart(4, '0') }}
                   </div>
                 </VCol>
                 <VCol
