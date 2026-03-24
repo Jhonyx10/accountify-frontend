@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -43,33 +44,16 @@ const check = ref<WriteCheck | null>(null)
 const fetchCheckDetails = async () => {
   try {
     loading.value = true
-
-    const checkId = route.params.id
-
-    // TODO: Replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 500))
-
-    // Mock data
+    const response = await $api(`/write-checks/${route.params.id}`)
+    const data = response.data ?? response
     check.value = {
-      id: Number(checkId),
-      transaction_date: '2024-03-24',
-      check_date: '2024-03-25',
-      terms: 'Net 30',
-      check_number: '10045',
-      payee: 'Acme Cloud Hosting',
-      payee_id: 101,
-      amount: 1500.00,
-      amount_in_words: 'One thousand five hundred dollars and zero cents',
-      address: '123 Cloud Way\nSuite 4B\nSan Francisco, CA 94107',
-      bank_account: 'Chase Business',
-      bank_account_id: 1,
-      status: 'Printed',
-      description: 'Q1 server infrastructure payments',
-      created_at: '2024-03-24T10:15:00Z',
-      splits: [
-        { account_id: 1, account_name: '60000 - Operating Expense', amount: 1000.00, description: 'Core Hosting' },
-        { account_id: 1, account_name: '60000 - Operating Expense', amount: 500.00, description: 'CDN Allocation' },
-      ],
+      ...data,
+      splits: (data.items || []).map((i: any) => ({
+        account_id: i.chart_of_account_id,
+        account_name: i.account_name ?? '—',
+        amount: i.amount,
+        description: i.description,
+      })),
     }
   }
   catch (error) {
@@ -91,9 +75,10 @@ const getStatusColor = (status: string) => {
     Voided: 'error',
     Draft: 'warning',
   }
-
   return map[status] || 'secondary'
 }
+
+const printCheck = () => window.print()
 </script>
 
 <template>
@@ -122,7 +107,7 @@ const getStatusColor = (status: string) => {
           v-if="check"
           color="primary"
           prepend-icon="tabler-printer"
-          @click="() => { /* Trigger print */ }"
+          @click="printCheck"
         >
           Print
         </VBtn>
