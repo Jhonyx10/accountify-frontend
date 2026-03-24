@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { $api } from '@/utils/api'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -33,16 +34,8 @@ const form = ref({
   lines: [] as JournalLine[],
 })
 
-// Mock Accounts
-const accounts = [
-  { title: '1000 - Cash', value: 1 },
-  { title: '1200 - Accounts Receivable', value: 2 },
-  { title: '2000 - Accounts Payable', value: 3 },
-  { title: '3000 - Owner\'s Equity', value: 4 },
-  { title: '4000 - Sales Revenue', value: 5 },
-  { title: '6000 - Rent Expense', value: 6 },
-  { title: '6010 - Utilities', value: 7 },
-]
+// Load actual accounts
+const accounts = ref<any[]>([])
 
 const rules = {
   required: (v: any) => !!v || 'Required',
@@ -53,18 +46,30 @@ onMounted(async () => {
   try {
     loading.value = true
 
-    // Simulate API fetch
-    await new Promise(resolve => setTimeout(resolve, 500))
+    const [accountsRes, entryRes]: any = await Promise.all([
+        $api('/chart-of-accounts', { params: { per_page: -1 } }),
+        $api(`/journal-entries/${journalId}`)
+    ]);
 
+    const accountsData = accountsRes.data || accountsRes;
+    accounts.value = accountsData.map((a: any) => ({
+        title: a.code ? `${a.code} - ${a.name}` : a.name,
+        value: a.id
+    }));
+
+    const data = entryRes.data || entryRes;
     form.value = {
-      journal_id: 'JE-0001',
-      date: '2024-03-24',
-      reference: 'INV-2024-001',
-      description: 'Manual adjustment for end of month closing entries and deferrals.',
-      lines: [
-        { id: 1, account_id: 1, description: 'Adjustment to cash', debit: 500.00, credit: null },
-        { id: 2, account_id: 5, description: 'Reverse revenue', debit: null, credit: 500.00 },
-      ],
+      journal_id: data.journal_id || '',
+      date: data.date || '',
+      reference: data.reference || '',
+      description: data.description || '',
+      lines: data.items ? data.items.map((line: any, idx: number) => ({
+          id: line.id || idx,
+          account_id: line.account,
+          description: line.description || '',
+          debit: Number(line.debit) || null,
+          credit: Number(line.credit) || null,
+      })) : [],
     }
   }
   catch (error) {
@@ -142,9 +147,19 @@ const submitForm = async () => {
   if (valid) {
     isSubmitting.value = true
     try {
-      // TODO: API Call
-      console.log('Update JE:', form.value)
-      await new Promise(resolve => setTimeout(resolve, 800))
+      const payload = {
+          date: form.value.date,
+          reference: form.value.reference,
+          description: form.value.description,
+          items: form.value.lines.map(line => ({
+              account: line.account_id,
+              description: line.description,
+              debit: Number(line.debit) || 0,
+              credit: Number(line.credit) || 0,
+          }))
+      }
+
+      await $api.put(`/journal-entries/${journalId}`, payload)
 
       router.push(`/journal-entries/${journalId}`)
     }
