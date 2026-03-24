@@ -159,7 +159,7 @@ const submitForm = async () => {
           }))
       }
 
-      await $api.put(`/journal-entries/${journalId}`, payload)
+      await $api(`/journal-entries/${journalId}`, { method: 'PUT', body: payload })
 
       router.push(`/journal-entries/${journalId}`)
     }

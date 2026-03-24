@@ -70,7 +70,7 @@ const handleSearch = () => {
 const handleDelete = async (id: number) => {
   if (confirm('Are you sure you want to delete this journal entry? This will reverse its effect on the ledger.')) {
       try {
-          await $api.delete(`/journal-entries/${id}`);
+          await $api(`/journal-entries/${id}`, { method: 'DELETE' });
           fetchJournals();
       } catch (e: any) {
           alert(e.response?.data?.message || 'Error deleting journal entry');

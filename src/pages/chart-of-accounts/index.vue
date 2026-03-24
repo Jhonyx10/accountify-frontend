@@ -171,9 +171,9 @@ const submitForm = async () => {
       };
 
       if (isEditing.value) {
-          await $api.put(`/chart-of-accounts/${form.value.id}`, payload);
+          await $api(`/chart-of-accounts/${form.value.id}`, { method: 'PUT', body: payload });
       } else {
-          await $api.post(`/chart-of-accounts`, payload);
+          await $api('/chart-of-accounts', { method: 'POST', body: payload });
       }
 
       fetchAccounts()
@@ -192,7 +192,7 @@ const submitForm = async () => {
 const handleDelete = async (id: number) => {
   if (confirm('Are you sure you want to delete this account? It cannot be deleted if transactions are associated with it.')) {
       try {
-        await $api.delete(`/chart-of-accounts/${id}`);
+        await $api(`/chart-of-accounts/${id}`, { method: 'DELETE' });
         fetchAccounts()
         fetchAllAccounts()
       } catch (e: any) {

@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { $api } from '@/utils/api'
+import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 definePage({
@@ -15,21 +16,33 @@ const form = ref({
   bank_name: '',
   holder_name: '',
   account_number: '',
-  initial_balance: 0.00,
+  chart_account_id: null as number | null,
+  opening_balance: 0.00,
   contact_number: '',
   bank_address: '',
-  status: 'Active',
 })
 
 const loading = ref(false)
 const formRef = ref()
+const chartAccounts = ref<any[]>([])
 
 const rules = {
   required: (value: any) => !!value || 'Required.',
-  numeric: (value: any) => /^-?\d+(\.\d{1,2})?$/.test(value) || 'Must be a valid amount.',
+  numeric: (value: any) => !value || /^-?\d+(\.\d{1,2})?$/.test(String(value)) || 'Must be a valid amount.',
 }
 
-const statusOptions = ['Active', 'Inactive']
+onMounted(async () => {
+  try {
+    const response: any = await $api('/chart-of-accounts', { params: { per_page: -1 } })
+    const data = response.data || response
+    chartAccounts.value = data.map((a: any) => ({
+      title: a.code ? `${a.code} - ${a.name}` : a.name,
+      value: a.id,
+    }))
+  } catch(e) {
+    console.error('Error fetching chart accounts:', e)
+  }
+})
 
 const submitForm = async () => {
   const { valid } = await formRef.value.validate()
@@ -37,13 +50,18 @@ const submitForm = async () => {
   if (valid) {
     loading.value = true
     try {
-      // TODO: Replace with actual API call
-      console.log('Submitting bank account:', form.value)
-
-      // Simulate API delay
-      await new Promise(resolve => setTimeout(resolve, 500))
-
-      // Navigate back
+      await $api('/bank-accounts', {
+        method: 'POST',
+        body: {
+          bank_name: form.value.bank_name,
+          holder_name: form.value.holder_name,
+          account_number: form.value.account_number,
+          chart_account_id: form.value.chart_account_id,
+          opening_balance: form.value.opening_balance,
+          contact_number: form.value.contact_number,
+          bank_address: form.value.bank_address,
+        },
+      })
       router.push('/bank-accounts')
     }
     catch (error) {
@@ -126,18 +144,14 @@ const submitForm = async () => {
                   />
                 </VCol>
 
-                <VCol
-                  cols="12"
-                  sm="6"
-                >
-                  <VTextField
-                    v-model.number="form.initial_balance"
-                    label="Initial Opening Balance"
-                    type="number"
-                    prefix="₱"
-                    step="0.01"
-                    :rules="[rules.required, rules.numeric]"
-                    hint="Set to 0 if integrating for the first time with an empty account."
+                <VCol cols="12">
+                  <VSelect
+                    v-model="form.chart_account_id"
+                    :items="chartAccounts"
+                    label="Linked Chart of Account"
+                    :rules="[rules.required]"
+                    placeholder="Select linked ledger account"
+                    hint="Link this bank account to a Cash/Bank ledger account"
                     persistent-hint
                     required
                   />
@@ -147,11 +161,15 @@ const submitForm = async () => {
                   cols="12"
                   sm="6"
                 >
-                  <VSelect
-                    v-model="form.status"
-                    :items="statusOptions"
-                    label="Account Status"
-                    :rules="[rules.required]"
+                  <VTextField
+                    v-model.number="form.opening_balance"
+                    label="Initial Opening Balance"
+                    type="number"
+                    prefix="₱"
+                    step="0.01"
+                    :rules="[rules.required, rules.numeric]"
+                    hint="Set to 0 if integrating for the first time with an empty account."
+                    persistent-hint
                     required
                   />
                 </VCol>

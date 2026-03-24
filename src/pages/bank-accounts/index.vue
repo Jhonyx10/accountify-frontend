@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { $api } from '@/utils/api'
 import { onMounted, ref } from 'vue'
 
 definePage({
@@ -12,21 +13,29 @@ interface BankAccount {
   bank_name: string
   holder_name: string
   account_number: string
+  opening_balance: number
   current_balance: number
-  status: string
+  contact_number: string | null
+  bank_address: string | null
+  chart_account_id: number | null
+  chart_account: { id: number; code: string; name: string } | null
+  created_at: string
 }
 
 const accounts = ref<BankAccount[]>([])
 const loading = ref(true)
 const search = ref('')
+const page = ref(1)
+const itemsPerPage = ref(10)
+const totalItems = ref(0)
 
 // Table headers
 const headers = [
   { title: 'Bank Name', key: 'bank_name', sortable: true },
   { title: 'Account Holder', key: 'holder_name', sortable: true },
   { title: 'Account Number', key: 'account_number', sortable: false },
-  { title: 'Current Balance', key: 'current_balance', sortable: true },
-  { title: 'Status', key: 'status', sortable: true },
+  { title: 'Linked Account', key: 'chart_account', sortable: false },
+  { title: 'Current Balance', key: 'current_balance', sortable: true, align: 'end' as const },
   { title: 'Actions', key: 'actions', sortable: false },
 ]
 
@@ -34,46 +43,12 @@ const headers = [
 const fetchAccounts = async () => {
   try {
     loading.value = true
-
-    // TODO: Replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 500))
-
-    // Mock data
-    let data = [
-      {
-        id: 1,
-        bank_name: 'Chase Business',
-        holder_name: 'Acme Corporation',
-        account_number: '**** **** **** 1234',
-        current_balance: 45250.00,
-        status: 'Active',
-      },
-      {
-        id: 2,
-        bank_name: 'Bank of America',
-        holder_name: 'Acme Operations',
-        account_number: '**** **** **** 5678',
-        current_balance: 12400.50,
-        status: 'Active',
-      },
-      {
-        id: 3,
-        bank_name: 'Stripe Account',
-        holder_name: 'Online Sales',
-        account_number: 'acc_123456789',
-        current_balance: 5000.00,
-        status: 'Inactive',
-      },
-    ]
-
-    if (search.value) {
-      data = data.filter(a =>
-        a.bank_name.toLowerCase().includes(search.value.toLowerCase())
-                || a.account_number.toLowerCase().includes(search.value.toLowerCase()),
-      )
-    }
-
+    const response: any = await $api('/bank-accounts', {
+      params: { page: page.value, per_page: itemsPerPage.value, search: search.value },
+    })
+    const data = response.data || response
     accounts.value = data
+    totalItems.value = response.meta ? response.meta.total : data.length
   }
   catch (error) {
     console.error('Error fetching bank accounts:', error)
@@ -88,13 +63,19 @@ onMounted(() => {
 })
 
 const handleSearch = () => {
+  page.value = 1
   fetchAccounts()
 }
 
-const handleDelete = (id: number) => {
+const handleDelete = async (id: number) => {
   if (confirm('Are you sure you want to delete this account?')) {
-    // TODO: Implement delete API call
-    console.log('Delete account:', id)
+    try {
+      await $api(`/bank-accounts/${id}`, { method: 'DELETE' })
+      fetchAccounts()
+    }
+    catch (e: any) {
+      alert(e.response?.data?.message || 'Error deleting bank account')
+    }
   }
 }
 </script>
@@ -171,7 +152,7 @@ const handleDelete = (id: number) => {
           <div
             class="position-absolute"
             style="top: 0; left: 0; width: 4px; height: 100%;"
-            :class="account.status === 'Active' ? 'bg-success' : 'bg-warning'"
+            :class="account.current_balance >= 0 ? 'bg-success' : 'bg-warning'"
           />
           <VCardText class="pa-5">
             <div class="d-flex justify-space-between align-start mb-4">
@@ -203,10 +184,10 @@ const handleDelete = (id: number) => {
 
             <div class="d-flex align-center justify-space-between">
               <VChip
-                :color="account.status === 'Active' ? 'success' : 'warning'"
+                :color="account.current_balance >= 0 ? 'success' : 'warning'"
                 size="x-small"
               >
-                {{ account.status }}
+                {{ account.chart_account ? account.chart_account.code : 'No Ledger' }}
               </VChip>
               <VBtn
                 variant="text"
@@ -240,17 +221,16 @@ const handleDelete = (id: number) => {
           </RouterLink>
         </template>
 
-        <template #item.current_balance="{ item }">
-          <strong>₱{{ item.current_balance.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}</strong>
+        <template #item.chart_account="{ item }">
+          <span class="text-caption">
+            {{ item.chart_account ? `${item.chart_account.code} - ${item.chart_account.name}` : '—' }}
+          </span>
         </template>
 
-        <template #item.status="{ item }">
-          <VChip
-            :color="item.status === 'Active' ? 'success' : 'warning'"
-            size="small"
-          >
-            {{ item.status }}
-          </VChip>
+        <template #item.current_balance="{ item }">
+          <strong :class="item.current_balance >= 0 ? 'text-success' : 'text-error'">
+            ₱{{ Number(item.current_balance).toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
+          </strong>
         </template>
 
         <template #item.actions="{ item }">
