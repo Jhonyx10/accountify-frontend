@@ -36,34 +36,40 @@ interface Invoice {
 const invoice = ref<Invoice | null>(null)
 const loading = ref(true)
 
+import { $api } from '@/utils/api'
+
 const fetchInvoice = async (id: string) => {
-  loading.value = true
-  try {
-    // Mock data for invoice details
-    setTimeout(() => {
-      invoice.value = {
-        id: Number(id),
-        invoice_id: `INV-000${id}`,
-        customer_name: 'John Doe',
-        issue_date: '2024-01-15',
-        due_date: '2024-02-15',
-        status: 'paid',
-        notes: 'Thank you for your business.',
-        items: [
-          { id: 1, description: 'Web Development Services', quantity: 1, price: 1500, total: 1500 },
-          { id: 2, description: 'Server Hosting (1 Year)', quantity: 1, price: 200, total: 200 },
-        ],
-        subtotal: 1700,
-        tax_total: 170, // Assuming 10% tax
-        grand_total: 1870,
-      }
-      loading.value = false
-    }, 500)
-  }
-  catch (error) {
-    console.error('Error fetching invoice:', error)
-    loading.value = false
-  }
+    loading.value = true
+    try {
+        const response = await $api(`/invoices/${id}`)
+        const data = response.data
+
+        invoice.value = {
+            id: data.id,
+            invoice_id: data.invoice_id,
+            customer_name: data.customer?.name || 'N/A',
+            issue_date: data.issue_date,
+            due_date: data.due_date,
+            status: data.status,
+            notes: data.notes || '',
+            items: (data.items || []).map((item: any) => ({
+                id: item.id,
+                description: item.product?.name || item.name || 'N/A',
+                quantity: item.quantity,
+                price: item.price,
+                total: item.price * item.quantity,
+            })),
+            subtotal: data.subtotal || 0,
+            tax_total: data.tax_total || 0,
+            grand_total: data.total_amount || 0,
+        }
+    }
+    catch (error) {
+        console.error('Error fetching invoice:', error)
+    }
+    finally {
+        loading.value = false
+    }
 }
 
 onMounted(() => {

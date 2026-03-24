@@ -38,77 +38,65 @@ const headers = [
   { title: 'Actions', key: 'actions', sortable: false },
 ]
 
+import { $api } from '@/utils/api'
+
 // Fetch proposals
 const fetchProposals = async () => {
-  try {
-    loading.value = true
+    try {
+        loading.value = true
 
-    // TODO: Replace with actual API call
+        const response = await $api('/proposals', {
+            params: {
+                page: page.value,
+                per_page: itemsPerPage.value,
+                search: search.value || undefined,
+                status: selectedStatus.value && selectedStatus.value !== 'All' ? selectedStatus.value : undefined,
+            },
+        })
 
-    // Simulate API delay
-    await new Promise(resolve => setTimeout(resolve, 500))
+        const data = response.data || []
 
-    // Mock data
-    let data = [
-      {
-        id: 1,
-        proposal_id: '#PROP00001',
-        customer_name: 'John Doe',
-        issue_date: '2024-03-01',
-        due_date: '2024-03-15',
-        amount: 1500.00,
-        status: 'Sent',
-      },
-      {
-        id: 2,
-        proposal_id: '#PROP00002',
-        customer_name: 'Tech Hardware Co',
-        issue_date: '2024-03-05',
-        due_date: '2024-03-20',
-        amount: 4500.00,
-        status: 'Accepted',
-      },
-      {
-        id: 3,
-        proposal_id: '#PROP00003',
-        customer_name: 'ABC Supplies',
-        issue_date: '2024-03-10',
-        due_date: '2024-03-25',
-        amount: 800.00,
-        status: 'Draft',
-      },
-    ]
+        proposals.value = data.map((p: any) => ({
+            id: p.id,
+            proposal_id: p.proposal_id || `#PROP${String(p.id).padStart(5, '0')}`,
+            customer_name: p.customer?.name || 'N/A',
+            issue_date: p.issue_date,
+            due_date: p.due_date || '',
+            amount: p.total_amount || 0,
+            status: p.status || 'Draft',
+        }))
 
-    if (selectedStatus.value && selectedStatus.value !== 'All')
-      data = data.filter(p => p.status === selectedStatus.value)
-
-    proposals.value = data
-    totalItems.value = data.length
-  }
-  catch (error) {
-    console.error('Error fetching proposals:', error)
-  }
-  finally {
-    loading.value = false
-  }
+        totalItems.value = response.meta?.total ?? proposals.value.length
+    }
+    catch (error) {
+        console.error('Error fetching proposals:', error)
+    }
+    finally {
+        loading.value = false
+    }
 }
 
 onMounted(() => {
-  fetchProposals()
+    fetchProposals()
 })
 
 // Handle search
 const handleSearch = () => {
-  page.value = 1
-  fetchProposals()
+    page.value = 1
+    fetchProposals()
 }
 
 // Handle delete
-const handleDelete = (id: number) => {
-  if (confirm('Are you sure you want to delete this proposal?')) {
-    // TODO: Implement delete API call
-    console.log('Delete proposal:', id)
-  }
+const handleDelete = async (id: number) => {
+    if (confirm('Are you sure you want to delete this proposal?')) {
+        try {
+            await $api(`/proposals/${id}`, { method: 'DELETE' })
+            fetchProposals()
+        }
+        catch (error) {
+            console.error('Error deleting proposal:', error)
+        }
+    }
 }
 
 // Status Color Mapper

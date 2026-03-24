@@ -37,39 +37,43 @@ interface Proposal {
 
 const proposal = ref<Proposal | null>(null)
 
+import { $api } from '@/utils/api'
+
 const fetchProposalDetails = async () => {
-  try {
-    loading.value = true
+    try {
+        loading.value = true
 
-    const proposalId = route.params.id
+        const proposalId = route.params.id
+        const response = await $api(`/proposals/${proposalId}`)
+        const data = response.data
 
-    // TODO: Replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 500))
-
-    // Mock data
-    proposal.value = {
-      id: Number(proposalId),
-      proposal_id: '#PROP00001',
-      customer_name: 'Tech Hardware Co',
-      issue_date: '2024-03-01',
-      due_date: '2024-03-15',
-      status: 'Sent',
-      subtotal: 5100.00,
-      total_tax: 255.00,
-      grand_total: 5355.00,
-      notes: 'Thank you for your business. Please review the estimate above and let us know if you have any questions.',
-      items: [
-        { id: 1, description: 'Server Hosting (Year)', quantity: 1, price: 1200.00, tax_amount: 60.00, total: 1260.00 },
-        { id: 2, description: 'Web Development (Hour)', quantity: 39, price: 100.00, tax_amount: 195.00, total: 4095.00 },
-      ],
+        proposal.value = {
+            id: data.id,
+            proposal_id: data.proposal_id || `#PROP${String(data.id).padStart(5, '0')}`,
+            customer_name: data.customer?.name || 'N/A',
+            issue_date: data.issue_date,
+            due_date: data.send_date || data.due_date || '', // Mapping to valid until
+            status: data.status,
+            subtotal: data.subtotal || 0,
+            total_tax: data.total_tax || 0,
+            grand_total: data.total_amount || 0,
+            notes: data.notes || '',
+            items: (data.items || []).map((item: any) => ({
+                id: item.id,
+                description: item.product?.name || item.name || 'N/A',
+                quantity: item.quantity,
+                price: item.price,
+                tax_amount: (item.price * item.quantity) * (item.tax / 100),
+                total: (item.price * item.quantity) * (1 + (item.tax / 100)),
+            })),
+        }
     }
-  }
-  catch (error) {
-    console.error('Error fetching proposal details:', error)
-  }
-  finally {
-    loading.value = false
-  }
+    catch (error) {
+        console.error('Error fetching proposal details:', error)
+    }
+    finally {
+        loading.value = false
+    }
 }
 
 onMounted(() => {

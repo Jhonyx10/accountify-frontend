@@ -1,63 +1,77 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { $api } from '@/utils/api'
+import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 definePage({
-  meta: {
-    layout: 'default',
-    title: 'Issue Credit Note',
-  },
+    meta: {
+        layout: 'default',
+        title: 'Issue Credit Note',
+    },
 })
 
 const router = useRouter()
 
 const form = ref({
-  customer_id: null as number | null,
-  date: new Date().toISOString().split('T')[0],
-  reference: `CN-${Math.floor(1000 + Math.random() * 9000)}`,
-  amount: null as number | null,
-  status: 'Draft',
-  description: '',
+    customer_id: null as number | null,
+    date: new Date().toISOString().split('T')[0],
+    reference: `CN-${Math.floor(1000 + Math.random() * 9000)}`,
+    amount: null as number | null,
+    status: 'Draft',
+    description: '',
 })
 
 const loading = ref(false)
 const formRef = ref()
 
 const rules = {
-  required: (value: any) => !!value || 'Required.',
-  positiveNumber: (value: number) => value > 0 || 'Must be greater than zero.',
+    required: (value: any) => !!value || 'Required.',
+    positiveNumber: (value: number) => value > 0 || 'Must be greater than zero.',
 }
 
-// Mock Options
-const customers = [
-  { title: 'Wayne Enterprises', value: 101 },
-  { title: 'Stark Industries', value: 102 },
-  { title: 'Daily Planet', value: 103 },
-]
-
+const customers = ref<{ title: string; value: number }[]>([])
 const statusOptions = ['Draft', 'Sent', 'Applied']
 
-const submitForm = async () => {
-  const { valid } = await formRef.value.validate()
-
-  if (valid) {
-    loading.value = true
+const fetchData = async () => {
     try {
-      // TODO: Replace with actual API call
-      console.log('Submitting credit note:', form.value)
-
-      // Simulate API delay
-      await new Promise(resolve => setTimeout(resolve, 500))
-
-      router.push('/credit-notes')
+        const response = await $api('/customers')
+        customers.value = (response.data || []).map((c: any) => ({
+            title: c.name,
+            value: c.id,
+        }))
     }
     catch (error) {
-      console.error('Error creating credit note:', error)
+        console.error('Error fetching customers:', error)
     }
-    finally {
-      loading.value = false
+}
+
+onMounted(() => {
+    fetchData()
+})
+
+const submitForm = async () => {
+    const { valid } = await formRef.value.validate()
+
+    if (valid) {
+        loading.value = true
+        try {
+            await $api('/credit-notes', {
+                method: 'POST',
+                body: {
+                    ...form.value,
+                    credit_note_id: form.value.reference, // Mapping to backend field
+                },
+            })
+
+            router.push('/credit-notes')
+        }
+        catch (error) {
+            console.error('Error creating credit note:', error)
+        }
+        finally {
+            loading.value = false
+        }
     }
-  }
 }
 </script>
 

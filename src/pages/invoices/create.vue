@@ -1,91 +1,134 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { $api } from '@/utils/api'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 const router = useRouter()
 
 definePage({
-  meta: {
-    layout: 'default',
-    title: 'Create Invoice',
-  },
+    meta: {
+        layout: 'default',
+        title: 'Create Invoice',
+    },
 })
 
 // Form data state
 const form = ref({
-  customer_id: null as number | null,
-  issue_date: '',
-  due_date: '',
-  notes: '',
-  status: 'draft',
+    customer_id: null as number | null,
+    issue_date: '',
+    due_date: '',
+    notes: '',
+    status: 'draft',
 })
 
 // Invoice items
 const items = ref([
-  { id: 1, product_id: null as number | null, description: '', quantity: 1, price: 0, tax_rate: 0, total: 0 },
+    { id: 1, product_id: null as number | null, description: '', quantity: 1, price: 0, tax_rate: 0, total: 0 },
 ])
 
-// Mock customer list
-const customers = [
-  { value: 1, title: 'John Doe' },
-  { value: 2, title: 'Jane Smith' },
-]
-
-// Mock product list
-const products = [
-  { value: 1, title: 'Web Development Services', price: 1500 },
-  { value: 2, title: 'Server Hosting (1 Year)', price: 200 },
-  { value: 3, title: 'UI/UX Design Consultation', price: 500 },
-]
+const customers = ref<{ value: number; title: string }[]>([])
+const products = ref<{ value: number; title: string; price: number }[]>([])
 
 // Computed Subtotal & Total
 const subTotal = computed(() => {
-  return items.value.reduce((acc, item) => acc + (item.quantity * item.price), 0)
+    return items.value.reduce((acc, item) => acc + (item.quantity * item.price), 0)
 })
 
 const totalTax = computed(() => {
-  return items.value.reduce((acc, item) => acc + ((item.quantity * item.price) * (item.tax_rate / 100)), 0)
+    return items.value.reduce((acc, item) => acc + ((item.quantity * item.price) * (item.tax_rate / 100)), 0)
 })
 
 const grandTotal = computed(() => {
-  return subTotal.value + totalTax.value
+    return subTotal.value + totalTax.value
 })
 
 const updateItemPrice = (index: number) => {
-  const selectedProduct = products.find(p => p.value === items.value[index].product_id)
-  if (selectedProduct) {
-    items.value[index].price = selectedProduct.price
-    updateItemTotal(index)
-  }
+    const selectedProduct = products.value.find(p => p.value === items.value[index].product_id)
+    if (selectedProduct) {
+        items.value[index].price = selectedProduct.price
+        updateItemTotal(index)
+    }
 }
 
 const updateItemTotal = (index: number) => {
-  const item = items.value[index]
+    const item = items.value[index]
 
-  item.total = item.quantity * item.price
+    item.total = item.quantity * item.price
 }
 
 const addLineItem = () => {
-  items.value.push({
-    id: Date.now(),
-    product_id: null,
-    description: '',
-    quantity: 1,
-    price: 0,
-    tax_rate: 0,
-    total: 0,
-  })
+    items.value.push({
+        id: Date.now(),
+        product_id: null,
+        description: '',
+        quantity: 1,
+        price: 0,
+        tax_rate: 0,
+        total: 0,
+    })
 }
 
 const removeLineItem = (index: number) => {
-  if (items.value.length > 1)
-    items.value.splice(index, 1)
+    if (items.value.length > 1)
+        items.value.splice(index, 1)
 }
 
+
+const fetchData = async () => {
+    try {
+        const [customersData, productsData] = await Promise.all([
+            $api('/customers'),
+            $api('/product-services'),
+        ])
+
+        customers.value = (customersData.data || []).map((c: any) => ({
+            value: c.id,
+            title: c.name,
+        }))
+
+        products.value = (productsData.data || []).map((p: any) => ({
+            value: p.id,
+            title: p.name,
+            price: p.sale_price || 0,
+        }))
+    }
+    catch (error) {
+        console.error('Error fetching data:', error)
+    }
+}
+
+onMounted(() => {
+    fetchData()
+})
+
 const saveInvoice = async () => {
-  // Mock API Call
-  console.log('Saving Invoice...', { ...form.value, items: items.value })
-  router.push('/invoices')
+    try {
+        const payload = {
+            customer_id: form.value.customer_id,
+            issue_date: form.value.issue_date,
+            due_date: form.value.due_date,
+            category_id: 1, // Default category
+            status: form.value.status,
+            items: items.value.map(i => ({
+                item: i.product_id,
+                quantity: i.quantity,
+                price: i.price,
+                discount: 0,
+                tax: i.tax_rate,
+                description: i.description || '',
+            })),
+        }
+
+        await $api('/invoices', {
+            method: 'POST',
+            body: payload,
+        })
+
+        router.push('/invoices')
+    }
+    catch (error) {
+        console.error('Error saving invoice:', error)
+    }
 }
 </script>
 

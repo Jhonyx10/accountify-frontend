@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -40,23 +41,13 @@ const rules = {
   minQuantity: (value: number) => value > 0 || 'Must be greater than 0.',
 }
 
-// Mock Select Options
-const customers = ref([
-  { title: 'John Doe', value: 1 },
-  { title: 'Tech Hardware Co', value: 2 },
-  { title: 'ABC Supplies', value: 3 },
-])
-
-const products = ref([
-  { title: 'Web Development (Hour)', value: 1, price: 100 },
-  { title: 'SEO Optimization (Month)', value: 2, price: 500 },
-  { title: 'Server Hosting (Year)', value: 3, price: 1200 },
-])
-
+// API Data Refs
+const customers = ref<{ title: string; value: number }[]>([])
+const products = ref<{ title: string; value: number; price: number }[]>([])
 const taxes = ref([
-  { title: 'No Tax (0%)', value: 0 },
-  { title: 'VAT (20%)', value: 20 },
-  { title: 'Sales Tax (5%)', value: 5 },
+    { title: 'No Tax (0%)', value: 0 },
+    { title: 'VAT (20%)', value: 20 },
+    { title: 'Sales Tax (5%)', value: 5 },
 ])
 
 const statuses = ['Draft', 'Sent', 'Accepted', 'Declined']
@@ -104,42 +95,75 @@ const grandTotal = computed(() => {
   return subtotal.value + totalTax.value
 })
 
-const submitForm = async () => {
-  const { valid } = await formRef.value.validate()
-
-  if (valid) {
-    // Validate line items
-    if (items.value.some(i => !i.product_id || i.quantity <= 0)) {
-      alert('Please ensure all line items have a product and valid quantity selected.')
-
-      return
-    }
-
-    loading.value = true
+const fetchData = async () => {
     try {
-      const payload = {
-        ...form.value,
-        items: items.value,
-        subtotal: subtotal.value,
-        total_tax: totalTax.value,
-        grand_total: grandTotal.value,
-      }
+        const [customersData, productsData] = await Promise.all([
+            $api('/customers'),
+            $api('/product-services'),
+        ])
 
-      // TODO: Replace with actual API call
-      console.log('Submitting proposal:', payload)
+        customers.value = (customersData.data || []).map((c: any) => ({
+            title: c.name,
+            value: c.id,
+        }))
 
-      // Simulate API delay
-      await new Promise(resolve => setTimeout(resolve, 500))
-
-      router.push('/proposals')
+        products.value = (productsData.data || []).map((p: any) => ({
+            title: p.name,
+            value: p.id,
+            price: p.sale_price || 0,
+        }))
     }
     catch (error) {
-      console.error('Error creating proposal:', error)
+        console.error('Error fetching data:', error)
     }
-    finally {
-      loading.value = false
+}
+
+onMounted(() => {
+    fetchData()
+})
+
+const submitForm = async () => {
+    const { valid } = await formRef.value.validate()
+
+    if (valid) {
+        if (items.value.some(i => !i.product_id || i.quantity <= 0)) {
+            alert('Please ensure all line items have a product and valid quantity selected.')
+
+            return
+        }
+
+        loading.value = true
+        try {
+            const payload = {
+                customer_id: form.value.customer_id,
+                issue_date: form.value.issue_date,
+                send_date: form.value.due_date, // Mapping 'due_date' (Valid Until) to 'send_date' if that's what backend uses
+                category_id: 1, // Default category
+                status: form.value.status,
+                items: items.value.map(i => ({
+                    item: i.product_id,
+                    quantity: i.quantity,
+                    price: i.price,
+                    discount: 0,
+                    tax: i.tax_rate,
+                    description: i.description || '',
+                })),
+            }
+
+            await $api('/proposals', {
+                method: 'POST',
+                body: payload,
+            })
+
+            router.push('/proposals')
+        }
+        catch (error) {
+            console.error('Error creating proposal:', error)
+        }
+        finally {
+            loading.value = false
+        }
     }
-  }
 }
 </script>
 
