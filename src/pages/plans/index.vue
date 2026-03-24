@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { $api } from '@/utils/api'
+import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
 
 definePage({
   meta: {
@@ -16,6 +17,7 @@ interface Plan {
   max_users: number
   max_customers: number
   max_venders: number
+  max_invoices: number
   storage_limit: number
   trial: string
   trial_days?: number
@@ -52,6 +54,18 @@ const dialogMode = ref<'add' | 'edit'>('add')
 const isSubmitting = ref(false)
 const formRef = ref()
 
+// Modal States
+const isConfirmDialogVisible = ref(false)
+const itemToDeleteId = ref<number | null>(null)
+
+const isNotificationVisible = ref(false)
+const notificationData = ref({
+  title: '',
+  message: '',
+  color: 'success',
+  icon: 'tabler-check',
+})
+
 const defaultForm = {
   id: 0,
   name: '',
@@ -60,12 +74,13 @@ const defaultForm = {
   max_users: 0,
   max_customers: 0,
   max_venders: 0,
+  max_invoices: 0,
   storage_limit: 0,
   description: '',
   trial: 'off',
   trial_days: 0,
   enable_chatgpt: 'off',
-  is_disable: 0,
+  is_disable: 'off',
 }
 
 const form = ref({ ...defaultForm })
@@ -80,7 +95,7 @@ const rules = {
 const fetchPlans = async () => {
   try {
     loading.value = true
-    let url = `/plans?page=${page.value}&per_page=${itemsPerPage.value}`
+    let url = `/api/plans?page=${page.value}&per_page=${itemsPerPage.value}`
 
     if (search.value)
       url += `&search=${search.value}`
@@ -124,15 +139,38 @@ const openEditDialog = (item: any) => {
   isDialogVisible.value = true
 }
 
-const handleDelete = async (id: number) => {
-  if (confirm('Are you sure you want to delete this plan? Active subscriptions will not be affected.')) {
+const handleDelete = (id: number) => {
+  itemToDeleteId.value = id
+  isConfirmDialogVisible.value = true
+}
+
+const confirmDelete = async (confirmed: boolean) => {
+  if (confirmed && itemToDeleteId.value) {
     try {
-      await $api(`/plans/${id}`, { method: 'DELETE' })
+      await $api(`/api/plans/${itemToDeleteId.value}`, { method: 'DELETE' })
+
+      notificationData.value = {
+        title: 'Deleted!',
+        message: 'Plan has been deleted successfully.',
+        color: 'success',
+        icon: 'tabler-check',
+      }
+      isNotificationVisible.value = true
+
       fetchPlans()
     }
     catch (error: any) {
       console.error('Error deleting plan:', error)
-      alert(error?.response?._data?.message || 'Failed to delete plan')
+      notificationData.value = {
+        title: 'Error',
+        message: error?.response?._data?.message || 'Failed to delete plan',
+        color: 'error',
+        icon: 'tabler-alert-circle',
+      }
+      isNotificationVisible.value = true
+    }
+    finally {
+      itemToDeleteId.value = null
     }
   }
 }
@@ -143,7 +181,7 @@ const submitForm = async () => {
   if (valid) {
     isSubmitting.value = true
     try {
-      const url = dialogMode.value === 'add' ? '/plans' : `/plans/${form.value.id}`
+      const url = dialogMode.value === 'add' ? '/api/plans' : `/api/plans/${form.value.id}`
       const method = dialogMode.value === 'add' ? 'POST' : 'PUT'
 
       await $api(url, {
@@ -152,11 +190,26 @@ const submitForm = async () => {
       })
 
       isDialogVisible.value = false
+
+      notificationData.value = {
+        title: 'Success!',
+        message: `Plan has been ${dialogMode.value === 'add' ? 'created' : 'updated'} successfully.`,
+        color: 'success',
+        icon: 'tabler-check',
+      }
+      isNotificationVisible.value = true
+
       fetchPlans()
     }
     catch (error: any) {
       console.error('Submission error', error)
-      alert(error?.response?._data?.message || 'Failed to save plan')
+      notificationData.value = {
+        title: 'Error',
+        message: error?.response?._data?.message || 'Failed to save plan',
+        color: 'error',
+        icon: 'tabler-alert-circle',
+      }
+      isNotificationVisible.value = true
     }
     finally {
       isSubmitting.value = false
@@ -181,11 +234,7 @@ const formatLimit = (val: number) => {
           Manage plans offered to tenant companies. Let your users scale.
         </p>
       </div>
-      <VBtn
-        color="primary"
-        prepend-icon="tabler-plus"
-        @click="openAddDialog"
-      >
+      <VBtn color="primary" prepend-icon="tabler-plus" @click="openAddDialog">
         Add Plan
       </VBtn>
     </div>
@@ -194,43 +243,16 @@ const formatLimit = (val: number) => {
     <VCard class="mb-6">
       <VCardText>
         <VRow>
-          <VCol
-            cols="12"
-            md="4"
-          >
-            <VTextField
-              v-model="search"
-              placeholder="Search plan name..."
-              prepend-inner-icon="tabler-search"
-              clearable
-              hide-details
-              @keyup.enter="handleSearch"
-              @click:clear="handleSearch"
-            />
+          <VCol cols="12" md="4">
+            <VTextField v-model="search" placeholder="Search plan name..." prepend-inner-icon="tabler-search" clearable
+              hide-details @keyup.enter="handleSearch" @click:clear="handleSearch" />
           </VCol>
-          <VCol
-            cols="12"
-            md="3"
-          >
-            <VSelect
-              v-model="selectedFilter"
-              :items="filterOptions"
-              label="Filter Status"
-              placeholder="All Plans"
-              clearable
-              hide-details
-              @update:model-value="handleSearch"
-            />
+          <VCol cols="12" md="3">
+            <VSelect v-model="selectedFilter" :items="filterOptions" label="Filter Status" placeholder="All Plans"
+              clearable hide-details @update:model-value="handleSearch" />
           </VCol>
-          <VCol
-            cols="12"
-            md="2"
-          >
-            <VBtn
-              color="primary"
-              block
-              @click="handleSearch"
-            >
+          <VCol cols="12" md="2">
+            <VBtn color="primary" block @click="handleSearch">
               Search
             </VBtn>
           </VCol>
@@ -240,22 +262,12 @@ const formatLimit = (val: number) => {
 
     <!-- Data Table -->
     <VCard>
-      <VDataTable
-        :headers="headers as any"
-        :items="plans"
-        :loading="loading"
-        :items-per-page="itemsPerPage"
-        :page="page"
-        :items-length="totalItems"
-        @update:page="page = $event; fetchPlans()"
-        @update:items-per-page="itemsPerPage = $event; fetchPlans()"
-      >
+      <VDataTable :headers="headers as any" :items="plans" :loading="loading" :items-per-page="itemsPerPage"
+        :page="page" :items-length="totalItems" @update:page="page = $event; fetchPlans()"
+        @update:items-per-page="itemsPerPage = $event; fetchPlans()">
         <template #item.name="{ item }">
           <span class="font-weight-medium text-high-emphasis">{{ item.name }}</span>
-          <div
-            v-if="item.trial === 'on'"
-            class="text-caption text-success mt-1"
-          >
+          <div v-if="item.trial === 'on'" class="text-caption text-success mt-1">
             {{ item.trial_days }} Days Free Trial
           </div>
         </template>
@@ -269,121 +281,63 @@ const formatLimit = (val: number) => {
         <template #item.limits="{ item }">
           <div class="d-flex flex-column gap-1 text-caption text-medium-emphasis mt-1 mb-1">
             <div class="d-flex align-center gap-1">
-              <VIcon
-                icon="tabler-users"
-                size="14"
-              /> {{ formatLimit(item.max_users) }} Users
+              <VIcon icon="tabler-users" size="14" /> {{ formatLimit(item.max_users) }} Users
             </div>
             <div class="d-flex align-center gap-1">
-              <VIcon
-                icon="tabler-user-plus"
-                size="14"
-              /> {{ formatLimit(item.max_customers) }} Customers
+              <VIcon icon="tabler-user-plus" size="14" /> {{ formatLimit(item.max_customers) }} Customers
             </div>
             <div class="d-flex align-center gap-1">
-              <VIcon
-                icon="tabler-database"
-                size="14"
-              /> {{ formatLimit(item.storage_limit) }} GB Storage
+              <VIcon icon="tabler-building-store" size="14" /> {{ formatLimit(item.max_venders) }} Vendors
+            </div>
+            <div class="d-flex align-center gap-1">
+              <VIcon icon="tabler-file-invoice" size="14" /> {{ formatLimit(item.max_invoices) }} Invoices
+            </div>
+            <div class="d-flex align-center gap-1">
+              <VIcon icon="tabler-database" size="14" /> {{ formatLimit(item.storage_limit) }} GB Storage
             </div>
           </div>
         </template>
 
         <template #item.users_count="{ item }">
-          <VChip
-            size="small"
-            variant="tonal"
-            color="info"
-          >
+          <VChip size="small" variant="tonal" color="info">
             {{ item.users_count }} active
           </VChip>
         </template>
 
         <template #item.status="{ item }">
-          <VChip
-            :color="item.is_disable ? 'error' : 'success'"
-            size="small"
-          >
+          <VChip :color="item.is_disable ? 'error' : 'success'" size="small">
             {{ item.is_disable ? 'Disabled' : 'Active' }}
           </VChip>
         </template>
 
         <template #item.actions="{ item }">
-          <VBtn
-            icon="tabler-edit"
-            variant="text"
-            size="small"
-            color="warning"
-            @click="openEditDialog(item)"
-          />
-          <VBtn
-            icon="tabler-trash"
-            variant="text"
-            size="small"
-            color="error"
-            @click="handleDelete(item.id)"
-          />
+          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" @click="openEditDialog(item)" />
+          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="handleDelete(item.id)" />
         </template>
       </VDataTable>
     </VCard>
 
     <!-- Add/Edit Dialog -->
-    <VDialog
-      v-model="isDialogVisible"
-      max-width="800px"
-    >
+    <VDialog v-model="isDialogVisible" max-width="800px">
       <VCard>
         <VCardTitle class="pa-6 border-b d-flex justify-space-between align-center">
           <span class="text-h6">{{ dialogMode === 'add' ? 'Create New Plan' : 'Edit Plan' }}</span>
-          <VBtn
-            icon="tabler-x"
-            variant="text"
-            size="small"
-            @click="isDialogVisible = false"
-          />
+          <VBtn icon="tabler-x" variant="text" size="small" @click="isDialogVisible = false" />
         </VCardTitle>
         <VCardText class="pa-6">
-          <VForm
-            ref="formRef"
-            @submit.prevent="submitForm"
-          >
+          <VForm ref="formRef" @submit.prevent="submitForm">
             <VRow>
-              <VCol
-                cols="12"
-                md="6"
-              >
-                <VTextField
-                  v-model="form.name"
-                  label="Plan Name"
-                  placeholder="e.g. Pro Plan"
-                  :rules="[rules.required]"
-                  required
-                />
+              <VCol cols="12" md="6">
+                <VTextField v-model="form.name" label="Plan Name" placeholder="e.g. Pro Plan" :rules="[rules.required]"
+                  required />
               </VCol>
-              <VCol
-                cols="12"
-                md="3"
-              >
-                <VTextField
-                  v-model.number="form.price"
-                  label="Price"
-                  type="number"
-                  prefix="₱"
-                  :rules="[rules.required]"
-                  required
-                />
+              <VCol cols="12" md="3">
+                <VTextField v-model.number="form.price" label="Price" type="number" prefix="₱" :rules="[rules.required]"
+                  required />
               </VCol>
-              <VCol
-                cols="12"
-                md="3"
-              >
-                <VSelect
-                  v-model="form.duration"
-                  :items="durationOptions"
-                  label="Duration"
-                  :rules="[rules.required]"
-                  required
-                />
+              <VCol cols="12" md="3">
+                <VSelect v-model="form.duration" :items="durationOptions" label="Duration" :rules="[rules.required]"
+                  required />
               </VCol>
 
               <VCol cols="12">
@@ -392,109 +346,50 @@ const formatLimit = (val: number) => {
                   Unlimited)
                 </div>
                 <VRow>
-                  <VCol
-                    cols="12"
-                    md="3"
-                  >
-                    <VTextField
-                      v-model.number="form.max_users"
-                      label="Max Users"
-                      type="number"
-                      :rules="[rules.required]"
-                    />
+                  <VCol cols="12" md="4">
+                    <VTextField v-model.number="form.max_users" label="Max Users" type="number"
+                      :rules="[rules.required]" />
                   </VCol>
-                  <VCol
-                    cols="12"
-                    md="3"
-                  >
-                    <VTextField
-                      v-model.number="form.max_customers"
-                      label="Max Customers"
-                      type="number"
-                      :rules="[rules.required]"
-                    />
+                  <VCol cols="12" md="4">
+                    <VTextField v-model.number="form.max_customers" label="Max Customers" type="number"
+                      :rules="[rules.required]" />
                   </VCol>
-                  <VCol
-                    cols="12"
-                    md="3"
-                  >
-                    <VTextField
-                      v-model.number="form.max_venders"
-                      label="Max Vendors"
-                      type="number"
-                      :rules="[rules.required]"
-                    />
+                  <VCol cols="12" md="4">
+                    <VTextField v-model.number="form.max_venders" label="Max Vendors" type="number"
+                      :rules="[rules.required]" />
                   </VCol>
-                  <VCol
-                    cols="12"
-                    md="3"
-                  >
-                    <VTextField
-                      v-model.number="form.storage_limit"
-                      label="Storage Limit (GB)"
-                      type="number"
-                      :rules="[rules.required]"
-                    />
+                  <VCol cols="12" md="4">
+                    <VTextField v-model.number="form.max_invoices" label="Max Invoices" type="number"
+                      :rules="[rules.required]" />
+                  </VCol>
+                  <VCol cols="12" md="4">
+                    <VTextField v-model.number="form.storage_limit" label="Storage Limit (GB)" type="number"
+                      :rules="[rules.required]" />
                   </VCol>
                 </VRow>
               </VCol>
 
               <VCol cols="12">
-                <VTextarea
-                  v-model="form.description"
-                  label="Description"
-                  rows="2"
-                  placeholder="Plan features..."
-                />
+                <VTextarea v-model="form.description" label="Description" rows="2" placeholder="Plan features..." />
               </VCol>
 
-              <VCol
-                cols="12"
-                md="6"
-              >
+              <VCol cols="12" md="6">
                 <div class="text-subtitle-2 font-weight-medium mb-2">
                   Features & Toggles
                 </div>
-                <VSwitch
-                  v-model="form.trial"
-                  true-value="on"
-                  false-value="off"
-                  label="Enable Free Trial"
-                  color="primary"
-                />
+                <VSwitch v-model="form.trial" true-value="1" false-value="0" label="Enable Free Trial"
+                  color="primary" />
                 <VExpandTransition>
-                  <div
-                    v-show="form.trial === 'on'"
-                    class="mt-2 pl-4 border-s-2 border-primary"
-                  >
-                    <VTextField
-                      v-model.number="form.trial_days"
-                      label="Trial Days"
-                      type="number"
-                      density="compact"
-                    />
+                  <div v-show="form.trial === 'on'" class="mt-2 pl-4 border-s-2 border-primary">
+                    <VTextField v-model.number="form.trial_days" label="Trial Days" type="number" density="compact" />
                   </div>
                 </VExpandTransition>
-                <VSwitch
-                  v-model="form.enable_chatgpt"
-                  true-value="on"
-                  false-value="off"
-                  label="Enable ChatGPT Integration"
-                  color="primary"
-                  class="mt-2"
-                />
+                <VSwitch v-model="form.enable_chatgpt" true-value="1" false-value="0" label="Enable ChatGPT Integration"
+                  color="primary" class="mt-2" />
               </VCol>
 
-              <VCol
-                cols="12"
-                md="6"
-                class="d-flex align-end"
-              >
-                <VCard
-                  variant="tonal"
-                  color="error"
-                  class="w-100 pa-4 mb-2"
-                >
+              <VCol cols="12" md="6" class="d-flex align-end">
+                <VCard variant="tonal" color="error" class="w-100 pa-4 mb-2">
                   <div class="d-flex justify-space-between align-center">
                     <div>
                       <div class="font-weight-bold text-error">
@@ -504,13 +399,7 @@ const formatLimit = (val: number) => {
                         Hide this plan from new customers.
                       </div>
                     </div>
-                    <VSwitch
-                      v-model="form.is_disable"
-                      :true-value="1"
-                      :false-value="0"
-                      color="error"
-                      hide-details
-                    />
+                    <VSwitch v-model="form.is_disable" :true-value="1" :false-value="0" color="error" hide-details />
                   </div>
                 </VCard>
               </VCol>
@@ -518,21 +407,36 @@ const formatLimit = (val: number) => {
           </VForm>
         </VCardText>
         <VCardActions class="pa-6 border-t d-flex justify-end gap-3">
-          <VBtn
-            variant="tonal"
-            color="secondary"
-            @click="isDialogVisible = false"
-          >
+          <VBtn variant="tonal" color="secondary" @click="isDialogVisible = false">
             Cancel
           </VBtn>
-          <VBtn
-            color="primary"
-            :loading="isSubmitting"
-            @click="submitForm"
-          >
+          <VBtn color="primary" :loading="isSubmitting" @click="submitForm">
             {{ dialogMode === 'add' ? 'Save Plan' : 'Update Plan' }}
           </VBtn>
         </VCardActions>
+      </VCard>
+    </VDialog>
+
+    <!-- Confirm Delete Dialog -->
+    <ConfirmDialog v-model:isDialogVisible="isConfirmDialogVisible"
+      confirmation-question="Are you sure you want to delete this plan? Active subscriptions will not be affected."
+      @confirm="confirmDelete" />
+
+    <!-- Notification Dialog -->
+    <VDialog v-model="isNotificationVisible" max-width="500px">
+      <VCard class="text-center pa-6">
+        <VCardText>
+          <VIcon :icon="notificationData.icon" :color="notificationData.color" size="64" class="mb-4" />
+          <h5 class="text-h5 mb-2">
+            {{ notificationData.title }}
+          </h5>
+          <p class="text-body-1 mb-6">
+            {{ notificationData.message }}
+          </p>
+          <VBtn :color="notificationData.color" @click="isNotificationVisible = false">
+            OK
+          </VBtn>
+        </VCardText>
       </VCard>
     </VDialog>
   </div>
