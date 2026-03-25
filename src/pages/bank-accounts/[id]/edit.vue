@@ -29,7 +29,7 @@ const formRef = ref()
 const chartAccounts = ref<any[]>([])
 
 const rules = {
-  required: (value: any) => !!value || 'Required.',
+  required: (value: any) => (value !== null && value !== undefined && value !== '') || 'Required.',
   numeric: (value: any) => !value || /^-?\d+(\.\d{1,2})?$/.test(String(value)) || 'Must be a valid amount.',
 }
 
