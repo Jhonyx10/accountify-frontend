@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useApi } from '@/composables/useApi'
 
 definePage({
   meta: {
@@ -11,12 +12,12 @@ interface Product {
   id: number
   name: string
   sku: string
-  type: string // 'Product' or 'Service'
-  sale_price: number
-  purchase_price: number | null
-  tax_rate: number
-  category: string
-  unit: string
+  type: string
+  sale_price: number | string
+  purchase_price: number | string | null
+  tax_id: number | null
+  category: { name: string } | null
+  unit: { name: string } | null
 }
 
 const products = ref<Product[]>([])
@@ -36,7 +37,7 @@ const headers = [
   { title: 'Type', key: 'type', sortable: true },
   { title: 'Sale Price', key: 'sale_price', sortable: true },
   { title: 'Purchase Price', key: 'purchase_price', sortable: true },
-  { title: 'Category', key: 'category', sortable: true },
+  { title: 'Category', key: 'category', sortable: false },
   { title: 'Actions', key: 'actions', sortable: false },
 ]
 
@@ -45,62 +46,26 @@ const fetchProducts = async () => {
   try {
     loading.value = true
 
-    // TODO: Replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 500))
-
-    // Mock data
-    let data = [
-      {
-        id: 1,
-        name: 'Server Hosting (Year)',
-        sku: 'SRV-HST-01',
-        type: 'Service',
-        sale_price: 1200.00,
-        purchase_price: null,
-        tax_rate: 5,
-        category: 'Hosting',
-        unit: 'Year',
-      },
-      {
-        id: 2,
-        name: 'Web Development (Hour)',
-        sku: 'DEV-HR-01',
-        type: 'Service',
-        sale_price: 100.00,
-        purchase_price: null,
-        tax_rate: 0,
-        category: 'Development',
-        unit: 'Hour',
-      },
-      {
-        id: 3,
-        name: 'Office Chair',
-        sku: 'FURN-CHR-01',
-        type: 'Product',
-        sale_price: 250.00,
-        purchase_price: 120.00,
-        tax_rate: 10,
-        category: 'Furniture',
-        unit: 'Piece',
-      },
-      {
-        id: 4,
-        name: 'Laptop PRO 15"',
-        sku: 'HW-LAP-15',
-        type: 'Product',
-        sale_price: 1500.00,
-        purchase_price: 900.00,
-        tax_rate: 15,
-        category: 'Hardware',
-        unit: 'Piece',
-      },
-    ]
-
+    const params = new URLSearchParams({
+      page: page.value.toString(),
+      per_page: itemsPerPage.value.toString(),
+    })
+    
+    if (search.value)
+      params.append('search', search.value)
+      
     if (selectedType.value && selectedType.value !== 'All')
-      data = data.filter(p => p.type === selectedType.value)
+      params.append('type', selectedType.value.toLowerCase())
 
-    products.value = data
-    totalItems.value = data.length
+    const { data, error } = await useApi(`/products?${params.toString()}`).get().json()
+
+    if (error.value)
+      throw new Error('Failed to fetch products')
+
+    if (data.value && data.value.data) {
+      products.value = data.value.data
+      totalItems.value = data.value.meta.total
+    }
   }
   catch (error) {
     console.error('Error fetching products:', error)
@@ -119,15 +84,20 @@ const handleSearch = () => {
   fetchProducts()
 }
 
-const handleDelete = (id: number) => {
+const handleDelete = async (id: number) => {
   if (confirm('Are you sure you want to delete this item?')) {
-    // TODO: Implement delete API call
-    console.log('Delete item:', id)
+    try {
+      const { error } = await useApi(`/products/${id}`).delete().json()
+      if (error.value) throw new Error('Failed to delete item')
+      fetchProducts()
+    } catch (err) {
+      console.error('Delete item error:', err)
+    }
   }
 }
 
 const getTypeColor = (type: string) => {
-  return type === 'Product' ? 'primary' : 'info'
+  return type.toLowerCase() === 'product' ? 'primary' : 'info'
 }
 </script>
 
@@ -234,17 +204,22 @@ const getTypeColor = (type: string) => {
             :color="getTypeColor(item.type)"
             size="small"
             variant="tonal"
+            class="text-capitalize"
           >
             {{ item.type }}
           </VChip>
         </template>
 
+        <template #item.category="{ item }">
+          {{ item.category?.name || '-' }}
+        </template>
+
         <template #item.sale_price="{ item }">
-          ₱{{ item.sale_price.toFixed(2) }}
+          ₱{{ Number(item.sale_price).toFixed(2) }}
         </template>
 
         <template #item.purchase_price="{ item }">
-          <span v-if="item.purchase_price !== null">₱{{ item.purchase_price.toFixed(2) }}</span>
+          <span v-if="item.purchase_price !== null && Number(item.purchase_price) > 0">₱{{ Number(item.purchase_price).toFixed(2) }}</span>
           <span
             v-else
             class="text-medium-emphasis"

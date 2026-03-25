@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 
 definePage({
@@ -45,21 +45,31 @@ const rules = {
   quantity: (value: number) => value > 0 || 'Must be > 0.',
 }
 
-// Mocks
-const vendors = [
-  { title: 'Acme Cloud Hosting', value: 101 },
-  { title: 'LexCorp Logistics', value: 102 },
-  { title: 'Central City Supplies', value: 103 },
-]
+import { $api } from '@/utils/api'
 
-const products = [
-  { title: 'Server Rack 42U', value: 1, price: 1200.00 },
-  { title: 'Freight Shipping (Intl)', value: 2, price: 450.00 },
-  { title: 'Office Paper (Ream)', value: 3, price: 5.50 },
-  { title: 'Consulting Retainer (Tier 1)', value: 4, price: 5000.00 },
-]
+// Mocks remain only for status
+const vendors = ref<{ title: string, value: number }[]>([])
+const products = ref<{ title: string, value: number, price: number }[]>([])
 
 const statusOptions = ['Draft', 'Open', 'Paid']
+
+const fetchData = async () => {
+  try {
+    const [vendorsRes, productsRes] = await Promise.all([
+      $api('/venders?per_page=100'),
+      $api('/products?per_page=100'),
+    ])
+
+    vendors.value = (vendorsRes.data || []).map((v: any) => ({ title: v.name, value: v.id }))
+    products.value = (productsRes.data || []).map((p: any) => ({ title: p.name, value: p.id, price: Number(p.purchase_price) || 0 }))
+  } catch (error) {
+    console.error('Error fetching data:', error)
+  }
+}
+
+onMounted(() => {
+  fetchData()
+})
 
 // Line Item Logic
 const addItem = () => {
@@ -80,7 +90,7 @@ const removeItem = (index: number) => {
 
 // When a product is selected, auto-fill price/desc using mock data
 const onProductChange = (item: LineItem) => {
-  const prod = products.find(p => p.value === item.product_id)
+  const prod = products.value.find(p => p.value === item.product_id)
   if (prod) {
     if (!item.description)
       item.description = prod.title

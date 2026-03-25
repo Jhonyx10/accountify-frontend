@@ -29,19 +29,31 @@ const items = ref([
   { id: 1, product_id: null as number | null, description: '', quantity: 1, price: 0, tax_rate: 0, total: 0 },
 ])
 
+import { onMounted } from 'vue'
+
 // Mock vendor list
-const vendors = [
-  { value: 1, title: 'Acme Cloud Hosting' },
-  { value: 2, title: 'LexCorp Logistics' },
-  { value: 3, title: 'Central City Supplies' },
-]
+const vendors = ref<{ value: number, title: string }[]>([])
 
 // Mock product list
-const products = [
-  { value: 1, title: 'Web Development Services', price: 1500 },
-  { value: 2, title: 'Server Hosting (1 Year)', price: 200 },
-  { value: 3, title: 'UI/UX Design Consultation', price: 500 },
-]
+const products = ref<{ value: number, title: string, price: number }[]>([])
+
+const fetchData = async () => {
+  try {
+    const [vendorsRes, productsRes] = await Promise.all([
+      $api('/venders?per_page=100'),
+      $api('/products?per_page=100'),
+    ])
+
+    vendors.value = (vendorsRes.data || []).map((v: any) => ({ title: v.name, value: v.id }))
+    products.value = (productsRes.data || []).map((p: any) => ({ title: p.name, value: p.id, price: Number(p.purchase_price) || 0 }))
+  } catch (error) {
+    console.error('Error fetching data:', error)
+  }
+}
+
+onMounted(() => {
+  fetchData()
+})
 
 // Computed Subtotal & Total
 const subTotal = computed(() => {
@@ -57,7 +69,7 @@ const grandTotal = computed(() => {
 })
 
 const updateItemPrice = (index: number) => {
-  const selectedProduct = products.find(p => p.value === items.value[index].product_id)
+  const selectedProduct = products.value.find(p => p.value === items.value[index].product_id)
   if (selectedProduct) {
     items.value[index].price = selectedProduct.price
     updateItemTotal(index)

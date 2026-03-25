@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -30,42 +31,49 @@ const form = ref({
 const items = ref<{ id: number; product_id: number | null; description: string; quantity: number; price: number; tax_rate: number; total: number }[]>([])
 
 // Mock vendor list
-const vendors = [
-  { value: 1, title: 'Acme Cloud Hosting' },
-  { value: 2, title: 'LexCorp Logistics' },
-  { value: 3, title: 'Central City Supplies' },
-]
+const vendors = ref<{ title: string, value: number }[]>([])
 
 // Mock product list
-const products = [
-  { value: 1, title: 'Web Development Services', price: 1500 },
-  { value: 2, title: 'Server Hosting (1 Year)', price: 200 },
-  { value: 3, title: 'UI/UX Design Consultation', price: 500 },
-]
+const products = ref<{ title: string, value: number, price: number }[]>([])
 
 const fetchPO = async () => {
   try {
     loading.value = true
 
-    // Mock fetch
-    await new Promise(resolve => setTimeout(resolve, 500))
+    const [poRes, vendRes, prodRes] = await Promise.all([
+      $api(`/purchase-orders/${poId}`),
+      $api('/venders?per_page=100'),
+      $api('/products?per_page=100')
+    ])
 
+    vendors.value = (vendRes.data || []).map((v: any) => ({ title: v.name, value: v.id }))
+    products.value = (prodRes.data || []).map((p: any) => ({ title: p.name, value: p.id, price: Number(p.purchase_price) || 0 }))
+
+    const po = poRes.data
     form.value = {
-      vender_id: 1,
-      po_date: '2024-03-01',
-      delivery_date: '2024-03-31',
-      notes: 'Please expedite delivery if possible.',
-      status: 'Sent',
-      shipping_display: 1,
-      discount_apply: 0,
+      vender_id: po.vender_id || null,
+      po_date: po.po_date ? po.po_date.split('T')[0] : '',
+      delivery_date: po.delivery_date ? po.delivery_date.split('T')[0] : '',
+      notes: po.notes || '',
+      status: po.status === 1 ? 'Sent' : (po.status === 2 ? 'Billed' : (po.status === 3 ? 'Canceled' : 'Draft')),
+      shipping_display: po.shipping_display || 1,
+      discount_apply: po.discount_apply || 0,
     }
 
-    items.value = [
-      { id: 1, product_id: 1, description: 'Web Development Services', quantity: 1, price: 1500, tax_rate: 0, total: 1500 },
-      { id: 2, product_id: 2, description: 'Server Hosting (1 Year)', quantity: 1, price: 200, tax_rate: 0, total: 200 },
-    ]
-  }
-  catch (error) {
+    if (po.items && po.items.length > 0) {
+      items.value = po.items.map((i: any) => ({
+        id: i.id || Date.now() + Math.random(),
+        product_id: i.product_id,
+        description: i.description || '',
+        quantity: Number(i.quantity) || 1,
+        price: Number(i.price) || 0,
+        tax_rate: Number(i.tax) || 0,
+        total: (Number(i.quantity) || 1) * (Number(i.price) || 0)
+      }))
+    } else {
+      items.value = [{ id: 1, product_id: null, description: '', quantity: 1, price: 0, tax_rate: 0, total: 0 }]
+    }
+  } catch (error) {
     console.error('Error fetching PO:', error)
   }
   finally {
@@ -91,7 +99,7 @@ const grandTotal = computed(() => {
 })
 
 const updateItemPrice = (index: number) => {
-  const selectedProduct = products.find(p => p.value === items.value[index].product_id)
+  const selectedProduct = products.value.find(p => p.value === items.value[index].product_id)
   if (selectedProduct) {
     items.value[index].price = selectedProduct.price
     updateItemTotal(index)
@@ -122,9 +130,33 @@ const removeLineItem = (index: number) => {
 }
 
 const updatePO = async () => {
-  // Mock API Call
-  console.log('Updating Purchase Order...', { ...form.value, items: items.value })
-  router.push(`/purchase-orders/${poId}`)
+  try {
+    const payload = {
+      vender_id: form.value.vender_id,
+      po_date: form.value.po_date,
+      delivery_date: form.value.delivery_date,
+      status: form.value.status === 'Sent' ? 1 : (form.value.status === 'Billed' ? 2 : (form.value.status === 'Canceled' ? 3 : 0)),
+      shipping_display: form.value.shipping_display,
+      discount_apply: form.value.discount_apply,
+      items: items.value.map(i => ({
+        product_id: i.product_id,
+        quantity: i.quantity,
+        tax: i.tax_rate,
+        discount: 0,
+        price: i.price,
+        description: i.description || '',
+      })),
+    }
+
+    await $api(`/purchase-orders/${poId}`, {
+      method: 'PUT',
+      body: payload,
+    })
+
+    router.push(`/purchase-orders/${poId}`)
+  } catch (error) {
+    console.error('Error updating PO:', error)
+  }
 }
 </script>
 
