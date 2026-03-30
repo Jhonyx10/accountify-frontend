@@ -194,6 +194,18 @@ const getStatusColor = (status: string) => {
   return map[status] || 'primary'
 }
 
+const formatQuota = (used: number, max: number) => {
+  if (max < 0) return `${used} / Unlimited`
+  return `${used} / ${max}`
+}
+
+const getQuotaProgress = (used: number, max: number) => {
+  if (max <= 0) return 0
+  return (used / max) * 100
+}
+
+
+
 const userHeaders = [
   { title: 'User Name', key: 'name' },
   { title: 'Email', key: 'email' },
@@ -220,53 +232,44 @@ const billingHeaders = [
           View tenant details and associated users
         </p>
       </div>
-   <div class="d-flex gap-4">
-  <VMenu v-if="company">
-    <template #activator="{ props }">
-      <VBtn color="primary" v-bind="props" append-icon="tabler-chevron-down">
-        Actions
-      </VBtn>
-    </template>
+      <div class="d-flex gap-4">
+        <VMenu v-if="company">
+          <template #activator="{ props }">
+            <VBtn color="primary" v-bind="props" append-icon="tabler-chevron-down">
+              Actions
+            </VBtn>
+          </template>
 
-    <VList>
-      <VListItem :to="`/companies/${company.id}/edit`" prepend-icon="tabler-edit">
-        <VListItemTitle>Edit Profile</VListItemTitle>
-      </VListItem>
+          <VList>
+            <VListItem :to="`/companies/${company.id}/edit`" prepend-icon="tabler-edit">
+              <VListItemTitle>Edit Profile</VListItemTitle>
+            </VListItem>
 
-      <VListItem 
-        v-if="company.status === 'Active'" 
-        @click="handleSuspend" 
-        prepend-icon="tabler-player-pause"
-        base-color="secondary"
-      >
-        <VListItemTitle>Suspend</VListItemTitle>
-      </VListItem>
-      
-      <VListItem 
-        v-else 
-        @click="handleActivate" 
-        prepend-icon="tabler-player-play"
-        base-color="success"
-      >
-        <VListItemTitle>Activate</VListItemTitle>
-      </VListItem>
+            <VListItem v-if="company.status === 'Active'" @click="handleSuspend" prepend-icon="tabler-player-pause"
+              base-color="secondary">
+              <VListItemTitle>Suspend</VListItemTitle>
+            </VListItem>
 
-      <VListItem @click="handleImpersonate" prepend-icon="tabler-user-share">
-        <VListItemTitle>Impersonate</VListItemTitle>
-      </VListItem>
+            <VListItem v-else @click="handleActivate" prepend-icon="tabler-player-play" base-color="success">
+              <VListItemTitle>Activate</VListItemTitle>
+            </VListItem>
 
-      <VDivider class="my-2" />
+            <VListItem @click="handleImpersonate" prepend-icon="tabler-user-share">
+              <VListItemTitle>Impersonate</VListItemTitle>
+            </VListItem>
 
-      <VListItem @click="handleDelete" prepend-icon="tabler-trash" base-color="error">
-        <VListItemTitle>Delete</VListItemTitle>
-      </VListItem>
-    </VList>
-  </VMenu>
+            <VDivider class="my-2" />
 
-  <VBtn color="secondary" variant="tonal" prepend-icon="tabler-arrow-left" to="/companies">
-    Back
-  </VBtn>
-</div>
+            <VListItem @click="handleDelete" prepend-icon="tabler-trash" base-color="error">
+              <VListItemTitle>Delete</VListItemTitle>
+            </VListItem>
+          </VList>
+        </VMenu>
+
+        <VBtn color="secondary" variant="tonal" prepend-icon="tabler-arrow-left" to="/companies">
+          Back
+        </VBtn>
+      </div>
     </div>
 
     <!-- Content Skeleton -->
@@ -311,7 +314,9 @@ const billingHeaders = [
                 </div>
                 <div class="d-flex align-center">
                   <VIcon icon="tabler-calendar" size="20" color="secondary" class="mr-2" />
-                  <span class="text-body-2">Joined: {{ company.created_at }}</span>
+                  <span class="text-body-2">Joined:
+                    <AppDateTime :date="company.created_at" />
+                  </span>
                 </div>
               </div>
             </VCardText>
@@ -320,31 +325,46 @@ const billingHeaders = [
 
         <!-- Company Data -->
         <VCol cols="12" md="8">
-          <VCard title="Headquarters Info" class="mb-6">
-            <VCardText>
-              <VRow>
-                <VCol cols="12" sm="6">
-                  <div class="text-caption text-medium-emphasis">
-                    Tax/Registration Number
-                  </div>
-                  <div class="font-weight-medium mt-1">
-                    {{ company.tax_number || 'N/A' }}
-                  </div>
-                </VCol>
-                <VCol cols="12" sm="6">
-                  <div class="text-caption text-medium-emphasis">
-                    Address
-                  </div>
-                  <div class="font-weight-medium mt-1">
-                    {{ company.address }}<br>
-                    {{ company.city }}, {{ company.state }} {{ company.zip }}<br>
-                    {{ company.country }}
-                  </div>
-                </VCol>
-              </VRow>
-            </VCardText>
-          </VCard>
+        <VCard title="Headquarters Info" class="mb-6">
+   <VCardText class="pa-6">
+    <VRow no-gutters>
+      <VCol cols="12" sm="5" class="pe-sm-6 mb-6 mb-sm-0">
+        <div class="d-flex align-center mb-1">
+          <VIcon icon="tabler-id" size="18" class="me-2 text-medium-emphasis" />
+          <span class="text-overline text-medium-emphasis font-weight-bold">Identification</span>
+        </div>
+        
+        <div class="ps-7">
+          <div class="text-caption text-medium-emphasis">Tax/Registration Number</div>
+          <div class="text-h6 font-weight-bold text-high-emphasis mt-1">
+            {{ company.tax_number || 'N/A' }}
+          </div>
+        </div>
+      </VCol>
 
+      <VDivider vertical class="d-none d-sm-block mx-2" />
+
+      <VCol cols="12" sm="6" class="ps-sm-8">
+        <div class="d-flex align-center mb-2">
+          <VIcon icon="tabler-map-pin" size="18" class="me-2 text-medium-emphasis" />
+          <span class="text-overline text-medium-emphasis font-weight-bold">Business Address</span>
+        </div>
+
+        <div class="ps-7">
+          <div class="text-body-1 font-weight-medium line-height-base">
+            {{ company.address }}
+          </div>
+          <div class="text-body-2 text-medium-emphasis mt-1">
+            {{ company.city }}, {{ company.state }} {{ company.zip }}
+          </div>
+          <div class="text-body-2 text-primary font-weight-bold mt-1">
+            {{ company.country }}
+          </div>
+        </div>
+      </VCol>
+    </VRow>
+  </VCardText>
+      </VCard>
           <!-- Active Plan & Quotas -->
           <VCard title="Active Plan & Usage Quotas" class="mb-6 border border-success text-success bg-green-200"
             variant="tonal" v-if="company.current_plan">
@@ -366,33 +386,29 @@ const billingHeaders = [
                 <VCol cols="12" sm="4">
                   <div class="d-flex justify-space-between text-caption mb-1">
                     <span>Users</span>
-                    <span class="font-weight-bold">{{ usage.users }} / {{ company.current_plan.max_users < 0
-                      ? 'Unlimited' : company.current_plan.max_users }}</span>
+                    <span class="font-weight-bold">{{ formatQuota(usage.users, company.current_plan.max_users) }}</span>
                   </div>
-                  <VProgressLinear
-                    :model-value="company.current_plan.max_users > 0 ? (usage.users / company.current_plan.max_users) * 100 : 0"
+                  <VProgressLinear :model-value="getQuotaProgress(usage.users, company.current_plan.max_users)"
                     color="primary" height="6" rounded />
                 </VCol>
 
                 <VCol cols="12" sm="4">
                   <div class="d-flex justify-space-between text-caption mb-1">
                     <span>Customers</span>
-                    <span class="font-weight-bold">{{ usage.customers }} / {{ company.current_plan.max_customers < 0
-                      ? 'Unlimited' : company.current_plan.max_customers }}</span>
+                    <span class="font-weight-bold">{{ formatQuota(usage.customers, company.current_plan.max_customers)
+                    }}</span>
                   </div>
-                  <VProgressLinear
-                    :model-value="company.current_plan.max_customers > 0 ? (usage.customers / company.current_plan.max_customers) * 100 : 0"
+                  <VProgressLinear :model-value="getQuotaProgress(usage.customers, company.current_plan.max_customers)"
                     color="success" height="6" rounded />
                 </VCol>
 
                 <VCol cols="12" sm="4">
                   <div class="d-flex justify-space-between text-caption mb-1">
                     <span>Vendors</span>
-                    <span class="font-weight-bold">{{ usage.venders }} / {{ company.current_plan.max_venders < 0
-                      ? 'Unlimited' : company.current_plan.max_venders }}</span>
+                    <span class="font-weight-bold">{{ formatQuota(usage.venders, company.current_plan.max_venders)
+                    }}</span>
                   </div>
-                  <VProgressLinear
-                    :model-value="company.current_plan.max_venders > 0 ? (usage.venders / company.current_plan.max_venders) * 100 : 0"
+                  <VProgressLinear :model-value="getQuotaProgress(usage.venders, company.current_plan.max_venders)"
                     color="warning" height="6" rounded />
                 </VCol>
               </VRow>
@@ -404,7 +420,7 @@ const billingHeaders = [
               <!-- Company Users Table -->
               <VCard title="Company Users" class="mb-6">
                 <VCardText class="pa-0">
-                  <VDataTable :headers="userHeaders as any" :items="users" :items-per-page="3" class="elevation-0">
+                  <VDataTable :headers="userHeaders" :items="users" :items-per-page="3" class="elevation-0">
                     <template #item.name="{ item }">
                       <span class="font-weight-medium">{{ item.name }}</span>
                     </template>
@@ -428,10 +444,9 @@ const billingHeaders = [
               <!-- Billing History -->
               <VCard title="Billing History">
                 <VCardText class="pa-0">
-                  <VDataTable :headers="billingHeaders as any" :items="billingHistory" :items-per-page="3"
-                    class="elevation-0">
+                  <VDataTable :headers="billingHeaders" :items="billingHistory" :items-per-page="3" class="elevation-0">
                     <template #item.created_at="{ item }">
-                      {{ new Date(item.created_at).toLocaleDateString() }}
+                      <AppDateTime :date="item.created_at" />
                     </template>
                     <template #item.price="{ item }">
                       ₱{{ Number(item.price).toLocaleString('en-US', { minimumFractionDigits: 2 }) }}
