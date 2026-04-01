@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { useRouter } from 'vue-router'
 import AuthProvider from '@/views/pages/authentication/AuthProvider.vue'
 import { useGenerateImageVariant } from '@core/composable/useGenerateImageVariant'
 import authV2LoginIllustrationBorderedDark from '@images/pages/auth-v2-login-illustration-bordered-dark.png'
@@ -9,6 +10,8 @@ import authV2MaskDark from '@images/pages/misc-mask-dark.png'
 import authV2MaskLight from '@images/pages/misc-mask-light.png'
 import { VNodeRenderer } from '@layouts/components/VNodeRenderer'
 import { themeConfig } from '@themeConfig'
+
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -34,9 +37,6 @@ const authThemeImg = useGenerateImageVariant(
 
 const authThemeMask = useGenerateImageVariant(authV2MaskLight, authV2MaskDark)
 
-import { $api } from '@/utils/api'
-import { useRouter } from 'vue-router'
-
 const router = useRouter()
 const isSubmitting = ref(false)
 const errorMessage = ref('')
@@ -44,7 +44,7 @@ const errorMessage = ref('')
 const onSubmit = async () => {
   isSubmitting.value = true
   errorMessage.value = ''
-  
+
   try {
     const res = await $api('/api/login', {
       method: 'POST',
@@ -54,22 +54,25 @@ const onSubmit = async () => {
         remember: form.value.remember,
       },
     })
-    
+
     const token = res.token || res.access_token
     const user = res.user
-    
+
     if (token) {
       useCookie('accessToken').value = token
-      if (user) {
+      if (user)
         useCookie('userData').value = JSON.stringify(user)
-      }
+
       router.push('/')
-    } else {
+    }
+    else {
       errorMessage.value = 'Invalid login response'
     }
-  } catch (error: any) {
+  }
+  catch (error: any) {
     errorMessage.value = error.data?.message || error.message || 'Login failed'
-  } finally {
+  }
+  finally {
     isSubmitting.value = false
   }
 }

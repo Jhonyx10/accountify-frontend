@@ -2,6 +2,7 @@
 interface Props {
   confirmationQuestion: string
   isDialogVisible: boolean
+  isSubmitting?: boolean
 }
 
 interface Emit {
@@ -19,7 +20,8 @@ const updateModelValue = (val: boolean) => {
 
 const onConfirmation = () => {
   emit('confirm', true)
-  updateModelValue(false)
+  if (props.isSubmitting === undefined)
+    updateModelValue(false)
 }
 
 const onCancel = () => {
@@ -44,11 +46,11 @@ const onCancel = () => {
       </VCardText>
 
       <VCardText class="d-flex align-center justify-center gap-2">
-        <VBtn variant="elevated" @click="onConfirmation">
+        <VBtn variant="elevated" :loading="props.isSubmitting" :disabled="props.isSubmitting" @click="onConfirmation">
           Confirm
         </VBtn>
 
-        <VBtn color="secondary" variant="tonal" @click="onCancel">
+        <VBtn color="secondary" variant="tonal" :disabled="props.isSubmitting" @click="onCancel">
           Cancel
         </VBtn>
       </VCardText>
