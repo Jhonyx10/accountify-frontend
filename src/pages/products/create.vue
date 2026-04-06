@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
+import CustomFieldsForm from '@/components/CustomFieldsForm.vue'
 
 definePage({
   meta: {
@@ -21,6 +22,7 @@ const form = ref({
   category: '',
   unit: '',
   description: '',
+  custom_fields: {},
 })
 
 const loading = ref(false)
@@ -204,6 +206,11 @@ const submitForm = async () => {
               </VRow>
             </VCardText>
           </VCard>
+
+          <CustomFieldsForm
+            moduleName="Product"
+            v-model="form.custom_fields"
+          />
         </VCol>
 
         <!-- Sidebar Config -->
