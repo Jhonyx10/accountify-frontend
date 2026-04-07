@@ -66,7 +66,7 @@ const fetchBillData = async () => {
     // Load dependencies parallel
     const [venderRes, productRes] = await Promise.all([
       $api('/venders', { params: { per_page: 100 } }),
-      $api('/product-services', { params: { per_page: 100 } }),
+      $api('/products', { params: { per_page: 100 } }),
     ])
 
     vendors.value = venderRes.data.map((v: any) => ({ title: v.name, value: v.id }))
@@ -75,7 +75,7 @@ const fetchBillData = async () => {
     const billId = route.params.id
 
     const response = await $api(`/bills/${billId}`)
-    const data = response.data
+    const data = response.data ?? response
 
     form.value = {
       vendor_id: data.vender_id,

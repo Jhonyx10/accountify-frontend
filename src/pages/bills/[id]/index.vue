@@ -207,9 +207,15 @@ const paymentHeaders = [
       </div>
       <div class="d-flex gap-4">
         <VBtn
-          v-if="bill"
-          color="warning"
           variant="tonal"
+          color="secondary"
+          to="/bills"
+        >
+          Back
+        </VBtn>
+        <VBtn
+          v-if="bill"
+          color="primary"
           prepend-icon="tabler-edit"
           :to="`/bills/${bill.id}/edit`"
         >
@@ -222,14 +228,6 @@ const paymentHeaders = [
           @click="isPaymentDialogOpen = true"
         >
           Record Payment
-        </VBtn>
-        <VBtn
-          color="secondary"
-          variant="tonal"
-          prepend-icon="tabler-arrow-left"
-          to="/bills"
-        >
-          Back
         </VBtn>
       </div>
     </div>
