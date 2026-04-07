@@ -82,6 +82,15 @@ const handleDelete = async (id: number) => {
     }
   }
 }
+
+// Format date
+const formatDate = (dateString: string) => {
+  if (!dateString) return ''
+  // Convert standard SQL datetime 'YYYY-MM-DD HH:MM:SS' strings to UTC ISO format for proper local time zone conversion
+  const parsedStr = dateString.includes('T') ? dateString : dateString.replace(' ', 'T') + 'Z'
+  const date = new Date(parsedStr)
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')} ${date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}`
+}
 </script>
 
 <template>
@@ -152,6 +161,10 @@ const handleDelete = async (id: number) => {
       >
         <template #item.vender_id="{ item }">
           <span class="font-weight-medium">VEND-{{ String(item.vender_id).padStart(4, '0') }}</span>
+        </template>
+
+        <template #item.created_at="{ item }">
+          {{ formatDate(item.created_at) }}
         </template>
 
         <template #item.actions="{ item }">
