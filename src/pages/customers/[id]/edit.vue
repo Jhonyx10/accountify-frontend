@@ -64,6 +64,9 @@ const fetchCustomer = async (id: string) => {
   try {
     const response = await $api<any>(`/customers/${id}`)
     const data = response.data ?? response
+    const billing = data.billing ?? {}
+    const shipping = data.shipping ?? {}
+
     form.value = {
       name: data.name ?? '',
       email: data.email ?? '',
@@ -72,20 +75,20 @@ const fetchCustomer = async (id: string) => {
       website: data.website ?? '',
       currency: data.currency ?? 'PHP',
       status: data.is_active ? 'active' : 'inactive',
-      billing_name: data.billing_name ?? '',
-      billing_phone: data.billing_phone ?? '',
-      billing_zip: data.billing_zip ?? '',
-      billing_address: data.billing_address ?? '',
-      billing_country: data.billing_country ?? '',
-      billing_state: data.billing_state ?? '',
-      billing_city: data.billing_city ?? '',
-      shipping_name: data.shipping_name ?? '',
-      shipping_phone: data.shipping_phone ?? '',
-      shipping_zip: data.shipping_zip ?? '',
-      shipping_address: data.shipping_address ?? '',
-      shipping_country: data.shipping_country ?? '',
-      shipping_state: data.shipping_state ?? '',
-      shipping_city: data.shipping_city ?? '',
+      billing_name: billing.name ?? '',
+      billing_phone: billing.phone ?? '',
+      billing_zip: billing.zip ?? '',
+      billing_address: billing.address ?? '',
+      billing_country: billing.country ?? '',
+      billing_state: billing.state ?? '',
+      billing_city: billing.city ?? '',
+      shipping_name: shipping.name ?? '',
+      shipping_phone: shipping.phone ?? '',
+      shipping_zip: shipping.zip ?? '',
+      shipping_address: shipping.address ?? '',
+      shipping_country: shipping.country ?? '',
+      shipping_state: shipping.state ?? '',
+      shipping_city: shipping.city ?? '',
       notes: data.notes ?? '',
     }
   }

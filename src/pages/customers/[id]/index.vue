@@ -97,11 +97,11 @@ onMounted(() => {
               {{ customer.name }}
             </h6>
             <VChip
-              :color="customer.status === 'active' ? 'success' : 'secondary'"
+              :color="customer.is_active ? 'success' : 'secondary'"
               size="small"
               class="mt-2 text-capitalize"
             >
-              {{ customer.status }}
+              {{ customer.is_active ? 'Active' : 'Inactive' }}
             </VChip>
           </VCardText>
           <VDivider />
@@ -119,7 +119,7 @@ onMounted(() => {
                 Phone
               </div>
               <div class="text-body-1">
-                {{ customer.phone || 'N/A' }}
+                {{ customer.contact || 'N/A' }}
               </div>
             </div>
             <div class="mb-4">
@@ -160,7 +160,7 @@ onMounted(() => {
                   Billing Address
                 </div>
                 <div class="text-body-1">
-                  {{ customer.billing_address || 'No billing address provided' }}
+                  {{ customer.billing?.address || 'No billing address provided' }}
                 </div>
               </VCol>
               <VCol
@@ -171,7 +171,7 @@ onMounted(() => {
                   Shipping Address
                 </div>
                 <div class="text-body-1">
-                  {{ customer.shipping_address || 'Same as billing address' }}
+                  {{ customer.shipping?.address || 'Same as billing address' }}
                 </div>
               </VCol>
             </VRow>
