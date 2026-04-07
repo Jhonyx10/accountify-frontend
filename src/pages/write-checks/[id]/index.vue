@@ -95,9 +95,15 @@ const printCheck = () => window.print()
       </div>
       <div class="d-flex gap-4">
         <VBtn
-          v-if="check"
-          color="warning"
           variant="tonal"
+          color="secondary"
+          to="/write-checks"
+        >
+          Back
+        </VBtn>
+        <VBtn
+          v-if="check"
+          color="primary"
           prepend-icon="tabler-edit"
           :to="`/write-checks/${check.id}/edit`"
         >
@@ -105,19 +111,11 @@ const printCheck = () => window.print()
         </VBtn>
         <VBtn
           v-if="check"
-          color="primary"
+          color="info"
           prepend-icon="tabler-printer"
           @click="printCheck"
         >
           Print
-        </VBtn>
-        <VBtn
-          color="secondary"
-          variant="tonal"
-          prepend-icon="tabler-arrow-left"
-          to="/write-checks"
-        >
-          Back
         </VBtn>
       </div>
     </div>
@@ -388,5 +386,355 @@ const printCheck = () => window.print()
         </VAlert>
       </VCol>
     </VRow>
+
+    <!-- PRINT-ONLY CHECK VOUCHER TEMPLATE (teleported to body) -->
+    <Teleport to="body">
+      <div
+        v-if="check"
+        class="check-voucher-print"
+      >
+        <!-- Series / Check Number -->
+        <div class="cv-series">
+          Series No: {{ check.check_number }}
+        </div>
+
+        <h1 class="cv-title">
+          CHECK VOUCHER
+        </h1>
+
+        <!-- Payee Row -->
+        <table class="cv-payee-table">
+          <tbody>
+            <tr>
+              <td class="cv-label" rowspan="2">
+                PAYEE:
+              </td>
+              <td class="cv-payee-name" rowspan="2">
+                <div class="payee-name">
+                  {{ check.payee || '—' }}
+                </div>
+                <div class="payee-address">
+                  {{ check.address || '' }}
+                </div>
+              </td>
+              <td class="cv-label">
+                DATE:
+              </td>
+              <td class="cv-value">
+                {{ check.check_date }}
+              </td>
+            </tr>
+            <tr>
+              <td class="cv-label">
+                TERMS:
+              </td>
+              <td class="cv-value">
+                {{ check.terms || '—' }}
+              </td>
+            </tr>
+          </tbody>
+        </table>
+
+        <!-- For Payment Section -->
+        <div class="cv-payment-header">
+          For Payment of the Following:
+        </div>
+        <table class="cv-items-table">
+          <thead>
+            <tr>
+              <th class="cv-th-account">
+                Account
+              </th>
+              <th class="cv-th-description">
+                Description
+              </th>
+              <th class="cv-th-amount">
+                Amount
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr
+              v-for="(split, i) in check.splits"
+              :key="i"
+            >
+              <td>{{ split.account_name || '—' }}</td>
+              <td>{{ split.description || '-' }}</td>
+              <td class="cv-amount-cell">
+                ₱{{ Number(split.amount).toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
+              </td>
+            </tr>
+            <tr
+              v-for="n in Math.max(0, 3 - (check.splits?.length || 0))"
+              :key="'empty-' + n"
+            >
+              <td>&nbsp;</td>
+              <td />
+              <td />
+            </tr>
+          </tbody>
+          <tfoot>
+            <tr>
+              <td
+                colspan="2"
+                class="cv-total-label"
+              >
+                TOTAL:
+              </td>
+              <td class="cv-amount-cell cv-total-amount">
+                ₱{{ check.amount.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
+              </td>
+            </tr>
+          </tfoot>
+        </table>
+
+        <!-- Bottom Row -->
+        <table class="cv-bottom-table">
+          <tbody>
+            <tr>
+              <td class="cv-bottom-cell">
+                <div class="cv-bottom-label">
+                  Check No
+                </div>
+                <div class="cv-bottom-value">
+                  {{ check.check_number }}
+                </div>
+              </td>
+              <td class="cv-bottom-cell">
+                <div class="cv-bottom-label">
+                  Check Date
+                </div>
+                <div class="cv-bottom-value">
+                  {{ check.check_date }}
+                </div>
+              </td>
+              <td class="cv-bottom-cell">
+                <div class="cv-bottom-label">
+                  Check Amount
+                </div>
+                <div class="cv-bottom-value">
+                  ₱{{ check.amount.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
+                </div>
+              </td>
+              <td class="cv-sig-cell">
+                <div class="cv-sig-name">
+                  Prepared by:
+                </div>
+                <div class="cv-sig-line" />
+                <div class="cv-sig-sub">
+                  Signature over printed name
+                </div>
+              </td>
+              <td class="cv-sig-cell">
+                <div class="cv-sig-name">
+                  Approved by:
+                </div>
+                <div class="cv-sig-line" />
+                <div class="cv-sig-sub">
+                  Signature over printed name
+                </div>
+              </td>
+            </tr>
+            <tr>
+              <td
+                colspan="3"
+                class="cv-bottom-cell"
+              />
+              <td class="cv-sig-cell">
+                <div class="cv-sig-name">
+                  Checked by:
+                </div>
+                <div class="cv-sig-line" />
+              </td>
+              <td class="cv-sig-cell">
+                <div class="cv-sig-name">
+                  Payment received by:
+                </div>
+                <div class="cv-sig-line" />
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </Teleport>
   </div>
 </template>
+
+<style>
+/* Hidden on screen always */
+.check-voucher-print {
+  display: none;
+}
+
+@media print {
+  @page {
+    size: landscape;
+    margin: 10mm 12mm;
+  }
+
+  /* Hide all direct children of body (the Vue app shell) */
+  body > *:not(.check-voucher-print) {
+    display: none !important;
+  }
+
+  /* Show the teleported voucher */
+  .check-voucher-print {
+    display: block !important;
+    font-family: Arial, sans-serif;
+    font-size: 11px;
+    color: #000;
+    width: 100%;
+  }
+
+  .cv-series {
+    text-align: right;
+    font-size: 10px;
+    margin-bottom: 4px;
+  }
+
+  .cv-title {
+    text-align: center;
+    font-size: 16px;
+    font-weight: bold;
+    letter-spacing: 2px;
+    margin: 6px 0 10px;
+  }
+
+  /* Payee table */
+  .cv-payee-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 10px;
+  }
+
+  .cv-payee-table td {
+    border: 1px solid #000;
+    padding: 4px 8px;
+  }
+
+  .cv-label {
+    background: #f0f0f0;
+    font-weight: bold;
+    width: 70px;
+    text-align: center;
+  }
+
+  .cv-payee-name {
+    width: 55%;
+  }
+
+  .payee-name {
+    font-weight: bold;
+    font-size: 13px;
+    text-align: center;
+  }
+
+  .payee-address {
+    text-align: center;
+    font-size: 10px;
+  }
+
+  .cv-value {
+    padding-left: 10px;
+  }
+
+  /* Payment section */
+  .cv-payment-header {
+    background: #e0e0e0;
+    font-weight: bold;
+    padding: 4px 8px;
+    border: 1px solid #000;
+    border-bottom: none;
+    font-size: 11px;
+  }
+
+  .cv-items-table {
+    width: 100%;
+    border-collapse: collapse;
+    margin-bottom: 10px;
+  }
+
+  .cv-items-table th,
+  .cv-items-table td {
+    border: 1px solid #000;
+    padding: 3px 8px;
+  }
+
+  .cv-th-account {
+    width: 25%;
+    text-align: left;
+  }
+
+  .cv-th-description {
+    width: 60%;
+    text-align: left;
+  }
+
+  .cv-th-amount {
+    width: 15%;
+    text-align: right;
+  }
+
+  .cv-amount-cell {
+    text-align: right;
+  }
+
+  .cv-total-label {
+    text-align: right;
+    font-weight: bold;
+    padding-right: 12px;
+  }
+
+  .cv-total-amount {
+    font-weight: bold;
+  }
+
+  /* Bottom table */
+  .cv-bottom-table {
+    width: 100%;
+    border-collapse: collapse;
+  }
+
+  .cv-bottom-cell {
+    border: 1px solid #000;
+    padding: 4px 8px;
+    width: 18%;
+    vertical-align: top;
+  }
+
+  .cv-bottom-label {
+    font-size: 9px;
+    color: #555;
+  }
+
+  .cv-bottom-value {
+    font-weight: bold;
+    font-size: 11px;
+  }
+
+  .cv-sig-cell {
+    border: 1px solid #000;
+    padding: 4px 12px;
+    text-align: center;
+    vertical-align: bottom;
+    width: 23%;
+  }
+
+  .cv-sig-name {
+    font-weight: bold;
+    font-size: 10px;
+    margin-bottom: 18px;
+  }
+
+  .cv-sig-line {
+    border-top: 1px solid #000;
+    width: 80%;
+    margin: 0 auto 2px;
+  }
+
+  .cv-sig-sub {
+    font-size: 8px;
+    color: #666;
+  }
+}
+</style>
