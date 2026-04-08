@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -9,14 +10,27 @@ definePage({
 
 const loading = ref(false)
 const search = ref('')
+const categories = ref<any[]>([])
 
-const categories = ref([
-  { id: 1, name: 'Product Sales', type: 'Income', description: 'Revenue from physical goods' },
-  { id: 2, name: 'Consulting', type: 'Income', description: 'Revenue from services' },
-  { id: 3, name: 'Rent', type: 'Expense', description: 'Monthly office rent' },
-  { id: 4, name: 'Office Supplies', type: 'Expense', description: 'Stationery and items' },
-  { id: 5, name: 'Electronics', type: 'Product', description: 'Electronic devices' },
-])
+const fetchCategories = async () => {
+  loading.value = true
+  try {
+    const response = await $api('/api/categories')
+    if (response.success) {
+      categories.value = response.data
+    }
+  }
+  catch (error) {
+    console.error('Error fetching categories:', error)
+  }
+  finally {
+    loading.value = false
+  }
+}
+
+onMounted(() => {
+  fetchCategories()
+})
 
 const headers = [
   { title: 'Name', key: 'name', sortable: true },
@@ -43,9 +57,12 @@ const editCategory = (item: any) => {
 }
 
 const deleteCategory = (item: any) => {
-  if (confirm(`Are you sure you want to delete ${item.name}?`))
-    categories.value = categories.value.filter(c => c.id !== item.id)
+  if (confirm(`Are you sure you want to delete ${item.name}?`)) {
+    // CRUD not required as per latest instructions
+    console.log('Delete category:', item.id)
+  }
 }
+
 </script>
 
 <template>
@@ -59,11 +76,7 @@ const deleteCategory = (item: any) => {
           Classify your income, expenses, and products.
         </p>
       </div>
-      <VBtn
-        color="primary"
-        prepend-icon="tabler-plus"
-        @click="openCreateDialog"
-      >
+      <VBtn color="primary" prepend-icon="tabler-plus" @click="openCreateDialog">
         Add Category
       </VBtn>
     </div>
@@ -71,29 +84,14 @@ const deleteCategory = (item: any) => {
     <VCard>
       <VCardText class="d-flex align-center justify-end">
         <div style="width: 300px;">
-          <VTextField
-            v-model="search"
-            label="Search"
-            variant="outlined"
-            hide-details
-            prepend-inner-icon="tabler-search"
-            density="compact"
-          />
+          <VTextField v-model="search" label="Search" variant="outlined" hide-details prepend-inner-icon="tabler-search"
+            density="compact" />
         </div>
       </VCardText>
 
-      <VDataTable
-        :headers="headers"
-        :items="categories"
-        :search="search"
-        :loading="loading"
-        hover
-      >
+      <VDataTable :headers="headers" :items="categories" :search="search" :loading="loading" hover>
         <template #item.type="{ item }">
-          <VChip
-            :color="resolveTypeColor(item.type)"
-            size="small"
-          >
+          <VChip :color="resolveTypeColor(item.type)" size="small">
             {{ item.type }}
           </VChip>
         </template>
@@ -101,10 +99,7 @@ const deleteCategory = (item: any) => {
           <IconBtn @click="editCategory(item)">
             <VIcon icon="tabler-edit" />
           </IconBtn>
-          <IconBtn
-            color="error"
-            @click="deleteCategory(item)"
-          >
+          <IconBtn color="error" @click="deleteCategory(item)">
             <VIcon icon="tabler-trash" />
           </IconBtn>
         </template>
