@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { $api } from '@/utils/api'
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 
 definePage({
   meta: {
@@ -28,6 +28,7 @@ const search = ref('')
 const page = ref(1)
 const itemsPerPage = ref(10)
 const totalItems = ref(0)
+const showMoreCards = ref(false)
 
 // Table headers
 const headers = [
@@ -38,6 +39,20 @@ const headers = [
   { title: 'Current Balance', key: 'current_balance', sortable: true, align: 'end' as const },
   { title: 'Actions', key: 'actions', sortable: false },
 ]
+
+// Asset accounts have codes starting with '1' (1000, 1010, 1200, 1400…)
+const isAsset = (account: BankAccount) => String(account.chart_account?.code ?? '').startsWith('1')
+
+// Sort: Asset-linked accounts first, then the rest
+const sortedAccounts = computed<BankAccount[]>(() => {
+  const assets = accounts.value.filter(isAsset)
+  const others = accounts.value.filter(a => !isAsset(a))
+  return [...assets, ...others]
+})
+
+// First 3 are always visible; the rest are behind "Show More"
+const firstCards = computed(() => sortedAccounts.value.slice(0, 3))
+const moreCards = computed(() => sortedAccounts.value.slice(3))
 
 // Fetch accounts
 const fetchAccounts = async () => {
@@ -135,80 +150,171 @@ const handleDelete = async (id: number) => {
     </VCard>
 
     <!-- Visual Dashboard Cards -->
-    <VRow
+    <div
       v-if="!loading"
       class="mb-6"
     >
-      <VCol
-        v-for="account in accounts.slice(0, 3)"
-        :key="`card-${account.id}`"
-        cols="12"
-        md="4"
-      >
-        <VCard
-          elevation="2"
-          class="position-relative overflow-hidden"
+      <!-- First 3 cards (assets first) -->
+      <VRow class="mb-2">
+        <VCol
+          v-for="account in firstCards"
+          :key="`card-${account.id}`"
+          cols="12"
+          md="4"
         >
-          <div
-            class="position-absolute"
-            style="top: 0; left: 0; width: 4px; height: 100%;"
-            :class="account.current_balance >= 0 ? 'bg-success' : 'bg-warning'"
-          />
-          <VCardText class="pa-5">
-            <div class="d-flex justify-space-between align-start mb-4">
-              <div>
-                <h3 class="text-h6 font-weight-bold mb-1">
-                  {{ account.bank_name }}
-                </h3>
-                <div class="text-caption text-medium-emphasis">
-                  {{ account.account_number }}
+          <VCard
+            elevation="2"
+            class="position-relative overflow-hidden"
+          >
+            <div
+              class="position-absolute"
+              style="top: 0; left: 0; width: 4px; height: 100%;"
+              :class="account.current_balance >= 0 ? 'bg-success' : 'bg-warning'"
+            />
+            <VCardText class="pa-5">
+              <div class="d-flex justify-space-between align-start mb-4">
+                <div>
+                  <h3 class="text-h6 font-weight-bold mb-1">
+                    {{ account.bank_name }}
+                  </h3>
+                  <div class="text-caption text-medium-emphasis">
+                    {{ account.account_number }}
+                  </div>
+                </div>
+                <VAvatar
+                  color="primary"
+                  variant="tonal"
+                  rounded
+                >
+                  <VIcon icon="tabler-building-bank" />
+                </VAvatar>
+              </div>
+
+              <div class="mb-4">
+                <div class="text-caption font-weight-medium text-uppercase text-medium-emphasis mb-1">
+                  Current Balance
+                </div>
+                <div
+                  class="text-h4 font-weight-bold"
+                  :class="account.current_balance >= 0 ? 'text-success' : 'text-error'"
+                >
+                  ₱{{ account.current_balance.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
                 </div>
               </div>
-              <VAvatar
-                color="primary"
-                variant="tonal"
-                rounded
-              >
-                <VIcon icon="tabler-building-bank" />
-              </VAvatar>
-            </div>
 
-            <div class="mb-4">
-              <div class="text-caption font-weight-medium text-uppercase text-medium-emphasis mb-1">
-                Current Balance
+              <div class="d-flex align-center justify-space-between">
+                <VChip
+                  :color="account.current_balance >= 0 ? 'success' : 'warning'"
+                  size="x-small"
+                >
+                  {{ account.chart_account ? account.chart_account.code : 'No Ledger' }}
+                </VChip>
+                <VBtn
+                  variant="text"
+                  size="small"
+                  color="primary"
+                  append-icon="tabler-arrow-right"
+                  :to="`/bank-accounts/${account.id}`"
+                >
+                  View Details
+                </VBtn>
               </div>
-              <div class="text-h4 font-weight-bold text-success">
-                ₱{{ account.current_balance.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
-              </div>
-            </div>
+            </VCardText>
+          </VCard>
+        </VCol>
+      </VRow>
 
-            <div class="d-flex align-center justify-space-between">
-              <VChip
-                :color="account.current_balance >= 0 ? 'success' : 'warning'"
-                size="x-small"
+      <!-- Show More toggle -->
+      <div v-if="moreCards.length">
+        <VBtn
+          variant="text"
+          size="small"
+          :prepend-icon="showMoreCards ? 'tabler-chevron-up' : 'tabler-chevron-down'"
+          color="secondary"
+          class="mb-2"
+          @click="showMoreCards = !showMoreCards"
+        >
+          {{ showMoreCards ? 'Show Less' : `Show More (${moreCards.length} more account${moreCards.length > 1 ? 's' : ''})` }}
+        </VBtn>
+
+        <VExpandTransition>
+          <VRow v-if="showMoreCards">
+            <VCol
+              v-for="account in moreCards"
+              :key="`card-more-${account.id}`"
+              cols="12"
+              md="4"
+            >
+              <VCard
+                elevation="2"
+                class="position-relative overflow-hidden"
               >
-                {{ account.chart_account ? account.chart_account.code : 'No Ledger' }}
-              </VChip>
-              <VBtn
-                variant="text"
-                size="small"
-                color="primary"
-                append-icon="tabler-arrow-right"
-                :to="`/bank-accounts/${account.id}`"
-              >
-                View Details
-              </VBtn>
-            </div>
-          </VCardText>
-        </VCard>
-      </VCol>
-    </VRow>
+                <div
+                  class="position-absolute"
+                  style="top: 0; left: 0; width: 4px; height: 100%;"
+                  :class="account.current_balance >= 0 ? 'bg-success' : 'bg-warning'"
+                />
+                <VCardText class="pa-5">
+                  <div class="d-flex justify-space-between align-start mb-4">
+                    <div>
+                      <h3 class="text-h6 font-weight-bold mb-1">
+                        {{ account.bank_name }}
+                      </h3>
+                      <div class="text-caption text-medium-emphasis">
+                        {{ account.account_number }}
+                      </div>
+                    </div>
+                    <VAvatar
+                      color="primary"
+                      variant="tonal"
+                      rounded
+                    >
+                      <VIcon icon="tabler-building-bank" />
+                    </VAvatar>
+                  </div>
+
+                  <div class="mb-4">
+                    <div class="text-caption font-weight-medium text-uppercase text-medium-emphasis mb-1">
+                      Current Balance
+                    </div>
+                    <div
+                      class="text-h4 font-weight-bold"
+                      :class="account.current_balance >= 0 ? 'text-success' : 'text-error'"
+                    >
+                      ₱{{ account.current_balance.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
+                    </div>
+                  </div>
+
+                  <div class="d-flex align-center justify-space-between">
+                    <VChip
+                      :color="account.current_balance >= 0 ? 'success' : 'warning'"
+                      size="x-small"
+                    >
+                      {{ account.chart_account ? account.chart_account.code : 'No Ledger' }}
+                    </VChip>
+                    <VBtn
+                      variant="text"
+                      size="small"
+                      color="primary"
+                      append-icon="tabler-arrow-right"
+                      :to="`/bank-accounts/${account.id}`"
+                    >
+                      View Details
+                    </VBtn>
+                  </div>
+                </VCardText>
+              </VCard>
+            </VCol>
+          </VRow>
+        </VExpandTransition>
+      </div>
+    </div>
 
     <!-- Data Table Ledger -->
     <VCard title="Ledger Overview">
       <VDataTable
         :headers="headers"
-        :items="accounts"
+        :items="sortedAccounts"
         :loading="loading"
         hide-default-footer
       >

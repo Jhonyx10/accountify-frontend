@@ -103,21 +103,21 @@ const getStatusColor = (status: string) => {
       </div>
       <div class="d-flex gap-4">
         <VBtn
-          v-if="account"
-          color="warning"
-          variant="tonal"
-          prepend-icon="tabler-edit"
-          :to="`/bank-accounts/${account.id}/edit`"
-        >
-          Edit Account
-        </VBtn>
-        <VBtn
           color="secondary"
           variant="tonal"
           prepend-icon="tabler-arrow-left"
           to="/bank-accounts"
         >
           Back
+        </VBtn>
+        <VBtn
+          v-if="account"
+          color="primary"
+          variant="tonal"
+          prepend-icon="tabler-edit"
+          :to="`/bank-accounts/${account.id}/edit`"
+        >
+          Edit Account
         </VBtn>
       </div>
     </div>
