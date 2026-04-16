@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { $api } from '@/utils/api'
 
 definePage({
@@ -16,6 +16,7 @@ interface Coupon {
   limit: number
   description: string
   is_active: number
+  expires_at?: string | null
   used_count?: number
 }
 
@@ -38,6 +39,7 @@ const headers = [
   { title: 'Discount (%)', key: 'discount', sortable: true },
   { title: 'Limit', key: 'limit', sortable: true },
   { title: 'Used', key: 'used_count', sortable: true },
+  { title: 'Expires At', key: 'expires_at', sortable: true },
   { title: 'Status', key: 'is_active', sortable: true },
   { title: 'Actions', key: 'actions', sortable: false },
 ]
@@ -48,6 +50,11 @@ const dialogMode = ref<'add' | 'edit'>('add')
 const isSubmitting = ref(false)
 const formRef = ref()
 
+// Delete Dialog State
+const isDeleteDialogVisible = ref(false)
+const couponToDelete = ref<Coupon | null>(null)
+const isDeleting = ref(false)
+
 const defaultForm = {
   id: 0,
   name: '',
@@ -56,12 +63,35 @@ const defaultForm = {
   limit: '',
   description: '',
   is_active: 1,
+  expires_at: null,
 }
 
 const form = ref({ ...defaultForm })
 
+let suggestCodeTimeout: any = null
+watch(() => form.value.name, (newName) => {
+  if (dialogMode.value !== 'add') return
+  if (!newName || newName.length < 3) return
+
+  if (suggestCodeTimeout) clearTimeout(suggestCodeTimeout)
+  suggestCodeTimeout = setTimeout(async () => {
+    try {
+      const response = await $api('/api/coupons/suggest-code', {
+        method: 'POST',
+        body: { title: newName },
+      })
+      if (response?.code) {
+        form.value.code = response.code
+      }
+    }
+    catch (e) {
+      console.error('Failed to suggest coupon code:', e)
+    }
+  }, 500)
+})
+
 const rules = {
-  required: (v: any) => !!v || 'Required',
+  required: (v: any) => (v !== null && v !== undefined && v !== '') || 'Required',
   percentage: (v: any) => (v >= 0 && v <= 100) || 'Must be between 0 and 100',
   minZero: (v: any) => v >= 0 || 'Cannot be negative',
 }
@@ -71,7 +101,7 @@ const fetchCoupons = async () => {
   try {
     loading.value = true
 
-    let url = `/coupons?page=${page.value}&per_page=${itemsPerPage.value}`
+    let url = `/api/coupons?page=${page.value}&per_page=${itemsPerPage.value}`
 
     if (selectedStatus.value !== null)
       url += `&is_active=${selectedStatus.value}`
@@ -96,6 +126,15 @@ onMounted(() => {
   fetchCoupons()
 })
 
+let searchTimeout: any = null
+watch(search, () => {
+  if (searchTimeout) clearTimeout(searchTimeout)
+  searchTimeout = setTimeout(() => {
+    page.value = 1
+    fetchCoupons()
+  }, 1500)
+})
+
 const handleSearch = () => {
   page.value = 1
   fetchCoupons()
@@ -113,21 +152,33 @@ const openEditDialog = (item: any) => {
     ...item,
     discount: item.discount.toString(),
     limit: item.limit.toString(),
+    expires_at: item.expires_at ? new Date(item.expires_at).toISOString().substring(0, 10) : null,
   }
   dialogMode.value = 'edit'
   isDialogVisible.value = true
 }
 
-const handleDelete = async (id: number) => {
-  if (confirm('Are you sure you want to delete this coupon?')) {
-    try {
-      await $api(`/coupons/${id}`, { method: 'DELETE' })
-      fetchCoupons()
-    }
-    catch (error: any) {
-      console.error('Error deleting coupon:', error)
-      alert(error?.response?._data?.message || 'Failed to delete coupon')
-    }
+const openDeleteConfirm = (item: Coupon) => {
+  couponToDelete.value = item
+  isDeleteDialogVisible.value = true
+}
+
+const confirmDelete = async () => {
+  if (!couponToDelete.value) return
+
+  isDeleting.value = true
+  try {
+    await $api(`/api/coupons/${couponToDelete.value.id}`, { method: 'DELETE' })
+    isDeleteDialogVisible.value = false
+    fetchCoupons()
+  }
+  catch (error: any) {
+    console.error('Error deleting coupon:', error)
+    alert(error?.response?._data?.message || 'Failed to delete coupon')
+  }
+  finally {
+    isDeleting.value = false
+    couponToDelete.value = null
   }
 }
 
@@ -137,7 +188,7 @@ const submitForm = async () => {
   if (valid) {
     isSubmitting.value = true
     try {
-      const url = dialogMode.value === 'add' ? '/coupons' : `/coupons/${form.value.id}`
+      const url = dialogMode.value === 'add' ? '/api/coupons' : `/api/coupons/${form.value.id}`
       const method = dialogMode.value === 'add' ? 'POST' : 'PUT'
 
       await $api(url, {
@@ -157,6 +208,15 @@ const submitForm = async () => {
     }
   }
 }
+const showDatePicker = (e: Event) => {
+  const target = e.target as HTMLElement
+  const input = target.closest('.v-input')?.querySelector('input')
+  if (input && 'showPicker' in input) {
+    try {
+      (input as any).showPicker()
+    } catch (err) { }
+  }
+}
 </script>
 
 <template>
@@ -171,11 +231,7 @@ const submitForm = async () => {
           Manage promotional discounts for subscription plans.
         </p>
       </div>
-      <VBtn
-        color="primary"
-        prepend-icon="tabler-plus"
-        @click="openAddDialog"
-      >
+      <VBtn color="primary" prepend-icon="tabler-plus" @click="openAddDialog">
         Add Coupon
       </VBtn>
     </div>
@@ -184,45 +240,13 @@ const submitForm = async () => {
     <VCard class="mb-6">
       <VCardText>
         <VRow>
-          <VCol
-            cols="12"
-            md="4"
-          >
-            <VTextField
-              v-model="search"
-              placeholder="Search name or code..."
-              prepend-inner-icon="tabler-search"
-              clearable
-              hide-details
-              @keyup.enter="handleSearch"
-              @click:clear="handleSearch"
-            />
+          <VCol cols="12" md="6">
+            <VTextField v-model="search" placeholder="Search name or code..." prepend-inner-icon="tabler-search"
+              clearable hide-details />
           </VCol>
-          <VCol
-            cols="12"
-            md="3"
-          >
-            <VSelect
-              v-model="selectedStatus"
-              :items="statusOptions"
-              label="Status"
-              placeholder="All Statuses"
-              clearable
-              hide-details
-              @update:model-value="handleSearch"
-            />
-          </VCol>
-          <VCol
-            cols="12"
-            md="2"
-          >
-            <VBtn
-              color="primary"
-              block
-              @click="handleSearch"
-            >
-              Search
-            </VBtn>
+          <VCol cols="12" md="4">
+            <VSelect v-model="selectedStatus" :items="statusOptions" label="Status" placeholder="All Statuses" clearable
+              hide-details @update:model-value="handleSearch" />
           </VCol>
         </VRow>
       </VCardText>
@@ -230,33 +254,19 @@ const submitForm = async () => {
 
     <!-- Data Table -->
     <VCard>
-      <VDataTable
-        :headers="headers as any"
-        :items="coupons"
-        :loading="loading"
-        :items-per-page="itemsPerPage"
-        :page="page"
-        :items-length="totalItems"
-        @update:page="page = $event; fetchCoupons()"
-        @update:items-per-page="itemsPerPage = $event; fetchCoupons()"
-      >
+      <VDataTable :headers="headers as any" :items="coupons" :loading="loading" :items-per-page="itemsPerPage"
+        :page="page" :items-length="totalItems" @update:page="page = $event; fetchCoupons()"
+        @update:items-per-page="itemsPerPage = $event; fetchCoupons()">
         <template #item.name="{ item }">
           <span class="font-weight-medium">{{ item.name }}</span>
-          <div
-            v-if="item.description"
-            class="text-caption text-medium-emphasis text-truncate"
-            style="max-width: 250px;"
-          >
+          <div v-if="item.description" class="text-caption text-medium-emphasis text-truncate"
+            style="max-width: 250px;">
             {{ item.description }}
           </div>
         </template>
 
         <template #item.code="{ item }">
-          <VChip
-            variant="tonal"
-            color="primary"
-            class="font-weight-bold font-monospace"
-          >
+          <VChip variant="tonal" color="primary" class="font-weight-bold font-monospace">
             {{ item.code }}
           </VChip>
         </template>
@@ -266,145 +276,108 @@ const submitForm = async () => {
         </template>
 
         <template #item.used_count="{ item }">
-          <span :class="{ 'text-error font-weight-bold': (item.used_count || 0) >= item.limit }">
+          <span v-if="item.limit === 0">
+            {{ item.used_count || 0 }} / Unlimited
+          </span>
+          <span v-else :class="{ 'text-error font-weight-bold': (item.used_count || 0) >= item.limit }">
             {{ item.used_count || 0 }} / {{ item.limit }}
           </span>
         </template>
 
+        <template #item.expires_at="{ item }">
+          <span v-if="!item.expires_at" class="text-caption text-medium-emphasis">No expiry</span>
+          <span v-else>
+            {{ new Date(item.expires_at).toLocaleDateString(undefined, {
+              year: 'numeric', month: 'short', day: 'numeric'
+            }) }}
+          </span>
+        </template>
+
         <template #item.is_active="{ item }">
-          <VChip
-            :color="item.is_active ? 'success' : 'error'"
-            size="small"
-          >
+          <VChip :color="item.is_active ? 'success' : 'error'" size="small">
             {{ item.is_active ? 'Active' : 'Disabled' }}
           </VChip>
         </template>
 
         <template #item.actions="{ item }">
-          <VBtn
-            icon="tabler-edit"
-            variant="text"
-            size="small"
-            color="warning"
-            @click="openEditDialog(item)"
-          />
-          <VBtn
-            icon="tabler-trash"
-            variant="text"
-            size="small"
-            color="error"
-            @click="handleDelete(item.id)"
-          />
+          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" @click="openEditDialog(item)" />
+          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="openDeleteConfirm(item)" />
         </template>
       </VDataTable>
     </VCard>
 
     <!-- Add/Edit Dialog -->
-    <VDialog
-      v-model="isDialogVisible"
-      max-width="500px"
-    >
+    <VDialog v-model="isDialogVisible" max-width="500px">
       <VCard>
         <VCardTitle class="pa-6 border-b d-flex justify-space-between align-center">
           <span class="text-h6">{{ dialogMode === 'add' ? 'Create New Coupon' : 'Edit Coupon' }}</span>
-          <VBtn
-            icon="tabler-x"
-            variant="text"
-            size="small"
-            @click="isDialogVisible = false"
-          />
+          <VBtn icon="tabler-x" variant="text" size="small" @click="isDialogVisible = false" />
         </VCardTitle>
         <VCardText class="pa-6">
-          <VForm
-            ref="formRef"
-            @submit.prevent="submitForm"
-          >
+          <VForm ref="formRef" @submit.prevent="submitForm">
             <VRow>
               <VCol cols="12">
-                <VTextField
-                  v-model="form.name"
-                  label="Coupon Name"
-                  placeholder="e.g. Summer Sale"
-                  :rules="[rules.required]"
-                  required
-                />
+                <VTextField v-model="form.name" label="Coupon Name" placeholder="e.g. Summer Sale"
+                  :rules="[rules.required]" required />
               </VCol>
 
               <VCol cols="12">
-                <VTextField
-                  v-model="form.code"
-                  label="Coupon Code"
-                  placeholder="e.g. SUMMER24"
-                  class="font-monospace"
-                  :rules="[rules.required]"
-                  required
-                />
+                <VTextField v-model="form.code" label="Coupon Code" placeholder="e.g. SUMMER24" class="font-monospace" readonly
+                  :rules="[rules.required]" required />
               </VCol>
 
-              <VCol
-                cols="12"
-                md="6"
-              >
-                <VTextField
-                  v-model.number="form.discount"
-                  label="Discount Percentage"
-                  type="number"
-                  suffix="%"
-                  :rules="[rules.required, rules.percentage]"
-                  required
-                />
+              <VCol cols="12" md="6">
+                <VTextField v-model.number="form.discount" label="Discount Percentage" type="number" suffix="%"
+                  :rules="[rules.required, rules.percentage]" required />
               </VCol>
 
-              <VCol
-                cols="12"
-                md="6"
-              >
-                <VTextField
-                  v-model.number="form.limit"
-                  label="Usage Limit"
-                  type="number"
-                  :rules="[rules.required, rules.minZero]"
-                  required
-                  hint="0 for unlimited"
-                  persistent-hint
-                />
+              <VCol cols="12" md="6">
+                <VTextField v-model.number="form.limit" label="Usage Limit" type="number"
+                  :rules="[rules.required, rules.minZero]" required hint="0 for unlimited" persistent-hint />
+              </VCol>
+
+              <VCol cols="12" md="6">
+                <VTextField v-model="form.expires_at" label="Expiration Date" type="date" clearable
+                  hint="Optional. Leave blank for no expiry." persistent-hint @click="showDatePicker" />
               </VCol>
 
               <VCol cols="12">
-                <VTextarea
-                  v-model="form.description"
-                  label="Description"
-                  rows="2"
-                  placeholder="Optional notes..."
-                />
+                <VTextarea v-model="form.description" label="Description" rows="2" placeholder="Optional notes..." />
               </VCol>
 
               <VCol cols="12">
-                <VSwitch
-                  v-model="form.is_active"
-                  :true-value="1"
-                  :false-value="0"
-                  label="Active"
-                  color="success"
-                />
+                <VSwitch v-model="form.is_active" :true-value="1" :false-value="0" label="Active" color="success" />
               </VCol>
             </VRow>
           </VForm>
         </VCardText>
         <VCardActions class="pa-6 border-t d-flex justify-end gap-3">
-          <VBtn
-            variant="tonal"
-            color="secondary"
-            @click="isDialogVisible = false"
-          >
+          <VBtn variant="tonal" color="secondary" @click="isDialogVisible = false">
             Cancel
           </VBtn>
-          <VBtn
-            color="primary"
-            :loading="isSubmitting"
-            @click="submitForm"
-          >
+          <VBtn color="primary" :loading="isSubmitting" @click="submitForm">
             {{ dialogMode === 'add' ? 'Save Coupon' : 'Update Coupon' }}
+          </VBtn>
+        </VCardActions>
+      </VCard>
+    </VDialog>
+
+    <!-- Delete Confirmation Dialog -->
+    <VDialog v-model="isDeleteDialogVisible" max-width="400px">
+      <VCard>
+        <VCardTitle class="pa-6 border-b">
+          <span class="text-h6">Delete Coupon</span>
+        </VCardTitle>
+        <VCardText class="pa-6 text-body-1">
+          Are you sure you want to delete the coupon <strong>{{ couponToDelete?.name }}</strong>?
+          This action cannot be undone.
+        </VCardText>
+        <VCardActions class="pa-6 border-t d-flex justify-end gap-3">
+          <VBtn variant="tonal" color="secondary" @click="isDeleteDialogVisible = false">
+            Cancel
+          </VBtn>
+          <VBtn color="error" :loading="isDeleting" @click="confirmDelete">
+            Delete
           </VBtn>
         </VCardActions>
       </VCard>
