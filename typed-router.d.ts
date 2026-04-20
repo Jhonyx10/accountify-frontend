@@ -35,6 +35,7 @@ declare module 'vue-router/auto-routes' {
     'budgets-create': RouteRecordInfo<'budgets-create', '/budgets/create', Record<never, never>, Record<never, never>>,
     'categories': RouteRecordInfo<'categories', '/categories', Record<never, never>, Record<never, never>>,
     'chart-of-accounts': RouteRecordInfo<'chart-of-accounts', '/chart-of-accounts', Record<never, never>, Record<never, never>>,
+    'chart-of-accounts-id': RouteRecordInfo<'chart-of-accounts-id', '/chart-of-accounts/:id', { id: ParamValue<true> }, { id: ParamValue<false> }>,
     'companies': RouteRecordInfo<'companies', '/companies', Record<never, never>, Record<never, never>>,
     'companies-id': RouteRecordInfo<'companies-id', '/companies/:id', { id: ParamValue<true> }, { id: ParamValue<false> }>,
     'companies-id-edit': RouteRecordInfo<'companies-id-edit', '/companies/:id/edit', { id: ParamValue<true> }, { id: ParamValue<false> }>,

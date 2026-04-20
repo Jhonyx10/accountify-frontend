@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -23,12 +24,7 @@ const selectedAccount = ref<number | null>(1)
 const startDate = ref('2024-03-01')
 const endDate = ref('2024-03-31')
 
-const accounts = [
-  { title: '1000 - Cash', value: 1 },
-  { title: '1200 - Accounts Receivable', value: 2 },
-  { title: '2000 - Accounts Payable', value: 3 },
-  { title: '4000 - Sales Revenue', value: 5 },
-]
+const accounts = ref<{title: string, value: number}[]>([])
 
 const transactions = ref<LedgerTransaction[]>([])
 
@@ -41,27 +37,39 @@ const headers = [
   { title: 'Balance', key: 'balance', sortable: false, align: 'end' },
 ]
 
-const beginningBalance = ref(15000.00)
-const endingBalance = ref(14500.00)
-const totalDebit = ref(1500.00)
-const totalCredit = ref(2000.00)
+const beginningBalance = ref(0)
+const endingBalance = ref(0)
+const totalDebit = ref(0)
+const totalCredit = ref(0)
 
 const fetchReport = async () => {
   try {
     loading.value = true
 
-    // Simulate API fetch
-    await new Promise(resolve => setTimeout(resolve, 800))
+    if (!selectedAccount.value) return;
 
-    if (selectedAccount.value === 1) {
-      transactions.value = [
-        { id: 1, date: '2024-03-05', reference: 'INV-2024-001 (Payment)', description: 'Payment received from Acme Corp', debit: 1500.00, credit: null, balance: 16500.00 },
-        { id: 2, date: '2024-03-12', reference: 'BILL-1092 (Payment)', description: 'Paid electricity bill', debit: null, credit: 350.00, balance: 16150.00 },
-        { id: 3, date: '2024-03-22', reference: 'CHK-10045', description: 'Office supplies', debit: null, credit: 150.00, balance: 16000.00 },
-        { id: 4, date: '2024-03-28', reference: 'JE-0001', description: 'Owner draw', debit: null, credit: 1500.00, balance: 14500.00 },
-      ]
-    }
-    else {
+    const response = await $api('/reports/account-statement', {
+      query: {
+        account_id: selectedAccount.value,
+        start_date: startDate.value,
+        end_date: endDate.value,
+      },
+    })
+
+    if (response.success && response.data) {
+      transactions.value = response.data.transactions || []
+      beginningBalance.value = response.data.opening_balance || 0
+      endingBalance.value = response.data.closing_balance || 0
+
+      let td = 0
+      let tc = 0
+      transactions.value.forEach(t => {
+        td += Number(t.debit) || 0
+        tc += Number(t.credit) || 0
+      })
+      totalDebit.value = td
+      totalCredit.value = tc
+    } else {
       transactions.value = []
       beginningBalance.value = 0
       endingBalance.value = 0
@@ -77,7 +85,23 @@ const fetchReport = async () => {
   }
 }
 
-onMounted(() => {
+const fetchAccounts = async () => {
+  try {
+    const res = await $api('/chart-of-accounts', { query: { per_page: 999 } })
+    accounts.value = (res.data || []).map((a: any) => ({
+      title: `${a.code} - ${a.name}`,
+      value: a.id,
+    }))
+    if (accounts.value.length > 0 && !selectedAccount.value) {
+      selectedAccount.value = accounts.value[0].value
+    }
+  } catch (error) {
+    console.error('Failed to fetch accounts', error)
+  }
+}
+
+onMounted(async () => {
+  await fetchAccounts()
   fetchReport()
 })
 

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -76,33 +77,17 @@ const fetchAccounts = async () => {
   try {
     loading.value = true
 
-    // TODO: Replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 500))
+    const response = await $api('/chart-of-accounts', {
+      query: {
+        page: page.value,
+        per_page: itemsPerPage.value,
+        search: search.value,
+        type: selectedType.value && selectedType.value !== 'All' ? selectedType.value : undefined,
+      },
+    })
 
-    let data: Account[] = [
-      { id: 1, code: '1000', name: 'Cash', type: 'Asset', sub_type: 'Bank', description: 'Main cash account', is_enabled: true, balance: 14500.00 },
-      { id: 2, code: '1200', name: 'Accounts Receivable', type: 'Asset', sub_type: 'Current Asset', description: 'Unpaid customer invoices', is_enabled: true, balance: 5200.50 },
-      { id: 3, code: '2000', name: 'Accounts Payable', type: 'Liability', sub_type: 'Current Liability', description: 'Unpaid vendor bills', is_enabled: true, balance: 1250.00 },
-      { id: 4, code: '3000', name: 'Owner\'s Equity', type: 'Equity', sub_type: 'Owner\'s Equity', description: 'Initial investment', is_enabled: true, balance: 10000.00 },
-      { id: 5, code: '4000', name: 'Sales Revenue', type: 'Income', sub_type: 'Operating Income', description: 'Revenue from main services', is_enabled: true, balance: 8450.50 },
-      { id: 6, code: '6000', name: 'Rent Expense', type: 'Expense', sub_type: 'Operating Expense', description: 'Office rent', is_enabled: true, balance: 0.00 },
-      { id: 7, code: '6010', name: 'Utilities', type: 'Expense', sub_type: 'Operating Expense', description: 'Electricity and internet', is_enabled: false, balance: 0.00 },
-    ]
-
-    if (selectedType.value && selectedType.value !== 'All')
-      data = data.filter(a => a.type === selectedType.value)
-
-    if (search.value) {
-      const q = search.value.toLowerCase()
-
-      data = data.filter(a =>
-        a.name.toLowerCase().includes(q)
-                || a.code.toLowerCase().includes(q),
-      )
-    }
-
-    accounts.value = data
-    totalItems.value = data.length
+    accounts.value = response.data || []
+    totalItems.value = response.meta?.total || response.data?.length || 0
   }
   catch (error) {
     console.error('Error fetching accounts:', error)
@@ -154,9 +139,17 @@ const submitForm = async () => {
   if (valid) {
     loadingSubmit.value = true
     try {
-      // TODO: Replace with actual API call
-      console.log(isEditing.value ? 'Updating account:' : 'Creating account:', form.value)
-      await new Promise(resolve => setTimeout(resolve, 500))
+      if (isEditing.value) {
+        await $api(`/chart-of-accounts/${form.value.id}`, {
+          method: 'PUT',
+          body: form.value,
+        })
+      } else {
+        await $api('/chart-of-accounts', {
+          method: 'POST',
+          body: form.value,
+        })
+      }
 
       fetchAccounts()
       closeDialog()
@@ -170,9 +163,15 @@ const submitForm = async () => {
   }
 }
 
-const handleDelete = (id: number) => {
-  if (confirm('Are you sure you want to delete this account? It cannot be deleted if transactions are associated with it.'))
-    console.log('Delete account:', id)
+const handleDelete = async (id: number) => {
+  if (confirm('Are you sure you want to delete this account? It cannot be deleted if transactions are associated with it.')) {
+    try {
+      await $api(`/chart-of-accounts/${id}`, { method: 'DELETE' })
+      fetchAccounts()
+    } catch (e) {
+      console.error('Error deleting account', e)
+    }
+  }
 }
 
 const getTypeColor = (type: string) => {
@@ -315,6 +314,14 @@ const handleTypeChange = () => {
         </template>
 
         <template #item.actions="{ item }">
+          <VBtn
+            icon="tabler-list"
+            title="View Ledger"
+            variant="text"
+            size="small"
+            color="info"
+            :to="`/chart-of-accounts/${item.id}`"
+          />
           <VBtn
             icon="tabler-edit"
             variant="text"
