@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -9,11 +10,10 @@ definePage({
 })
 
 const loading = ref(true)
-const asOfDate = ref('2024-03-31')
+const asOfDate = ref(new Date().toISOString().split('T')[0])
 
-// Mock Report Data
 interface AccountBalance {
-  id: number
+  id: number | string
   name: string
   code: string
   balance: number
@@ -49,44 +49,23 @@ const fetchReport = async () => {
   try {
     loading.value = true
 
-    // Simulate API fetch delay
-    await new Promise(resolve => setTimeout(resolve, 800))
+    const response = await $api('/reports/balance-sheet', {
+      query: { as_of_date: asOfDate.value }
+    })
 
-    const assetsDetails = [
-      { id: 1, name: 'Main Checking', code: '1000', balance: 25500.00 },
-      { id: 2, name: 'Savings Account', code: '1010', balance: 10000.00 },
-    ]
-
-    const currentAssetsTotal = assetsDetails.reduce((sum, item) => sum + item.balance, 0)
-
-    const liabilityDetails = [
-      { id: 3, name: 'Accounts Payable', code: '2000', balance: 3500.00 },
-      { id: 4, name: 'Corporate Credit Card', code: '2100', balance: 1200.00 },
-    ]
-
-    const currentLiabilitiesTotal = liabilityDetails.reduce((sum, item) => sum + item.balance, 0)
-
-    const equityDetails = [
-      { id: 5, name: 'Owner\'s Equity', code: '3000', balance: 20000.00 },
-      { id: 6, name: 'Retained Earnings', code: '3100', balance: 10800.00 },
-    ]
-
-    const equityTotal = equityDetails.reduce((sum, item) => sum + item.balance, 0)
-
-    reportData.value = {
-      assets: [
-        { name: 'Current Assets', items: assetsDetails, total: currentAssetsTotal },
-      ],
-      liabilities: [
-        { name: 'Current Liabilities', items: liabilityDetails, total: currentLiabilitiesTotal },
-      ],
-      equity: [
-        { name: 'Equity', items: equityDetails, total: equityTotal },
-      ],
-      totalAssets: currentAssetsTotal,
-      totalLiabilities: currentLiabilitiesTotal,
-      totalEquity: equityTotal,
-      totalLiabilitiesAndEquity: currentLiabilitiesTotal + equityTotal,
+    if (response?.data) {
+        reportData.value = {
+            assets: response.data.assets || [],
+            liabilities: response.data.liabilities || [],
+            equity: response.data.equity || [],
+            totalAssets: response.data.totalAssets || 0,
+            totalLiabilities: response.data.totalLiabilities || 0,
+            totalEquity: response.data.totalEquity || 0,
+            totalLiabilitiesAndEquity: response.data.totalLiabilitiesAndEquity || 0,
+        }
+        if (response.data.as_of_date) {
+            asOfDate.value = response.data.as_of_date
+        }
     }
 
     isBalanced.value = Math.abs(reportData.value.totalAssets - reportData.value.totalLiabilitiesAndEquity) < 0.01
