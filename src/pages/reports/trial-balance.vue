@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -9,8 +10,11 @@ definePage({
 })
 
 const loading = ref(true)
-const startDate = ref('2024-03-01')
-const endDate = ref('2024-03-31')
+
+const today = new Date()
+const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1)
+const startDate = ref(firstDayOfMonth.toISOString().split('T')[0])
+const endDate = ref(today.toISOString().split('T')[0])
 
 interface TrialBalanceLine {
   id: number
@@ -22,25 +26,26 @@ interface TrialBalanceLine {
 }
 
 const reportData = ref<TrialBalanceLine[]>([])
+const _isBalanced = ref(true)
 
 const fetchReport = async () => {
   try {
     loading.value = true
 
-    // Simulate API fetch delay
-    await new Promise(resolve => setTimeout(resolve, 800))
+    const response = await $api('/reports/trial-balance', {
+      query: {
+        start_date: startDate.value,
+        end_date: endDate.value,
+      },
+    })
 
-    reportData.value = [
-      { id: 1, code: '1000', name: 'Cash', type: 'Asset', debit: 25500.00, credit: null },
-      { id: 2, code: '1200', name: 'Accounts Receivable', type: 'Asset', debit: 10000.00, credit: null },
-      { id: 3, code: '2000', name: 'Accounts Payable', type: 'Liability', debit: null, credit: 3500.00 },
-      { id: 4, code: '2100', name: 'Corporate Credit Card', type: 'Liability', debit: null, credit: 1200.00 },
-      { id: 5, code: '3000', name: 'Owner\'s Equity', type: 'Equity', debit: null, credit: 20000.00 },
-      { id: 6, code: '3100', name: 'Retained Earnings', type: 'Equity', debit: null, credit: 10800.00 },
-      { id: 7, code: '4000', name: 'Sales Revenue', type: 'Income', debit: null, credit: 15000.00 },
-      { id: 8, code: '6000', name: 'Rent Expense', type: 'Expense', debit: 12000.00, credit: null },
-      { id: 9, code: '6010', name: 'Utilities', type: 'Expense', debit: 3000.00, credit: null },
-    ]
+    if (response?.data) {
+        reportData.value = response.data.accounts || []
+        _isBalanced.value = response.data.is_balanced
+        if (response.data.start_date) startDate.value = response.data.start_date
+        if (response.data.end_date) endDate.value = response.data.end_date
+    }
+
   }
   catch (error) {
     console.error('Failed to load trial balance', error)
@@ -59,7 +64,7 @@ const totalCredit = computed(() => {
 })
 
 const isBalanced = computed(() => {
-  return Math.abs(totalDebit.value - totalCredit.value) < 0.01
+  return _isBalanced.value
 })
 
 onMounted(() => {
