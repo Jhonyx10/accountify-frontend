@@ -52,32 +52,43 @@ const rules = {
 const fetchTemplates = async () => {
   loading.value = true
 
-  // MOCK DATA for preview
-  setTimeout(() => {
-    const mockData: NotificationTemplate[] = [
-      { id: 1, name: 'User Registration', slug: 'user_registration', created_at: '2026-03-01T09:00:00Z' },
-      { id: 2, name: 'Plan Upgrade Request', slug: 'plan_upgrade_request', created_at: '2026-03-02T11:45:00Z' },
-      { id: 3, name: 'Order Refunded', slug: 'order_refunded', created_at: '2026-03-03T16:20:00Z' },
-      { id: 4, name: 'Company Suspended', slug: 'company_suspended', created_at: '2026-03-04T08:10:00Z' },
-    ]
+  try {
+    const query = new URLSearchParams({
+      page: page.value.toString(),
+      per_page: itemsPerPage.value.toString(),
+    })
 
-    let data = [...mockData]
+    if (search.value)
+      query.append('search', search.value)
 
-    if (search.value) {
-      const q = search.value.toLowerCase()
+    const response = await $api(`/api/notification-templates?${query.toString()}`)
 
-      data = data.filter(t => t.name.toLowerCase().includes(q) || t.slug.toLowerCase().includes(q))
+    if (response.data) {
+      templates.value = response.data
+      totalItems.value = response.meta?.total || response.data.length
+    } else {
+      templates.value = []
+      totalItems.value = 0
     }
-
-    templates.value = data
-    totalItems.value = data.length
+  } catch (err: any) {
+    console.error('Failed to fetch templates:', err)
+  } finally {
     loading.value = false
-  }, 600)
+  }
 }
 
 onMounted(() => {
   fetchTemplates()
 })
+
+let searchTimeout: ReturnType<typeof setTimeout>
+const handleSearchInput = () => {
+  clearTimeout(searchTimeout)
+  searchTimeout = setTimeout(() => {
+    page.value = 1
+    fetchTemplates()
+  }, 1500)
+}
 
 const handleSearch = () => {
   page.value = 1
@@ -112,13 +123,13 @@ const submitForm = async () => {
       }
 
       if (dialogMode.value === 'add') {
-        await $api('/notification-templates', {
+        await $api('/api/notification-templates', {
           method: 'POST',
           body: payload,
         })
       }
       else {
-        await $api(`/notification-templates/${form.value.id}`, {
+        await $api(`/api/notification-templates/${form.value.id}`, {
           method: 'PUT',
           body: payload,
         })
@@ -137,16 +148,32 @@ const submitForm = async () => {
   }
 }
 
-const handleDelete = async (id: number) => {
-  if (confirm('Are you sure you want to delete this notification template?')) {
-    try {
-      await $api(`/notification-templates/${id}`, { method: 'DELETE' })
-      fetchTemplates()
-    }
-    catch (error: any) {
-      console.error('Delete error', error)
-      alert(error?.response?._data?.message || 'Failed to delete template')
-    }
+// Delete Confirmation Dialog State
+const isDeleteDialogOpen = ref(false)
+const itemToDelete = ref<number | null>(null)
+const isDeleting = ref(false)
+
+const confirmDelete = (id: number) => {
+  itemToDelete.value = id
+  isDeleteDialogOpen.value = true
+}
+
+const executeDelete = async () => {
+  if (!itemToDelete.value) return
+
+  isDeleting.value = true
+  try {
+    await $api(`/api/notification-templates/${itemToDelete.value}`, { method: 'DELETE' })
+    fetchTemplates()
+    isDeleteDialogOpen.value = false
+  }
+  catch (error: any) {
+    console.error('Delete error', error)
+    alert(error?.response?._data?.message || 'Failed to delete template')
+  }
+  finally {
+    isDeleting.value = false
+    itemToDelete.value = null
   }
 }
 </script>
@@ -163,11 +190,7 @@ const handleDelete = async (id: number) => {
           Manage system notification templates.
         </p>
       </div>
-      <VBtn
-        color="primary"
-        prepend-icon="tabler-plus"
-        @click="openAddDialog"
-      >
+      <VBtn color="primary" prepend-icon="tabler-plus" @click="openAddDialog">
         Add Template
       </VBtn>
     </div>
@@ -176,32 +199,10 @@ const handleDelete = async (id: number) => {
     <VCard class="mb-6">
       <VCardText>
         <VRow>
-          <VCol
-            cols="12"
-            md="6"
-          >
-            <VTextField
-              v-model="search"
-              placeholder="Search templates by name or slug..."
-              prepend-inner-icon="tabler-search"
-              clearable
-              hide-details
-              @keyup.enter="handleSearch"
-              @click:clear="handleSearch"
-            />
-          </VCol>
-          <VCol
-            cols="12"
-            md="3"
-          >
-            <VBtn
-              color="primary"
-              block
-              class="mt-1"
-              @click="handleSearch"
-            >
-              Search
-            </VBtn>
+          <VCol cols="12" md="6">
+            <VTextField v-model="search" placeholder="Search templates by name or slug..."
+              prepend-inner-icon="tabler-search" clearable hide-details @update:model-value="handleSearchInput"
+              @click:clear="handleSearch" />
           </VCol>
         </VRow>
       </VCardText>
@@ -209,26 +210,15 @@ const handleDelete = async (id: number) => {
 
     <!-- Data Table -->
     <VCard>
-      <VDataTable
-        :headers="headers"
-        :items="templates"
-        :loading="loading"
-        :items-per-page="itemsPerPage"
-        :page="page"
-        :items-length="totalItems"
-        @update:page="page = $event; fetchTemplates()"
-        @update:items-per-page="itemsPerPage = $event; fetchTemplates()"
-      >
+      <VDataTable :headers="headers" :items="templates" :loading="loading" :items-per-page="itemsPerPage" :page="page"
+        :items-length="totalItems" @update:page="page = $event; fetchTemplates()"
+        @update:items-per-page="itemsPerPage = $event; fetchTemplates()">
         <template #item.name="{ item }">
           <span class="font-weight-medium">{{ item.name }}</span>
         </template>
 
         <template #item.slug="{ item }">
-          <VChip
-            size="small"
-            variant="tonal"
-            class="font-monospace"
-          >
+          <VChip size="small" variant="tonal" class="font-monospace">
             {{ item.slug }}
           </VChip>
         </template>
@@ -240,93 +230,67 @@ const handleDelete = async (id: number) => {
         </template>
 
         <template #item.actions="{ item }">
-          <VBtn
-            icon="tabler-language"
-            variant="text"
-            size="small"
-            color="primary"
-            :to="`/templates/notification/${item.id}/manage`"
-            title="Manage Languages"
-          />
-          <VBtn
-            icon="tabler-edit"
-            variant="text"
-            size="small"
-            color="warning"
-            title="Edit Template"
-            @click="openEditDialog(item)"
-          />
-          <VBtn
-            icon="tabler-trash"
-            variant="text"
-            size="small"
-            color="error"
-            title="Delete Template"
-            @click="handleDelete(item.id)"
-          />
+          <VBtn icon="tabler-language" variant="text" size="small" color="primary"
+            :to="`/templates/notification/${item.id}/manage`" title="Manage Languages" />
+          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" title="Edit Template"
+            @click="openEditDialog(item)" />
+          <VBtn icon="tabler-trash" variant="text" size="small" color="error" title="Delete Template"
+            @click="confirmDelete(item.id)" />
         </template>
       </VDataTable>
     </VCard>
 
     <!-- Add/Edit Dialog -->
-    <VDialog
-      v-model="isDialogVisible"
-      max-width="500px"
-    >
+    <VDialog v-model="isDialogVisible" max-width="500px">
       <VCard>
         <VCardTitle class="pa-6 border-b d-flex justify-space-between align-center">
           <span class="text-h6">{{ dialogMode === 'add' ? 'Create New Template' : 'Edit Template' }}</span>
-          <VBtn
-            icon="tabler-x"
-            variant="text"
-            size="small"
-            @click="isDialogVisible = false"
-          />
+          <VBtn icon="tabler-x" variant="text" size="small" @click="isDialogVisible = false" />
         </VCardTitle>
         <VCardText class="pa-6">
-          <VForm
-            ref="formRef"
-            @submit.prevent="submitForm"
-          >
+          <VForm ref="formRef" @submit.prevent="submitForm">
             <VRow>
               <VCol cols="12">
-                <VTextField
-                  v-model="form.name"
-                  label="Template Name"
-                  placeholder="e.g. User Registration"
-                  :rules="[rules.required]"
-                  required
-                />
+                <VTextField v-model="form.name" label="Template Name" placeholder="e.g. User Registration"
+                  :rules="[rules.required]" required />
               </VCol>
 
               <VCol cols="12">
-                <VTextField
-                  v-model="form.slug"
-                  label="Slug (Optional)"
-                  placeholder="e.g. user_registration"
-                  class="font-monospace"
-                  hint="Auto-generated if left blank."
-                />
+                <VTextField v-model="form.slug" label="Slug (Optional)" placeholder="e.g. user_registration"
+                  class="font-monospace" hint="Auto-generated if left blank." />
               </VCol>
             </VRow>
           </VForm>
         </VCardText>
         <VCardActions class="pa-6 border-t font-weight-bold">
           <VSpacer />
-          <VBtn
-            color="secondary"
-            variant="outlined"
-            @click="isDialogVisible = false"
-          >
+          <VBtn color="secondary" variant="outlined" @click="isDialogVisible = false">
             Cancel
           </VBtn>
-          <VBtn
-            color="primary"
-            variant="elevated"
-            :loading="isSubmitting"
-            @click="submitForm"
-          >
+          <VBtn color="primary" variant="elevated" :loading="isSubmitting" @click="submitForm">
             {{ dialogMode === 'add' ? 'Create Template' : 'Save Changes' }}
+          </VBtn>
+        </VCardActions>
+      </VCard>
+    </VDialog>
+
+    <!-- Delete Confirmation Dialog -->
+    <VDialog v-model="isDeleteDialogOpen" max-width="500px">
+      <VCard>
+        <VCardTitle class="pa-6 border-b d-flex justify-space-between align-center">
+          <span class="text-h6 text-error">Confirm Delete</span>
+          <VBtn icon="tabler-x" variant="text" size="small" @click="isDeleteDialogOpen = false" />
+        </VCardTitle>
+        <VCardText class="pa-6">
+          Are you sure you want to delete this notification template? This action cannot be undone.
+        </VCardText>
+        <VCardActions class="pa-6 border-t font-weight-bold">
+          <VSpacer />
+          <VBtn color="secondary" variant="outlined" @click="isDeleteDialogOpen = false">
+            Cancel
+          </VBtn>
+          <VBtn color="error" variant="elevated" :loading="isDeleting" @click="executeDelete">
+            Delete
           </VBtn>
         </VCardActions>
       </VCard>
