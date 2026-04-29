@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { $api } from '@/utils/api'
 
 // Define route meta
 definePage({
@@ -39,33 +40,20 @@ const headers = [
 const fetchCustomers = async () => {
   try {
     loading.value = true
-
-    // TODO: Replace with actual API call
-    // const response = await fetch(`http://localhost:8000/api/customers?page=${page.value}&per_page=${itemsPerPage.value}&search=${search.value}`)
-    // const data = await response.json()
-
-    // Mock data for now
-    customers.value = [
-      {
-        id: 1,
-        customer_id: 'CUST-0001',
-        name: 'John Doe',
-        email: 'john@example.com',
-        contact: '+1234567890',
-        billing_address: '123 Main St, New York, NY',
-        created_at: '2024-01-15',
+    const response = await $api('/api/customers', {
+      query: {
+        page: page.value,
+        per_page: itemsPerPage.value,
+        search: search.value,
       },
-      {
-        id: 2,
-        customer_id: 'CUST-0002',
-        name: 'Jane Smith',
-        email: 'jane@example.com',
-        contact: '+1234567891',
-        billing_address: '456 Oak Ave, Los Angeles, CA',
-        created_at: '2024-01-20',
-      },
-    ]
-    totalItems.value = 2
+    })
+
+    // Process addresses directly if provided by the resource inside nested objects
+    customers.value = response.data.map((c: any) => ({
+      ...c,
+      billing_address: c.billing?.address || ''
+    }))
+    totalItems.value = response.meta.total
   }
   catch (error) {
     console.error('Error fetching customers:', error)
@@ -86,10 +74,14 @@ const handleSearch = () => {
 }
 
 // Handle delete
-const handleDelete = (id: number) => {
+const handleDelete = async (id: number) => {
   if (confirm('Are you sure you want to delete this customer?')) {
-    // TODO: Implement delete API call
-    console.log('Delete customer:', id)
+    try {
+      await $api(`/api/customers/${id}`, { method: 'DELETE' })
+      fetchCustomers()
+    } catch (error) {
+      console.error('Delete customer error:', error)
+    }
   }
 }
 </script>
@@ -106,11 +98,7 @@ const handleDelete = (id: number) => {
           Manage your customers
         </p>
       </div>
-      <VBtn
-        color="primary"
-        prepend-icon="tabler-plus"
-        to="/customers/create"
-      >
+      <VBtn color="primary" prepend-icon="tabler-plus" to="/customers/create">
         Add Customer
       </VBtn>
     </div>
@@ -119,28 +107,12 @@ const handleDelete = (id: number) => {
     <VCard class="mb-6">
       <VCardText>
         <VRow>
-          <VCol
-            cols="12"
-            md="4"
-          >
-            <VTextField
-              v-model="search"
-              placeholder="Search customers..."
-              prepend-inner-icon="tabler-search"
-              clearable
-              @keyup.enter="handleSearch"
-              @click:clear="handleSearch"
-            />
+          <VCol cols="12" md="4">
+            <VTextField v-model="search" placeholder="Search customers..." prepend-inner-icon="tabler-search" clearable
+              @keyup.enter="handleSearch" @click:clear="handleSearch" />
           </VCol>
-          <VCol
-            cols="12"
-            md="2"
-          >
-            <VBtn
-              color="primary"
-              block
-              @click="handleSearch"
-            >
+          <VCol cols="12" md="2">
+            <VBtn color="primary" block @click="handleSearch">
               Search
             </VBtn>
           </VCol>
@@ -150,38 +122,13 @@ const handleDelete = (id: number) => {
 
     <!-- Data Table -->
     <VCard>
-      <VDataTable
-        :headers="headers"
-        :items="customers"
-        :loading="loading"
-        :items-per-page="itemsPerPage"
-        :page="page"
-        :items-length="totalItems"
-        @update:page="page = $event; fetchCustomers()"
-        @update:items-per-page="itemsPerPage = $event; fetchCustomers()"
-      >
+      <VDataTable :headers="headers" :items="customers" :loading="loading" :items-per-page="itemsPerPage" :page="page"
+        :items-length="totalItems" @update:page="page = $event; fetchCustomers()"
+        @update:items-per-page="itemsPerPage = $event; fetchCustomers()">
         <template #item.actions="{ item }">
-          <VBtn
-            icon="tabler-eye"
-            variant="text"
-            size="small"
-            color="info"
-            :to="`/customers/${item.id}`"
-          />
-          <VBtn
-            icon="tabler-edit"
-            variant="text"
-            size="small"
-            color="warning"
-            :to="`/customers/${item.id}/edit`"
-          />
-          <VBtn
-            icon="tabler-trash"
-            variant="text"
-            size="small"
-            color="error"
-            @click="handleDelete(item.id)"
-          />
+          <VBtn icon="tabler-eye" variant="text" size="small" color="info" :to="`/customers/${item.id}`" />
+          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/customers/${item.id}/edit`" />
+          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="handleDelete(item.id)" />
         </template>
       </VDataTable>
     </VCard>

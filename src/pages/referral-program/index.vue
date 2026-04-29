@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, onMounted } from 'vue'
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -7,23 +8,51 @@ definePage({
   },
 })
 
+const userData = useCookie('userData')
+const isCustomer = computed(() => userData.value?.type === 'customer')
+
 const loading = ref(false)
 const search = ref('')
 
-const referralData = ref([
-  { id: 1, referrerName: 'Alice Johnson', referralCode: 'ALCJOH', signedUpCount: 15, commissionEarned: 150.00, status: 'Active' },
-  { id: 2, referrerName: 'Bob Smith', referralCode: 'BOBSMI', signedUpCount: 4, commissionEarned: 40.00, status: 'Active' },
-  { id: 3, referrerName: 'Charlie Davis', referralCode: 'CHADAV', signedUpCount: 0, commissionEarned: 0.00, status: 'Inactive' },
-])
+const referralData = ref<any[]>([])
 
-const headers = [
-  { title: 'Referrer Name', key: 'referrerName', sortable: true },
-  { title: 'Referral Code', key: 'referralCode', align: 'center' as const },
-  { title: 'Signups', key: 'signedUpCount', align: 'end' as const },
-  { title: 'Commission Earned', key: 'commissionEarned', align: 'end' as const },
-  { title: 'Status', key: 'status', align: 'center' as const },
-  { title: 'Actions', key: 'actions', sortable: false, align: 'center' as const },
-]
+const fetchReferrals = async () => {
+  loading.value = true
+  try {
+    const response = await $api('/api/referrals')
+    if (response.success && response.data) {
+      referralData.value = response.data.transactions || []
+      globalRewardAmount.value = response.data.saveRewardAmount
+    }
+  } catch (error) {
+    console.error('Failed to fetch referrals:', error)
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(() => {
+  fetchReferrals()
+})
+
+const headers = computed(() => {
+  const baseHeaders: any[] = [
+    { title: isCustomer.value ? 'Customer Name' : 'Referrer Name', key: 'referrerName', sortable: true },
+    { title: 'Referral Code', key: 'referralCode', align: 'center' },
+  ]
+
+  if (!isCustomer.value) {
+    baseHeaders.push({ title: 'Signups', key: 'signedUpCount', align: 'end' })
+  }
+
+  baseHeaders.push(
+    { title: 'Commission Earned', key: 'commissionEarned', align: 'end' },
+    { title: 'Status', key: 'status', align: 'center' },
+    { title: 'Actions', key: 'actions', sortable: false, align: 'center' }
+  )
+
+  return baseHeaders
+})
 
 const totalSignups = computed(() => referralData.value.reduce((acc, row) => acc + row.signedUpCount, 0))
 const totalCommission = computed(() => referralData.value.reduce((acc, row) => acc + row.commissionEarned, 0))
@@ -54,14 +83,27 @@ const viewDetails = (item: any) => {
 }
 
 const isSubmitting = ref(false)
-const globalRewardAmount = ref(15)
+const globalRewardAmount = ref<number | null>(null)
 
-const saveSettings = () => {
+const saveSettings = async () => {
   isSubmitting.value = true
-  setTimeout(() => {
+  try {
+    const response = await $api('/api/referral-settings', {
+      method: 'POST',
+      body: {
+        saveRewardAmount: globalRewardAmount.value,
+        is_active: 1
+      }
+    })
+    if (response.success) {
+      alert('Global Reward Settings Saved.')
+      fetchReferrals() // Refresh stats
+    }
+  } catch (error) {
+    console.error('Failed to save tracking settings:', error)
+  } finally {
     isSubmitting.value = false
-    alert('Global Reward Settings Saved.')
-  }, 600)
+  }
 }
 </script>
 
@@ -80,10 +122,7 @@ const saveSettings = () => {
 
     <!-- Analytics Cards -->
     <VRow class="mb-6">
-      <VCol
-        cols="12"
-        md="4"
-      >
+      <VCol cols="12" md="4">
         <VCard color="primary">
           <VCardText class="pa-6 d-flex justify-space-between align-center">
             <div>
@@ -94,18 +133,11 @@ const saveSettings = () => {
                 {{ totalSignups }} Signups
               </div>
             </div>
-            <VIcon
-              icon="tabler-users"
-              size="48"
-              class="opacity-50 text-white"
-            />
+            <VIcon icon="tabler-users" size="48" class="opacity-50 text-white" />
           </VCardText>
         </VCard>
       </VCol>
-      <VCol
-        cols="12"
-        md="4"
-      >
+      <VCol cols="12" md="4">
         <VCard color="success">
           <VCardText class="pa-6 d-flex justify-space-between align-center">
             <div>
@@ -116,18 +148,11 @@ const saveSettings = () => {
                 {{ formatCurrency(totalCommission) }}
               </div>
             </div>
-            <VIcon
-              icon="tabler-currency-dollar"
-              size="48"
-              class="opacity-50 text-white"
-            />
+            <VIcon icon="tabler-currency-dollar" size="48" class="opacity-50 text-white" />
           </VCardText>
         </VCard>
       </VCol>
-      <VCol
-        cols="12"
-        md="4"
-      >
+      <VCol v-if="!isCustomer" cols="12" md="4">
         <!-- Settings Form snippet inline -->
         <VCard>
           <VCardText class="pa-4">
@@ -135,19 +160,9 @@ const saveSettings = () => {
               Global Reward Amount
             </div>
             <div class="d-flex align-center">
-              <VTextField
-                v-model.number="globalRewardAmount"
-                prefix="₱"
-                label="Per Signup"
-                class="mr-4"
-                hide-details
-                density="compact"
-              />
-              <VBtn
-                color="primary"
-                :loading="isSubmitting"
-                @click="saveSettings"
-              >
+              <VTextField v-model.number="globalRewardAmount" prefix="₱" label="Per Signup" placeholder="15"
+                class="mr-4" hide-details density="compact" />
+              <VBtn color="primary" :loading="isSubmitting" @click="saveSettings">
                 Save
               </VBtn>
             </div>
@@ -163,40 +178,20 @@ const saveSettings = () => {
     <VCard>
       <VCardText class="d-flex align-center justify-between flex-wrap gap-4">
         <VCardTitle class="px-0 py-0">
-          Referrer Directory
+          {{ isCustomer ? 'My Referrals' : 'Referrer Directory' }}
         </VCardTitle>
         <VSpacer />
         <div style="width: 300px;">
-          <VTextField
-            v-model="search"
-            label="Search User or Code"
-            variant="outlined"
-            hide-details
-            prepend-inner-icon="tabler-search"
-            density="compact"
-          />
+          <VTextField v-model="search" label="Search User or Code" variant="outlined" hide-details
+            prepend-inner-icon="tabler-search" density="compact" />
         </div>
       </VCardText>
 
-      <VDataTable
-        :headers="headers"
-        :items="referralData"
-        :search="search"
-        :loading="loading"
-        hover
-      >
+      <VDataTable :headers="headers" :items="referralData" :search="search" :loading="loading" hover>
         <template #item.referralCode="{ item }">
-          <VChip
-            variant="tonal"
-            class="font-weight-bold"
-            @click="copyCode(item.referralCode)"
-          >
+          <VChip variant="tonal" class="font-weight-bold" @click="copyCode(item.referralLink || item.referralCode)">
             {{ item.referralCode }}
-            <VIcon
-              icon="tabler-copy"
-              size="x-small"
-              class="ml-2"
-            />
+            <VIcon icon="tabler-copy" size="x-small" class="ml-2" />
           </VChip>
         </template>
 
@@ -205,10 +200,7 @@ const saveSettings = () => {
         </template>
 
         <template #item.status="{ item }">
-          <VChip
-            :color="resolveStatusColor(item.status)"
-            size="small"
-          >
+          <VChip :color="resolveStatusColor(item.status)" size="small">
             {{ item.status }}
           </VChip>
         </template>
