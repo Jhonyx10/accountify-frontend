@@ -27,17 +27,26 @@ const form = ref({
 })
 
 interface Customer {
-  id: number
-  name: string
+  value: number
+  title: string
 }
 
 interface ContractType {
-  id: number
-  name: string
+  value: number
+  title: string
 }
 
 const customers = ref<Customer[]>([])
 const contractTypes = ref<ContractType[]>([])
+
+const customerSearch = ref('')
+const filteredCustomers = computed(() => {
+  if (!customerSearch.value) return customers.value
+
+  return customers.value.filter(customer =>
+    customer.title.toLowerCase().includes(customerSearch.value.toLowerCase())
+  )
+})
 
 const fetchCustomers = async () => {
   const { data, error } = await useApi('/api/customers?per_page=100').get().json()
@@ -137,8 +146,17 @@ const submitForm = async () => {
                 </VCol>
 
                 <VCol cols="12" md="6">
-                  <VSelect v-model="form.customer" :items="customers" label="Customer" :rules="[rules.required]"
-                    required />
+                  <VSelect v-model="form.customer" :items="filteredCustomers" label="Customer" :rules="[rules.required]"
+                    required :menu-props="{ closeOnContentClick: false }">
+                    <template #prepend-item>
+                      <div class="pa-2">
+                        <VTextField v-model="customerSearch" placeholder="Search customer..."
+                          prepend-inner-icon="tabler-search" clearable density="compact" hide-details @click.stop
+                          @keydown.stop @mousedown.stop />
+                      </div>
+                      <VDivider class="mt-2" />
+                    </template>
+                  </VSelect>
                 </VCol>
 
                 <VCol cols="12" md="6">

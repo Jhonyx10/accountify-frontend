@@ -148,6 +148,15 @@ const filteredContracts = computed(() => {
   return result
 })
 
+const customerSearch = ref('')
+const filteredCustomers = computed(() => {
+  if (!customerSearch.value) return customers.value
+
+  return customers.value.filter(customer =>
+    customer.title.toLowerCase().includes(customerSearch.value.toLowerCase())
+  )
+})
+
 onMounted(() => {
   fetchContracts()
   fetchCustomers()
@@ -222,8 +231,17 @@ const handleFilter = () => {
             <VTextField v-model="search" placeholder="Search locally..." prepend-inner-icon="tabler-search" clearable />
           </VCol>
           <VCol cols="12" md="3">
-            <VSelect v-model="selectedCustomer" :items="customers" label="Customer" placeholder="All Customers"
-              clearable />
+            <VSelect v-model="selectedCustomer" :items="filteredCustomers" label="Customer" placeholder="All Customers"
+              clearable :menu-props="{ closeOnContentClick: false }">
+              <template #prepend-item>
+                <div class="pa-2">
+                  <VTextField v-model="customerSearch" placeholder="Search customer..."
+                    prepend-inner-icon="tabler-search" clearable density="compact" hide-details @click.stop
+                    @keydown.stop @mousedown.stop />
+                </div>
+                <VDivider class="mt-2" />
+              </template>
+            </VSelect>
           </VCol>
           <VCol cols="12" md="2">
             <VSelect v-model="selectedType" :items="contractTypes" label="Type" placeholder="All Types" clearable />
