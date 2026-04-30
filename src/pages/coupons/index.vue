@@ -322,8 +322,8 @@ const showDatePicker = (e: Event) => {
               </VCol>
 
               <VCol cols="12">
-                <VTextField v-model="form.code" label="Coupon Code" placeholder="e.g. SUMMER24" class="font-monospace" readonly
-                  :rules="[rules.required]" required />
+                <VTextField v-model="form.code" label="Coupon Code" placeholder="e.g. SUMMER24" class="font-monospace"
+                  readonly :rules="[rules.required]" required />
               </VCol>
 
               <VCol cols="12" md="6">
@@ -341,12 +341,12 @@ const showDatePicker = (e: Event) => {
                   hint="Optional. Leave blank for no expiry." persistent-hint @click="showDatePicker" />
               </VCol>
 
-              <VCol cols="12">
-                <VTextarea v-model="form.description" label="Description" rows="2" placeholder="Optional notes..." />
+              <VCol cols="12" md="6">
+                <VSwitch v-model="form.is_active" :true-value="1" :false-value="0" label="Active" color="success" />
               </VCol>
 
               <VCol cols="12">
-                <VSwitch v-model="form.is_active" :true-value="1" :false-value="0" label="Active" color="success" />
+                <VTextarea v-model="form.description" label="Description" rows="2" placeholder="Optional notes..." />
               </VCol>
             </VRow>
           </VForm>
@@ -363,23 +363,34 @@ const showDatePicker = (e: Event) => {
     </VDialog>
 
     <!-- Delete Confirmation Dialog -->
-    <VDialog v-model="isDeleteDialogVisible" max-width="400px">
-      <VCard>
-        <VCardTitle class="pa-6 border-b">
-          <span class="text-h6">Delete Coupon</span>
-        </VCardTitle>
-        <VCardText class="pa-6 text-body-1">
-          Are you sure you want to delete the coupon <strong>{{ couponToDelete?.name }}</strong>?
-          This action cannot be undone.
+    <VDialog v-model="isDeleteDialogVisible" max-width="400px" persistent>
+      <VCard class="text-center">
+        <VCardText class="pa-10">
+          <div class="mb-6">
+            <VAvatar color="error" variant="tonal" size="72">
+              <VIcon icon="tabler-alert-circle" size="40" />
+            </VAvatar>
+          </div>
+
+          <h3 class="text-h5 font-weight-bold mb-2">
+            Delete Coupon?
+          </h3>
+
+          <p class="text-body-1 text-medium-emphasis mb-6">
+            Are you sure you want to delete <span class="font-weight-bold text-high-emphasis">{{ couponToDelete?.name
+            }}</span>?
+            <br>This action cannot be undone and will affect future use.
+          </p>
+
+          <div class="d-flex justify-center gap-3">
+            <VBtn variant="tonal" color="secondary" @click="isDeleteDialogVisible = false">
+              Cancel
+            </VBtn>
+            <VBtn color="error" :loading="isDeleting" @click="confirmDelete">
+              Delete
+            </VBtn>
+          </div>
         </VCardText>
-        <VCardActions class="pa-6 border-t d-flex justify-end gap-3">
-          <VBtn variant="tonal" color="secondary" @click="isDeleteDialogVisible = false">
-            Cancel
-          </VBtn>
-          <VBtn color="error" :loading="isDeleting" @click="confirmDelete">
-            Delete
-          </VBtn>
-        </VCardActions>
       </VCard>
     </VDialog>
   </div>
