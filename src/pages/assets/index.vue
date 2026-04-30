@@ -95,7 +95,7 @@ watchDebounced(
     page.value = 1
     fetchAssets()
   },
-  { debounce: 2000},
+  { debounce: 2000 },
 )
 
 const openAddDialog = () => {
@@ -211,10 +211,13 @@ const submitForm = async () => {
         :page="page" :items-length="totalItems" @update:page="page = $event; fetchAssets()"
         @update:items-per-page="itemsPerPage = $event; fetchAssets()">
         <template #item.name="{ item }">
-          <span class="font-weight-medium">{{ item.name }}</span>
+          <span class="font-weight-medium text-high-emphasis">{{ item.name }}</span>
           <div v-if="item.description" class="text-caption text-medium-emphasis text-truncate"
-            style="max-width: 250px;">
+            style="max-width: 150px;">
             {{ item.description }}
+            <VTooltip activator="parent" location="top" max-width="300px">
+              {{ item.description }}
+            </VTooltip>
           </div>
         </template>
 
