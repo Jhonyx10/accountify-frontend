@@ -10,6 +10,7 @@ definePage({
 })
 
 const loading = ref(true)
+const downloading = ref(false)
 const asOfDate = ref(new Date().toISOString().split('T')[0])
 
 interface AccountBalance {
@@ -85,6 +86,45 @@ onMounted(() => {
 const handleFilter = () => {
   fetchReport()
 }
+
+const downloadPDF = async () => {
+  try {
+    downloading.value = true
+    
+    // Convert current Date to string in local timezone
+    const url = `/reports/balance-sheet/export?as_of_date=${asOfDate.value}`
+    
+    // We can't use $api directly if it expects JSON, but $api typically uses standard fetch 
+    // If $api handles blobs, we can use it, otherwise use direct fetch.
+    // Given most $api wrappers parse JSON automatically, we might need a raw fetch or specify responseType.
+    // Let's use direct fetch with the auth token.
+    const token = useCookie('accessToken').value || localStorage.getItem('accessToken')
+    
+    const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}${url}`, {
+      method: 'GET',
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Accept': 'application/pdf',
+      },
+    })
+    
+    if (!response.ok) throw new Error('Network response was not ok')
+      
+    const blob = await response.blob()
+    const downloadUrl = window.URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = downloadUrl
+    link.setAttribute('download', `balance-sheet-${asOfDate.value}.pdf`)
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.URL.revokeObjectURL(downloadUrl)
+  } catch (error) {
+    console.error('Failed to download PDF:', error)
+  } finally {
+    downloading.value = false
+  }
+}
 </script>
 
 <template>
@@ -116,7 +156,17 @@ const handleFilter = () => {
           prepend-icon="tabler-report"
           @click="handleFilter"
         >
-          Update Report
+          Run
+        </VBtn>
+
+        <VBtn
+          color="secondary"
+          variant="tonal"
+          :loading="downloading"
+          prepend-icon="tabler-download"
+          @click="downloadPDF"
+        >
+          Download
         </VBtn>
       </VCardText>
     </VCard>
