@@ -10,6 +10,7 @@ definePage({
 })
 
 const loading = ref(true)
+const downloading = ref(false)
 
 const today = new Date()
 const firstDayOfMonth = new Date(today.getFullYear(), today.getMonth(), 1)
@@ -74,6 +75,38 @@ onMounted(() => {
 const handleFilter = () => {
   fetchReport()
 }
+
+const downloadPDF = async () => {
+  try {
+    downloading.value = true
+    const url = `/reports/trial-balance/export?start_date=${startDate.value}&end_date=${endDate.value}`
+    const token = useCookie('accessToken').value || localStorage.getItem('accessToken')
+
+    const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}${url}`, {
+      method: 'GET',
+      headers: {
+        'Authorization': `Bearer ${token}`,
+        'Accept': 'application/pdf',
+      },
+    })
+
+    if (!response.ok) throw new Error('Network response was not ok')
+
+    const blob = await response.blob()
+    const downloadUrl = window.URL.createObjectURL(blob)
+    const link = document.createElement('a')
+    link.href = downloadUrl
+    link.setAttribute('download', `trial-balance-${startDate.value}-to-${endDate.value}.pdf`)
+    document.body.appendChild(link)
+    link.click()
+    link.remove()
+    window.URL.revokeObjectURL(downloadUrl)
+  } catch (error) {
+    console.error('Failed to download PDF:', error)
+  } finally {
+    downloading.value = false
+  }
+}
 </script>
 
 <template>
@@ -114,7 +147,7 @@ const handleFilter = () => {
           <VCol
             cols="12"
             md="4"
-            class="d-flex align-end pb-1"
+            class="d-flex align-end gap-3 pb-1"
           >
             <VBtn
               color="primary"
@@ -123,6 +156,16 @@ const handleFilter = () => {
               @click="handleFilter"
             >
               Run Report
+            </VBtn>
+
+            <VBtn
+              color="secondary"
+              variant="tonal"
+              :loading="downloading"
+              prepend-icon="tabler-download"
+              @click="downloadPDF"
+            >
+              Download
             </VBtn>
           </VCol>
         </VRow>
