@@ -20,10 +20,16 @@ interface AccountBalance {
   balance: number
 }
 
-interface ReportGroup {
+interface ParentGroup {
   name: string
   total: number
   items: AccountBalance[]
+}
+
+interface ReportGroup {
+  name: string
+  total: number
+  groups: ParentGroup[]
 }
 
 const reportData = ref<{
@@ -86,6 +92,34 @@ onMounted(() => {
 const handleFilter = () => {
   fetchReport()
 }
+
+// Collapsible group state
+// Collapsible state for L1 (Subtypes) and L2 (Parent Groups)
+const expandedL1 = ref<Set<string>>(new Set())
+const expandedL2 = ref<Set<string>>(new Set())
+
+const toggleL1 = (key: string) => {
+  if (expandedL1.value.has(key)) {
+    expandedL1.value.delete(key)
+  } else {
+    expandedL1.value.add(key)
+  }
+  expandedL1.value = new Set(expandedL1.value)
+}
+
+const toggleL2 = (key: string) => {
+  if (expandedL2.value.has(key)) {
+    expandedL2.value.delete(key)
+  } else {
+    expandedL2.value.add(key)
+  }
+  expandedL2.value = new Set(expandedL2.value)
+}
+
+const isExpandedL1 = (key: string) => expandedL1.value.has(key)
+const isExpandedL2 = (key: string) => expandedL2.value.has(key)
+
+const fmt = (val: number) => val.toLocaleString('en-PH', { minimumFractionDigits: 2 })
 
 const downloadPDF = async () => {
   try {
@@ -209,189 +243,217 @@ const downloadPDF = async () => {
       <VCardText class="pa-0">
         <div class="report-section px-8 py-6">
           <!-- ASSETS -->
-          <h3 class="text-h5 text-primary text-uppercase font-weight-bold mb-4 border-b pb-2">
+          <h3 class="section-heading text-uppercase font-weight-bold mb-4">
             Assets
           </h3>
 
           <div
-            v-for="(group, idx) in reportData.assets"
-            :key="idx"
-            class="mb-6"
+            v-for="(subtype, sIdx) in reportData.assets"
+            :key="`as-${sIdx}`"
+            class="group-block mb-1"
           >
-            <div class="text-subtitle-1 font-weight-bold mb-2 text-medium-emphasis">
-              {{ group.name }}
-            </div>
-            <VTable
-              class="text-no-wrap hide-default-border"
-              density="compact"
+            <!-- L1: Subtype Header -->
+            <div
+              class="l1-header d-flex align-center cursor-pointer py-3 px-2"
+              @click="toggleL1(`as-${sIdx}`)"
             >
-              <tbody>
-                <tr
-                  v-for="item in group.items"
-                  :key="item.id"
+              <VIcon
+                size="18"
+                class="me-2 chevron-icon"
+                :class="{ 'chevron-expanded': isExpandedL1(`as-${sIdx}`) }"
+              >
+                tabler-chevron-right
+              </VIcon>
+              <span class="font-weight-bold flex-grow-1">{{ subtype.name }}</span>
+              <span class="font-weight-bold text-right">₱{{ fmt(subtype.total) }}</span>
+            </div>
+
+            <!-- L1 Content (Expanded) -->
+            <div v-if="isExpandedL1(`as-${sIdx}`)" class="l1-content">
+              <!-- L2: Parent Groups -->
+              <div
+                v-for="(pg, pIdx) in subtype.groups"
+                :key="`apg-${sIdx}-${pIdx}`"
+                class="l2-block mb-1 ms-4"
+              >
+                <div
+                  class="l2-header d-flex align-center cursor-pointer py-2 px-2"
+                  @click="toggleL2(`apg-${sIdx}-${pIdx}`)"
                 >
-                  <td class="pl-4 py-2 w-75">
-                    {{ item.name }}
-                  </td>
-                  <td class="text-right py-2 w-25">
-                    ₱{{ item.balance.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
-                  </td>
-                </tr>
-                <tr class="font-weight-medium bg-var-theme-background">
-                  <td class="pl-4 py-3">
-                    Total {{ group.name }}
-                  </td>
-                  <td class="text-right py-3 border-t">
-                    ₱{{ group.total.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
-                  </td>
-                </tr>
-              </tbody>
-            </VTable>
+                  <VIcon
+                    size="16"
+                    class="me-2 chevron-icon"
+                    :class="{ 'chevron-expanded': isExpandedL2(`apg-${sIdx}-${pIdx}`) }"
+                  >
+                    tabler-chevron-right
+                  </VIcon>
+                  <span class="font-weight-medium flex-grow-1">{{ pg.name }}</span>
+                  <span class="text-right">₱{{ fmt(pg.total) }}</span>
+                </div>
+
+                <!-- L3: Accounts -->
+                <div v-if="isExpandedL2(`apg-${sIdx}-${pIdx}`)" class="l3-content ms-6">
+                  <div
+                    v-for="item in pg.items"
+                    :key="item.id"
+                    class="item-row d-flex align-center py-2 px-2"
+                  >
+                    <span class="item-name text-body-2">{{ item.name }}</span>
+                    <span class="text-right flex-grow-1 text-body-2">₱{{ fmt(item.balance) }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
 
-          <VRow class="mt-4 mb-8">
-            <VCol
-              cols="8"
-              class="text-h6 font-weight-bold text-uppercase pl-4"
-            >
-              Total Assets
-            </VCol>
-            <VCol
-              cols="4"
-              class="text-right text-h6 font-weight-bold border-t border-b border-primary"
-            >
-              ₱{{ reportData.totalAssets.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
-            </VCol>
-          </VRow>
+          <!-- Total Assets -->
+          <div class="main-total-row d-flex align-center py-4 px-2 mt-4 mb-8">
+            <span class="text-h6 font-weight-bold text-uppercase">Total Assets</span>
+            <span class="text-h6 font-weight-bold text-right flex-grow-1 main-total-value">
+              ₱{{ fmt(reportData.totalAssets) }}
+            </span>
+          </div>
 
           <!-- LIABILITIES & EQUITY -->
-          <h3 class="text-h5 text-warning text-uppercase font-weight-bold mt-10 mb-4 border-b pb-2">
+          <h3 class="section-heading text-warning text-uppercase font-weight-bold mt-10 mb-4">
             Liabilities & Equity
           </h3>
 
           <!-- Liabilities -->
           <div
-            v-for="(group, idx) in reportData.liabilities"
-            :key="`l-${idx}`"
-            class="mb-6"
+            v-for="(subtype, sIdx) in reportData.liabilities"
+            :key="`ls-${sIdx}`"
+            class="group-block mb-1"
           >
-            <div class="text-subtitle-1 font-weight-bold mb-2 text-medium-emphasis">
-              {{ group.name }}
-            </div>
-            <VTable
-              class="text-no-wrap hide-default-border"
-              density="compact"
+            <div
+              class="l1-header d-flex align-center cursor-pointer py-3 px-2"
+              @click="toggleL1(`ls-${sIdx}`)"
             >
-              <tbody>
-                <tr
-                  v-for="item in group.items"
-                  :key="item.id"
+              <VIcon
+                size="18"
+                class="me-2 chevron-icon"
+                :class="{ 'chevron-expanded': isExpandedL1(`ls-${sIdx}`) }"
+              >
+                tabler-chevron-right
+              </VIcon>
+              <span class="font-weight-bold flex-grow-1">{{ subtype.name }}</span>
+              <span class="font-weight-bold text-right">₱{{ fmt(subtype.total) }}</span>
+            </div>
+
+            <div v-if="isExpandedL1(`ls-${sIdx}`)" class="l1-content">
+              <div
+                v-for="(pg, pIdx) in subtype.groups"
+                :key="`lpg-${sIdx}-${pIdx}`"
+                class="l2-block mb-1 ms-4"
+              >
+                <div
+                  class="l2-header d-flex align-center cursor-pointer py-2 px-2"
+                  @click="toggleL2(`lpg-${sIdx}-${pIdx}`)"
                 >
-                  <td class="pl-4 py-2 w-75">
-                    {{ item.name }}
-                  </td>
-                  <td class="text-right py-2 w-25">
-                    ₱{{ item.balance.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
-                  </td>
-                </tr>
-                <tr class="font-weight-medium bg-var-theme-background">
-                  <td class="pl-4 py-3">
-                    Total {{ group.name }}
-                  </td>
-                  <td class="text-right py-3 border-t">
-                    ₱{{ group.total.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
-                  </td>
-                </tr>
-              </tbody>
-            </VTable>
+                  <VIcon
+                    size="16"
+                    class="me-2 chevron-icon"
+                    :class="{ 'chevron-expanded': isExpandedL2(`lpg-${sIdx}-${pIdx}`) }"
+                  >
+                    tabler-chevron-right
+                  </VIcon>
+                  <span class="font-weight-medium flex-grow-1">{{ pg.name }}</span>
+                  <span class="text-right">₱{{ fmt(pg.total) }}</span>
+                </div>
+
+                <div v-if="isExpandedL2(`lpg-${sIdx}-${pIdx}`)" class="l3-content ms-6">
+                  <div
+                    v-for="item in pg.items"
+                    :key="item.id"
+                    class="item-row d-flex align-center py-2 px-2"
+                  >
+                    <span class="item-name text-body-2">{{ item.name }}</span>
+                    <span class="text-right flex-grow-1 text-body-2">₱{{ fmt(item.balance) }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
 
-          <VRow class="mb-8 pl-4 pr-1">
-            <VCol
-              cols="8"
-              class="font-weight-bold"
-            >
-              Total Liabilities
-            </VCol>
-            <VCol
-              cols="4"
-              class="text-right font-weight-bold border-t"
-            >
-              ₱{{
-                reportData.totalLiabilities.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
-            </VCol>
-          </VRow>
+          <!-- Total Liabilities -->
+          <div class="sub-total-row d-flex align-center py-3 px-2 mb-6 mt-2">
+            <span class="font-weight-bold">Total Liabilities</span>
+            <span class="font-weight-bold text-right flex-grow-1">
+              ₱{{ fmt(reportData.totalLiabilities) }}
+            </span>
+          </div>
 
           <!-- Equity -->
           <div
-            v-for="(group, idx) in reportData.equity"
-            :key="`e-${idx}`"
-            class="mb-6"
+            v-for="(subtype, sIdx) in reportData.equity"
+            :key="`es-${sIdx}`"
+            class="group-block mb-1"
           >
-            <div class="text-subtitle-1 font-weight-bold mb-2 text-medium-emphasis">
-              {{ group.name }}
-            </div>
-            <VTable
-              class="text-no-wrap hide-default-border"
-              density="compact"
+            <div
+              class="l1-header d-flex align-center cursor-pointer py-3 px-2"
+              @click="toggleL1(`es-${sIdx}`)"
             >
-              <tbody>
-                <tr
-                  v-for="item in group.items"
-                  :key="item.id"
+              <VIcon
+                size="18"
+                class="me-2 chevron-icon"
+                :class="{ 'chevron-expanded': isExpandedL1(`es-${sIdx}`) }"
+              >
+                tabler-chevron-right
+              </VIcon>
+              <span class="font-weight-bold flex-grow-1">{{ subtype.name }}</span>
+              <span class="font-weight-bold text-right">₱{{ fmt(subtype.total) }}</span>
+            </div>
+
+            <div v-if="isExpandedL1(`es-${sIdx}`)" class="l1-content">
+              <div
+                v-for="(pg, pIdx) in subtype.groups"
+                :key="`epg-${sIdx}-${pIdx}`"
+                class="l2-block mb-1 ms-4"
+              >
+                <div
+                  class="l2-header d-flex align-center cursor-pointer py-2 px-2"
+                  @click="toggleL2(`epg-${sIdx}-${pIdx}`)"
                 >
-                  <td class="pl-4 py-2 w-75">
-                    {{ item.name }}
-                  </td>
-                  <td class="text-right py-2 w-25">
-                    ₱{{ item.balance.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
-                  </td>
-                </tr>
-                <tr class="font-weight-medium bg-var-theme-background">
-                  <td class="pl-4 py-3">
-                    Total {{ group.name }}
-                  </td>
-                  <td class="text-right py-3 border-t">
-                    ₱{{ group.total.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
-                  </td>
-                </tr>
-              </tbody>
-            </VTable>
+                  <VIcon
+                    size="16"
+                    class="me-2 chevron-icon"
+                    :class="{ 'chevron-expanded': isExpandedL2(`epg-${sIdx}-${pIdx}`) }"
+                  >
+                    tabler-chevron-right
+                  </VIcon>
+                  <span class="font-weight-medium flex-grow-1">{{ pg.name }}</span>
+                  <span class="text-right">₱{{ fmt(pg.total) }}</span>
+                </div>
+
+                <div v-if="isExpandedL2(`epg-${sIdx}-${pIdx}`)" class="l3-content ms-6">
+                  <div
+                    v-for="item in pg.items"
+                    :key="item.id"
+                    class="item-row d-flex align-center py-2 px-2"
+                  >
+                    <span class="item-name text-body-2">{{ item.name }}</span>
+                    <span class="text-right flex-grow-1 text-body-2">₱{{ fmt(item.balance) }}</span>
+                  </div>
+                </div>
+              </div>
+            </div>
           </div>
 
-          <VRow class="mb-8 pl-4 pr-1">
-            <VCol
-              cols="8"
-              class="font-weight-bold"
-            >
-              Total Equity
-            </VCol>
-            <VCol
-              cols="4"
-              class="text-right font-weight-bold border-t"
-            >
-              ₱{{
-                reportData.totalEquity.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
-            </VCol>
-          </VRow>
+          <!-- Total Equity -->
+          <div class="sub-total-row d-flex align-center py-3 px-2 mb-6 mt-2">
+            <span class="font-weight-bold">Total Equity</span>
+            <span class="font-weight-bold text-right flex-grow-1">
+              ₱{{ fmt(reportData.totalEquity) }}
+            </span>
+          </div>
 
           <!-- Final Total -->
-          <VRow class="mt-4">
-            <VCol
-              cols="8"
-              class="text-h6 font-weight-bold text-uppercase pl-4"
-            >
-              Total Liabilities & Equity
-            </VCol>
-            <VCol
-              cols="4"
-              class="text-right text-h6 font-weight-bold border-t border-b border-warning"
-            >
-              ₱{{ reportData.totalLiabilitiesAndEquity.toLocaleString('en-PH', {
-                minimumFractionDigits: 2,
-              }) }}
-            </VCol>
-          </VRow>
+          <div class="main-total-row d-flex align-center py-4 px-2 mt-4 text-warning">
+            <span class="text-h6 font-weight-bold text-uppercase">Total Liabilities & Equity</span>
+            <span class="text-h6 font-weight-bold text-right flex-grow-1 main-total-value">
+              ₱{{ fmt(reportData.totalLiabilitiesAndEquity) }}
+            </span>
+          </div>
         </div>
       </VCardText>
     </VCard>
@@ -399,16 +461,68 @@ const downloadPDF = async () => {
 </template>
 
 <style scoped>
-.hide-default-border td {
-    border-bottom: none !important;
-}
-
-.border-t {
-    border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity)) !important;
-}
-
 .report-section {
     max-width: 900px;
     margin: 0 auto;
+}
+
+.section-heading {
+    font-size: 1.15rem;
+    letter-spacing: 0.5px;
+    border-bottom: 2px solid rgba(var(--v-border-color), var(--v-border-opacity));
+    padding-bottom: 8px;
+}
+
+.group-block {
+    border-radius: 6px;
+}
+
+.group-header {
+    border-radius: 6px;
+    transition: background-color 0.15s ease;
+}
+
+.group-header:hover {
+    background-color: rgba(var(--v-theme-on-surface), 0.04);
+}
+
+.chevron-icon {
+    transition: transform 0.2s ease;
+}
+
+.chevron-expanded {
+    transform: rotate(90deg);
+}
+
+.group-items {
+    padding-left: 26px;
+}
+
+.item-row {
+    border-bottom: 1px solid rgba(var(--v-border-color), 0.06);
+}
+
+.item-name {
+    padding-left: 16px;
+    color: rgba(var(--v-theme-on-surface), 0.78);
+}
+
+.group-total-row {
+    background-color: rgba(var(--v-theme-on-surface), 0.03);
+    border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+    border-radius: 0 0 6px 6px;
+}
+
+.sub-total-row {
+    border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+
+.main-total-row {
+    border-top: 2px solid rgba(var(--v-border-color), var(--v-border-opacity));
+}
+
+.main-total-value {
+    border-bottom: 3px double currentColor;
+    padding-bottom: 2px;
 }
 </style>
