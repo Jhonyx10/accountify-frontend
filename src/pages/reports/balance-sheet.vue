@@ -448,7 +448,7 @@ const downloadPDF = async () => {
           </div>
 
           <!-- Final Total -->
-          <div class="main-total-row d-flex align-center py-4 px-2 mt-4 text-warning">
+          <div class="main-total-row d-flex align-center py-4 px-2 mt-4">
             <span class="text-h6 font-weight-bold text-uppercase">Total Liabilities & Equity</span>
             <span class="text-h6 font-weight-bold text-right flex-grow-1 main-total-value">
               ₱{{ fmt(reportData.totalLiabilitiesAndEquity) }}
@@ -519,10 +519,10 @@ const downloadPDF = async () => {
 
 .main-total-row {
     border-top: 2px solid rgba(var(--v-border-color), var(--v-border-opacity));
+    border-bottom: 3px double currentColor;
 }
 
 .main-total-value {
-    border-bottom: 3px double currentColor;
-    padding-bottom: 2px;
+    /* No borders needed here anymore */
 }
 </style>
