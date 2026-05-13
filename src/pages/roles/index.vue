@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { $api } from '@/utils/api'
 
 // Compute filtered items for search
 import { computed } from 'vue'
@@ -37,35 +38,9 @@ const fetchRoles = async () => {
   try {
     loading.value = true
 
-    // TODO: Replace with actual API call
+    const response = await $api('/api/roles')
 
-    // Simulate API delay
-    await new Promise(resolve => setTimeout(resolve, 500))
-
-    // Mock data for now
-    roles.value = [
-      {
-        id: 1,
-        name: 'Administrator',
-        permissions_count: 120,
-        users_count: 2,
-        created_at: '2024-01-01',
-      },
-      {
-        id: 2,
-        name: 'Manager',
-        permissions_count: 85,
-        users_count: 5,
-        created_at: '2024-02-15',
-      },
-      {
-        id: 3,
-        name: 'Staff',
-        permissions_count: 30,
-        users_count: 15,
-        created_at: '2024-03-10',
-      },
-    ]
+    roles.value = response.data
   }
   catch (error) {
     console.error('Error fetching roles:', error)
@@ -80,10 +55,15 @@ onMounted(() => {
 })
 
 // Handle delete
-const handleDelete = (id: number) => {
+const handleDelete = async (id: number) => {
   if (confirm('Are you sure you want to delete this role?')) {
-    // TODO: Implement delete API call
-    console.log('Delete role:', id)
+    try {
+      await $api(`/api/roles/${id}`, { method: 'DELETE' })
+      fetchRoles()
+    }
+    catch (error) {
+      console.error('Error deleting role:', error)
+    }
   }
 }
 
@@ -108,11 +88,7 @@ const filteredRoles = computed(() => {
           Manage roles and permissions for your staff
         </p>
       </div>
-      <VBtn
-        color="primary"
-        prepend-icon="tabler-plus"
-        to="/roles/create"
-      >
+      <VBtn color="primary" prepend-icon="tabler-plus" to="/roles/create">
         Add Role
       </VBtn>
     </div>
@@ -121,16 +97,8 @@ const filteredRoles = computed(() => {
     <VCard class="mb-6">
       <VCardText>
         <VRow>
-          <VCol
-            cols="12"
-            md="4"
-          >
-            <VTextField
-              v-model="search"
-              placeholder="Search roles..."
-              prepend-inner-icon="tabler-search"
-              clearable
-            />
+          <VCol cols="12" md="4">
+            <VTextField v-model="search" placeholder="Search roles..." prepend-inner-icon="tabler-search" clearable />
           </VCol>
         </VRow>
       </VCardText>
@@ -138,31 +106,18 @@ const filteredRoles = computed(() => {
 
     <!-- Data Table -->
     <VCard>
-      <VDataTable
-        :headers="headers"
-        :items="filteredRoles"
-        :loading="loading"
-        :items-per-page="-1"
-      >
+      <VDataTable :headers="headers" :items="filteredRoles" :loading="loading" :items-per-page="-1">
         <template #bottom>
           <!-- Hide pagination for roles as there are usually very few -->
         </template>
 
+        <template #item.created_at="{ item }">
+          {{ new Date(item.created_at).toLocaleDateString() }}
+        </template>
+
         <template #item.actions="{ item }">
-          <VBtn
-            icon="tabler-edit"
-            variant="text"
-            size="small"
-            color="warning"
-            :to="`/roles/${item.id}/edit`"
-          />
-          <VBtn
-            icon="tabler-trash"
-            variant="text"
-            size="small"
-            color="error"
-            @click="handleDelete(item.id)"
-          />
+          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/roles/${item.id}/edit`" />
+          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="handleDelete(item.id)" />
         </template>
       </VDataTable>
     </VCard>

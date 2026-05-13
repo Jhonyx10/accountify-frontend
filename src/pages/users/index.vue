@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { $api } from '@/utils/api'
 
 // Define route meta
 definePage({
@@ -12,7 +13,7 @@ interface User {
   id: number
   name: string
   email: string
-  role: string
+  role: string[]
   is_active: boolean
   created_at: string
 }
@@ -39,36 +40,9 @@ const fetchUsers = async () => {
   try {
     loading.value = true
 
-    // TODO: Replace with actual API call
+    const response = await $api('/api/users')
 
-    // Mock data for now
-    users.value = [
-      {
-        id: 1,
-        name: 'Admin User',
-        email: 'admin@example.com',
-        role: 'Administrator',
-        is_active: true,
-        created_at: '2024-01-01',
-      },
-      {
-        id: 2,
-        name: 'Manager User',
-        email: 'manager@example.com',
-        role: 'Manager',
-        is_active: true,
-        created_at: '2024-02-15',
-      },
-      {
-        id: 3,
-        name: 'Jane Doe',
-        email: 'jane@example.com',
-        role: 'Staff',
-        is_active: false,
-        created_at: '2024-03-10',
-      },
-    ]
-    totalItems.value = 3
+    users.value = response.data
   }
   catch (error) {
     console.error('Error fetching users:', error)
@@ -109,11 +83,7 @@ const handleDelete = (id: number) => {
           Manage your company staff
         </p>
       </div>
-      <VBtn
-        color="primary"
-        prepend-icon="tabler-plus"
-        to="/users/create"
-      >
+      <VBtn color="primary" prepend-icon="tabler-plus" to="/users/create">
         Add User
       </VBtn>
     </div>
@@ -122,28 +92,12 @@ const handleDelete = (id: number) => {
     <VCard class="mb-6">
       <VCardText>
         <VRow>
-          <VCol
-            cols="12"
-            md="4"
-          >
-            <VTextField
-              v-model="search"
-              placeholder="Search users..."
-              prepend-inner-icon="tabler-search"
-              clearable
-              @keyup.enter="handleSearch"
-              @click:clear="handleSearch"
-            />
+          <VCol cols="12" md="4">
+            <VTextField v-model="search" placeholder="Search users..." prepend-inner-icon="tabler-search" clearable
+              @keyup.enter="handleSearch" @click:clear="handleSearch" />
           </VCol>
-          <VCol
-            cols="12"
-            md="2"
-          >
-            <VBtn
-              color="primary"
-              block
-              @click="handleSearch"
-            >
+          <VCol cols="12" md="2">
+            <VBtn color="primary" block @click="handleSearch">
               Search
             </VBtn>
           </VCol>
@@ -153,48 +107,33 @@ const handleDelete = (id: number) => {
 
     <!-- Data Table -->
     <VCard>
-      <VDataTable
-        :headers="headers"
-        :items="users"
-        :loading="loading"
-        :items-per-page="itemsPerPage"
-        :page="page"
-        :items-length="totalItems"
-        @update:page="page = $event; fetchUsers()"
-        @update:items-per-page="itemsPerPage = $event; fetchUsers()"
-      >
+      <VDataTable :headers="headers" :items="users" :loading="loading" :items-per-page="itemsPerPage" :page="page"
+        :items-length="totalItems" @update:page="page = $event; fetchUsers()"
+        @update:items-per-page="itemsPerPage = $event; fetchUsers()">
+        <template #item.role="{ item }">
+          <div class="d-flex flex-wrap gap-2">
+            <VChip
+              v-for="role in item.role"
+              :key="role"
+              color="primary"
+              size="small"
+              variant="tonal"
+              class="text-capitalize"
+            >
+              {{ role }}
+            </VChip>
+          </div>
+        </template>
         <template #item.is_active="{ item }">
-          <VChip
-            :color="item.is_active ? 'success' : 'error'"
-            size="small"
-            class="text-uppercase"
-          >
+          <VChip :color="item.is_active ? 'success' : 'error'" size="small" class="text-uppercase">
             {{ item.is_active ? 'Active' : 'Inactive' }}
           </VChip>
         </template>
 
         <template #item.actions="{ item }">
-          <VBtn
-            icon="tabler-eye"
-            variant="text"
-            size="small"
-            color="info"
-            :to="`/users/${item.id}`"
-          />
-          <VBtn
-            icon="tabler-edit"
-            variant="text"
-            size="small"
-            color="warning"
-            :to="`/users/${item.id}/edit`"
-          />
-          <VBtn
-            icon="tabler-trash"
-            variant="text"
-            size="small"
-            color="error"
-            @click="handleDelete(item.id)"
-          />
+          <VBtn icon="tabler-eye" variant="text" size="small" color="info" :to="`/users/${item.id}`" />
+          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/users/${item.id}/edit`" />
+          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="handleDelete(item.id)" />
         </template>
       </VDataTable>
     </VCard>
