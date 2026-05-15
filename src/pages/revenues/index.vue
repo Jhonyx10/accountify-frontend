@@ -38,83 +38,63 @@ const headers = [
   { title: 'Actions', key: 'actions', sortable: false },
 ]
 
+import { $api } from '@/utils/api'
+
 // Fetch revenues
 const fetchRevenues = async () => {
-  try {
-    loading.value = true
+    try {
+        loading.value = true
 
-    // TODO: Replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 500))
+        const response = await $api('/revenues', {
+            params: {
+                page: page.value,
+                per_page: itemsPerPage.value,
+                search: search.value || undefined,
+                category: selectedCategory.value && selectedCategory.value !== 'All' ? selectedCategory.value : undefined,
+            },
+        })
 
-    // Mock data
-    let data = [
-      {
-        id: 1,
-        date: '2024-03-22',
-        amount: 4500.00,
-        account: 'Chase Business',
-        customer: 'Wayne Enterprises',
-        category: 'Consulting',
-        reference: 'INV-10022',
-      },
-      {
-        id: 2,
-        date: '2024-03-24',
-        amount: 1200.00,
-        account: 'Bank of America',
-        customer: 'Stark Industries',
-        category: 'Sales',
-        reference: 'INV-10023',
-      },
-      {
-        id: 3,
-        date: '2024-03-25',
-        amount: 899.00,
-        account: 'Stripe Account',
-        customer: 'Daily Planet',
-        category: 'Subscription',
-        reference: 'SUB-44X9',
-      },
-    ]
+        const data = response.data || []
 
-    if (selectedCategory.value && selectedCategory.value !== 'All')
-      data = data.filter(r => r.category === selectedCategory.value)
+        revenues.value = data.map((r: any) => ({
+            id: r.id,
+            date: r.date,
+            amount: r.amount,
+            account: r.account?.bank_name || 'N/A',
+            customer: r.customer?.name || 'N/A',
+            category: r.category?.name || 'N/A',
+            reference: r.reference || '',
+        }))
 
-    if (search.value) {
-      const q = search.value.toLowerCase()
-
-      data = data.filter(r =>
-        r.reference.toLowerCase().includes(q)
-                || r.customer.toLowerCase().includes(q)
-                || r.account.toLowerCase().includes(q),
-      )
+        totalItems.value = response.meta?.total ?? revenues.value.length
     }
-
-    revenues.value = data
-    totalItems.value = data.length
-  }
-  catch (error) {
-    console.error('Error fetching revenues:', error)
-  }
-  finally {
-    loading.value = false
-  }
+    catch (error) {
+        console.error('Error fetching revenues:', error)
+    }
+    finally {
+        loading.value = false
+    }
 }
 
 onMounted(() => {
-  fetchRevenues()
+    fetchRevenues()
 })
 
 const handleSearch = () => {
-  page.value = 1
-  fetchRevenues()
+    page.value = 1
+    fetchRevenues()
 }
 
-const handleDelete = (id: number) => {
-  if (confirm('Are you sure you want to delete this revenue record?')) {
-    // TODO: Implement delete API call
-    console.log('Delete revenue:', id)
-  }
+const handleDelete = async (id: number) => {
+    if (confirm('Are you sure you want to delete this revenue record?')) {
+        try {
+            await $api(`/revenues/${id}`, { method: 'DELETE' })
+            fetchRevenues()
+        }
+        catch (error) {
+            console.error('Error deleting revenue:', error)
+        }
+    }
 }
 </script>
 

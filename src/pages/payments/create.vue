@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -12,7 +13,6 @@ definePage({
 const router = useRouter()
 const route = useRoute()
 
-// Capture ?bill_id from URL if navigating from a Bill detail page
 const initialBillId = computed(() => {
   return route.query.bill_id ? Number(route.query.bill_id) : null
 })
@@ -23,10 +23,10 @@ const form = ref({
   account_id: null as number | null,
   vendor_id: null as number | null,
   bill_id: initialBillId.value,
-  category_id: null as string | null,
+  category_id: null as number | null,
   reference: `PAY-${Math.floor(1000 + Math.random() * 9000)}`,
   description: '',
-  payment_method: 'Bank Transfer',
+  payment_method: 1, // Defaulting to integer logic if backend wants ID
 })
 
 const loading = ref(false)
@@ -37,60 +37,79 @@ const rules = {
   positiveNumber: (value: number) => value > 0 || 'Must be greater than zero.',
 }
 
-// Mock Options
-const bankAccounts = [
-  { title: 'Chase Business (**** 1234)', value: 1, balance: 45250.00 },
-  { title: 'Bank of America (**** 5678)', value: 2, balance: 12400.50 },
-  { title: 'Stripe Account (acc_12...)', value: 3, balance: 5000.00 },
+const bankAccounts = ref<any[]>([])
+const vendors = ref<any[]>([])
+const bills = ref<any[]>([])
+const categories = ref<any[]>([])
+
+const paymentMethods = [
+  { title: 'Bank Transfer', value: 1 },
+  { title: 'Credit Card', value: 2 },
+  { title: 'Cash', value: 3 },
+  { title: 'Check', value: 4 },
+  { title: 'Online Gateway', value: 5 }
 ]
 
-const vendors = [
-  { title: 'Acme Cloud Hosting', value: 101 },
-  { title: 'LexCorp Logistics', value: 102 },
-  { title: 'Central City Supplies', value: 103 },
-]
+const fetchOptions = async () => {
+    try {
+        const [banksRes, vendorsRes, billsRes, catRes] = await Promise.all([
+            $api('/bank-accounts', { params: { per_page: 50 } }),
+            $api('/venders', { params: { per_page: 50 } }),
+            $api('/bills', { params: { per_page: 100 } }),
+            $api('/product-categories?type=Expense', { params: { per_page: 50 } }),
+        ])
 
-// Mock bills for a vendor. Normally fetched dynamically based on vendor_id selected
-const bills = [
-  { title: 'BILL-0042 ($3,450.00) - Acme Cloud', value: 1, vendor_id: 101, openAmount: 3450.00 },
-  { title: 'BILL-0043 ($8,200.50) - LexCorp', value: 2, vendor_id: 102, openAmount: 8200.50 },
-]
+        bankAccounts.value = banksRes.data.map((acc: any) => ({
+            title: `${acc.bank_name} - ${acc.holder_name}`,
+            value: acc.id,
+            balance: acc.opening_balance || 0
+        }))
+
+        vendors.value = vendorsRes.data.map((v: any) => ({
+            title: v.name,
+            value: v.id
+        }))
+
+        bills.value = billsRes.data.map((b: any) => ({
+            title: `BILL-${String(b.bill_id).padStart(4, '0')} ($${b.amount}) - ` + (b.vender ? b.vender.name : 'Unknown'),
+            value: b.id,
+            vendor_id: b.vender_id,
+            openAmount: b.amount // Ideally we get remaining amount but fallback to total
+        }))
+
+        categories.value = catRes.data.map((c: any) => ({
+            title: c.name,
+            value: c.id
+        }))
+    } catch(e) {
+        console.error('Error fetching context options:', e)
+    }
+}
+
+onMounted(() => {
+    fetchOptions()
+})
 
 const filteredBills = computed(() => {
-  if (!form.value.vendor_id)
-    return bills
+  if (!form.value.vendor_id) return bills.value
 
-  return bills.filter(b => b.vendor_id === form.value.vendor_id)
+  return bills.value.filter(b => b.vendor_id === form.value.vendor_id)
 })
 
-const categories = [
-  { title: 'Operating Expense', value: 'Operating Expense' },
-  { title: 'Cost of Goods', value: 'Cost of Goods' },
-  { title: 'Payroll', value: 'Payroll' },
-  { title: 'Marketing', value: 'Marketing' },
-  { title: 'Other', value: 'Other' },
-]
-
-const paymentMethods = ['Bank Transfer', 'Credit Card', 'Cash', 'Check', 'Online Gateway']
-
-// Smart UI hints
 const selectedBankAccountInfo = computed(() => {
-  if (!form.value.account_id)
-    return null
-
-  return bankAccounts.find(a => a.value === form.value.account_id)
+  if (!form.value.account_id) return null
+  return bankAccounts.value.find(a => a.value === form.value.account_id)
 })
 
-// Auto-populate amount if a bill is selected and amount is purely empty
 const onBillChange = () => {
   if (form.value.bill_id) {
-    const selectedBill = bills.find(b => b.value === form.value.bill_id)
+    const selectedBill = bills.value.find(b => b.value === form.value.bill_id)
     if (selectedBill && !form.value.amount) {
       form.value.amount = selectedBill.openAmount
 
-      // Also sync vendor if not already set
-      if (!form.value.vendor_id)
+      if (!form.value.vendor_id) {
         form.value.vendor_id = selectedBill.vendor_id
+      }
     }
   }
 }
@@ -101,11 +120,10 @@ const submitForm = async () => {
   if (valid) {
     loading.value = true
     try {
-      // TODO: Replace with actual API call
-      console.log('Submitting payment:', form.value)
-
-      // Simulate API delay
-      await new Promise(resolve => setTimeout(resolve, 500))
+      await $api('/payments', {
+         method: 'POST',
+         body: form.value
+      })
 
       router.push('/payments')
     }

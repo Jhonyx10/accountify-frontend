@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { $api } from '@/utils/api'
 import { onMounted, ref } from 'vue'
 
 definePage({
@@ -37,49 +38,17 @@ const fetchJournals = async () => {
   try {
     loading.value = true
 
-    // TODO: Replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 500))
-
-    // Mock data
-    let data = [
-      {
-        id: 1,
-        journal_id: 'JE-0001',
-        date: '2024-03-22',
-        reference: 'Initial Investment',
-        description: 'Record initial owner investment into business checking',
-        amount: 10000.00,
+    const response: any = await $api('/journal-entries', {
+      params: {
+        page: page.value,
+        per_page: itemsPerPage.value,
+        search: search.value,
       },
-      {
-        id: 2,
-        journal_id: 'JE-0002',
-        date: '2024-03-25',
-        reference: 'Depreciation Q1',
-        description: 'Record quarterly depreciation for office equipment',
-        amount: 450.00,
-      },
-      {
-        id: 3,
-        journal_id: 'JE-0003',
-        date: '2024-03-28',
-        reference: 'Accrued Wages',
-        description: 'Accrue wages for end of month payroll',
-        amount: 3200.00,
-      },
-    ]
+    })
 
-    if (search.value) {
-      const q = search.value.toLowerCase()
-
-      data = data.filter(j =>
-        j.journal_id.toLowerCase().includes(q)
-                || (j.reference && j.reference.toLowerCase().includes(q))
-                || (j.description && j.description.toLowerCase().includes(q)),
-      )
-    }
-
+    const data = response.data || response;
     journalEntries.value = data
-    totalItems.value = data.length
+    totalItems.value = response.meta ? response.meta.total : data.length
   }
   catch (error) {
     console.error('Error fetching journal entries:', error)
@@ -98,9 +67,15 @@ const handleSearch = () => {
   fetchJournals()
 }
 
-const handleDelete = (id: number) => {
-  if (confirm('Are you sure you want to delete this journal entry? This will reverse its effect on the ledger.'))
-    console.log('Delete journal:', id)
+const handleDelete = async (id: number) => {
+  if (confirm('Are you sure you want to delete this journal entry? This will reverse its effect on the ledger.')) {
+      try {
+          await $api(`/journal-entries/${id}`, { method: 'DELETE' });
+          fetchJournals();
+      } catch (e: any) {
+          alert(e.response?.data?.message || 'Error deleting journal entry');
+      }
+  }
 }
 </script>
 

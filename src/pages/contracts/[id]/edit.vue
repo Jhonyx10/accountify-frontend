@@ -36,11 +36,7 @@ const customers = [
   { title: 'Global Industries', value: 3 },
 ]
 
-const contractTypes = [
-  { title: 'Maintenance', value: 1 },
-  { title: 'Development', value: 2 },
-  { title: 'Consulting', value: 3 },
-]
+const contractTypes = ref<any[]>([])
 
 const statuses = [
   { title: 'Pending', value: 'pending' },
@@ -57,7 +53,18 @@ const formRef = ref()
 onMounted(async () => {
   loading.value = true
   try {
-    // Simulate API
+    // Fetch Contract Types from API
+    try {
+      const typesRes = await $api('/contract-types')
+      contractTypes.value = (typesRes.data || typesRes).map((c: any) => ({
+        title: c.name,
+        value: c.id
+      }))
+    } catch (err) {
+      console.error('Failed to fetch contract types', err)
+    }
+
+    // Simulate API for fetching contract details
     await new Promise(resolve => setTimeout(resolve, 800))
 
     form.value = {

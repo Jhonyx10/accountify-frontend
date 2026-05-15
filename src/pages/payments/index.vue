@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -40,63 +41,32 @@ const headers = [
   { title: 'Actions', key: 'actions', sortable: false },
 ]
 
-// Fetch payments
 const fetchPayments = async () => {
   try {
     loading.value = true
 
-    // TODO: Replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 500))
-
-    // Mock data
-    let data = [
-      {
-        id: 1,
-        date: '2024-03-24',
-        amount: 3450.00,
-        account: 'Chase Business',
-        vendor: 'Acme Cloud Hosting',
-        bill_number: 'BILL-0042',
-        category: 'Operating Expense',
-        reference: 'PAY-10022',
+    const response = await $api('/payments', {
+      params: {
+        page: page.value,
+        per_page: itemsPerPage.value,
+        search: search.value,
       },
-      {
-        id: 2,
-        date: '2024-03-26',
-        amount: 8200.50,
-        account: 'Bank of America',
-        vendor: 'LexCorp Logistics',
-        bill_number: 'BILL-0043',
-        category: 'Cost of Goods',
-        reference: 'PAY-10023',
-      },
-      {
-        id: 3,
-        date: '2024-03-28',
-        amount: 155.00,
-        account: 'Chase Business',
-        vendor: null,
-        bill_number: null,
-        category: 'Other',
-        reference: 'PAY-10024',
-      },
-    ]
+    })
+    
+    // Process data to map relationships
+    const data = response.data.map((item: any) => ({
+      id: item.id,
+      date: item.date,
+      amount: item.amount,
+      account: item.account ? item.account.bank_name : 'Unknown Account',
+      vendor: item.vender ? item.vender.name : null,
+      bill_number: item.bill ? `BILL-${String(item.bill.bill_id).padStart(4, '0')}` : null,
+      category: item.category_id || 'Other', // Update this based on your category model if needed
+      reference: item.reference || 'PAY-' + item.id,
+    }))
 
-    if (selectedCategory.value && selectedCategory.value !== 'All')
-      data = data.filter(p => p.category === selectedCategory.value)
-
-    if (search.value) {
-      const q = search.value.toLowerCase()
-
-      data = data.filter(p =>
-        p.reference.toLowerCase().includes(q)
-                || (p.vendor && p.vendor.toLowerCase().includes(q))
-                || p.account.toLowerCase().includes(q),
-      )
-    }
-
-    payments.value = data
-    totalItems.value = data.length
+    payments.value = Object.freeze(data) as Payment[]
+    totalItems.value = response.meta.total
   }
   catch (error) {
     console.error('Error fetching payments:', error)
@@ -115,10 +85,15 @@ const handleSearch = () => {
   fetchPayments()
 }
 
-const handleDelete = (id: number) => {
+const handleDelete = async (id: number) => {
   if (confirm('Are you sure you want to delete this payment record?')) {
-    // TODO: Implement delete API call
-    console.log('Delete payment:', id)
+    try {
+      await $api(`/payments/${id}`, { method: 'DELETE' })
+      fetchPayments()
+    }
+    catch (error) {
+      console.error('Error deleting payment:', error)
+    }
   }
 }
 </script>

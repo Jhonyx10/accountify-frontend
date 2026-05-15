@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -11,69 +12,103 @@ definePage({
 
 const router = useRouter()
 
+interface BankAccount {
+  id: number
+  bank_name: string
+  holder_name: string
+  current_balance: number
+}
+
 const form = ref({
-  from_account_id: null as number | null,
-  to_account_id: null as number | null,
+  from_account: null as number | null,
+  to_account: null as number | null,
   amount: null as number | null,
   date: new Date().toISOString().split('T')[0],
   reference: `TRF-${Math.floor(10000 + Math.random() * 90000)}`,
   description: '',
-  status: 'Completed', // Default assumed behavior for internal transfer logs
+  status: 'Completed',
 })
 
 const loading = ref(false)
+const loadingAccounts = ref(true)
 const formRef = ref()
+const bankAccounts = ref<BankAccount[]>([])
+const snackbar = ref({ show: false, text: '', color: 'error' })
+
+const statusOptions = ['Completed', 'Pending', 'Failed']
 
 const rules = {
   required: (value: any) => !!value || 'Required.',
   positiveNumber: (value: number) => value > 0 || 'Must be greater than zero.',
 }
 
-// Mock Options for Accounts
-const bankAccounts = [
-  { title: 'Chase Business (**** 1234)', value: 1, balance: 45250.00 },
-  { title: 'Bank of America (**** 5678)', value: 2, balance: 12400.50 },
-  { title: 'Stripe Account (acc_12...)', value: 3, balance: 5000.00 },
-]
+const bankAccountItems = computed(() =>
+  bankAccounts.value.map(a => ({
+    title: `${a.bank_name} – ${a.holder_name}`,
+    value: a.id,
+    balance: a.current_balance,
+  })),
+)
 
-const statusOptions = ['Completed', 'Pending', 'Failed']
+const isSameAccount = computed(() =>
+  form.value.from_account
+  && form.value.to_account
+  && form.value.from_account === form.value.to_account,
+)
 
-// Dynamic warning if trying to transfer from/to the same account
-const isSameAccount = computed(() => {
-  return form.value.from_account_id
-        && form.value.to_account_id
-        && form.value.from_account_id === form.value.to_account_id
-})
-
-// Quick lookup to see the balance of the 'From' account to warn if amount exceeds balance
 const fromAccountBalance = computed(() => {
-  if (!form.value.from_account_id)
-    return null
-  const account = bankAccounts.find(a => a.value === form.value.from_account_id)
-
-  return account ? account.balance : null
+  if (!form.value.from_account) return null
+  const acc = bankAccounts.value.find(a => a.id === form.value.from_account)
+  return acc ? acc.current_balance : null
 })
+
+const fetchBankAccounts = async () => {
+  try {
+    loadingAccounts.value = true
+    const res: any = await $api('/bank-accounts', { params: { per_page: -1 } })
+    bankAccounts.value = res.data ?? []
+  }
+  catch (error) {
+    console.error('Failed to load bank accounts:', error)
+    snackbar.value = { show: true, text: 'Failed to load bank accounts', color: 'error' }
+  }
+  finally {
+    loadingAccounts.value = false
+  }
+}
+
+onMounted(fetchBankAccounts)
 
 const submitForm = async () => {
   const { valid } = await formRef.value.validate()
+  if (!valid || isSameAccount.value) return
 
-  if (valid && !isSameAccount.value) {
-    loading.value = true
-    try {
-      // TODO: Replace with actual API call
-      console.log('Submitting transfer:', form.value)
-
-      // Simulate API delay
-      await new Promise(resolve => setTimeout(resolve, 500))
-
-      router.push('/transfers')
-    }
-    catch (error) {
-      console.error('Error creating transfer:', error)
-    }
-    finally {
-      loading.value = false
-    }
+  loading.value = true
+  try {
+    await $api('/transfers', {
+      method: 'POST',
+      body: {
+        from_account: form.value.from_account,
+        to_account: form.value.to_account,
+        amount: form.value.amount,
+        date: form.value.date,
+        reference: form.value.reference,
+        description: form.value.description,
+        status: form.value.status,
+      },
+    })
+    router.push('/transfers')
+  }
+  catch (error: any) {
+    const errData = error?.data ?? error?.response?._data
+    const errors = errData?.errors
+    const msg = errors
+      ? Object.values(errors).flat().join(', ')
+      : errData?.message ?? 'Failed to create transfer.'
+    snackbar.value = { show: true, text: msg, color: 'error' }
+  }
+  finally {
+    loading.value = false
   }
 }
 </script>
@@ -100,8 +135,23 @@ const submitForm = async () => {
       </VBtn>
     </div>
 
+    <!-- Loading Accounts -->
+    <VRow
+      v-if="loadingAccounts"
+      justify="center"
+      class="py-8"
+    >
+      <VProgressCircular
+        indeterminate
+        color="primary"
+      />
+    </VRow>
+
     <!-- Form -->
-    <VRow justify="center">
+    <VRow
+      v-else
+      justify="center"
+    >
       <VCol
         cols="12"
         md="10"
@@ -113,7 +163,7 @@ const submitForm = async () => {
               ref="formRef"
               @submit.prevent="submitForm"
             >
-              <!-- Warning Banner -->
+              <!-- Same Account Warning -->
               <VAlert
                 v-if="isSameAccount"
                 type="error"
@@ -131,8 +181,8 @@ const submitForm = async () => {
                   md="5"
                 >
                   <VSelect
-                    v-model="form.from_account_id"
-                    :items="bankAccounts"
+                    v-model="form.from_account"
+                    :items="bankAccountItems"
                     label="From Account"
                     :rules="[rules.required]"
                     required
@@ -141,7 +191,7 @@ const submitForm = async () => {
                   <div
                     v-if="fromAccountBalance !== null"
                     class="text-caption mt-1 d-flex align-center gap-1"
-                    :class="form.amount && fromAccountBalance < form.amount ? 'text-error' : 'text-medium-emphasis'"
+                    :class="form.amount && fromAccountBalance < (form.amount ?? 0) ? 'text-error' : 'text-medium-emphasis'"
                   >
                     <VIcon
                       icon="tabler-building-bank"
@@ -151,7 +201,7 @@ const submitForm = async () => {
                   </div>
                 </VCol>
 
-                <!-- Visual Separator Icon -->
+                <!-- Visual Arrow -->
                 <VCol
                   cols="12"
                   md="2"
@@ -181,8 +231,8 @@ const submitForm = async () => {
                   md="5"
                 >
                   <VSelect
-                    v-model="form.to_account_id"
-                    :items="bankAccounts"
+                    v-model="form.to_account"
+                    :items="bankAccountItems"
                     label="To Account"
                     :rules="[rules.required]"
                     required
@@ -197,12 +247,12 @@ const submitForm = async () => {
                   <VDivider />
                 </VCol>
 
-                <!-- Amount & Date -->
+                <!-- Amount -->
                 <VCol
                   cols="12"
                   md="6"
                 >
-                  <AppDateTimePicker
+                  <VTextField
                     v-model.number="form.amount"
                     label="Transfer Amount"
                     type="number"
@@ -213,6 +263,7 @@ const submitForm = async () => {
                   />
                 </VCol>
 
+                <!-- Date -->
                 <VCol
                   cols="12"
                   sm="6"
@@ -220,12 +271,13 @@ const submitForm = async () => {
                   <VTextField
                     v-model="form.date"
                     label="Transfer Date"
+                    type="date"
                     :rules="[rules.required]"
                     required
                   />
                 </VCol>
 
-                <!-- Metadata -->
+                <!-- Reference -->
                 <VCol
                   cols="12"
                   sm="6"
@@ -238,6 +290,7 @@ const submitForm = async () => {
                   />
                 </VCol>
 
+                <!-- Status -->
                 <VCol
                   cols="12"
                   sm="6"
@@ -251,6 +304,7 @@ const submitForm = async () => {
                   />
                 </VCol>
 
+                <!-- Description -->
                 <VCol cols="12">
                   <VTextarea
                     v-model="form.description"
@@ -260,6 +314,7 @@ const submitForm = async () => {
                   />
                 </VCol>
 
+                <!-- Actions -->
                 <VCol
                   cols="12"
                   class="mt-4 d-flex justify-end gap-4"
@@ -278,7 +333,7 @@ const submitForm = async () => {
                     color="primary"
                     size="large"
                     :loading="loading"
-                    :disabled="isSameAccount"
+                    :disabled="!!isSameAccount"
                     min-width="150"
                   >
                     Record Transfer
@@ -290,5 +345,14 @@ const submitForm = async () => {
         </VCard>
       </VCol>
     </VRow>
+
+    <VSnackbar
+      v-model="snackbar.show"
+      :color="snackbar.color"
+      location="top right"
+      timeout="4000"
+    >
+      {{ snackbar.text }}
+    </VSnackbar>
   </div>
 </template>

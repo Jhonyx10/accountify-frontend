@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -11,7 +12,7 @@ interface DebitNote {
   id: number
   date: string
   reference: string
-  vendor: string
+  vendor_name: string
   amount: number
   status: string
   description: string
@@ -23,64 +24,28 @@ const search = ref('')
 const page = ref(1)
 const itemsPerPage = ref(10)
 const totalItems = ref(0)
-const selectedStatus = ref<string | null>(null)
 
-const statusOptions = ['All', 'Draft', 'Sent', 'Applied']
-
-// Table headers
 const headers = [
   { title: 'Date', key: 'date', sortable: true },
-  { title: 'Number', key: 'reference', sortable: true },
-  { title: 'Vendor', key: 'vendor', sortable: true },
+  { title: 'Reference', key: 'reference', sortable: true },
+  { title: 'Vendor', key: 'vendor_name', sortable: true },
   { title: 'Amount', key: 'amount', sortable: true, align: 'end' },
   { title: 'Status', key: 'status', sortable: true },
   { title: 'Actions', key: 'actions', sortable: false },
 ]
 
-// Fetch data
 const fetchDebitNotes = async () => {
   try {
     loading.value = true
-
-    // TODO: Replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 500))
-
-    // Mock data
-    let data = [
-      {
-        id: 1,
-        date: '2024-03-24',
-        reference: 'DN-0001',
-        vendor: 'Acme Cloud Hosting',
-        amount: 150.00,
-        status: 'Applied',
-        description: 'SLA downtime compensation',
+    const response = await $api('/debit-notes', {
+      params: {
+        page: page.value,
+        per_page: itemsPerPage.value,
+        search: search.value || undefined,
       },
-      {
-        id: 2,
-        date: '2024-03-26',
-        reference: 'DN-0002',
-        vendor: 'LexCorp Logistics',
-        amount: 75.00,
-        status: 'Sent',
-        description: 'Damaged goods in transit adjustment',
-      },
-    ]
-
-    if (selectedStatus.value && selectedStatus.value !== 'All')
-      data = data.filter(d => d.status === selectedStatus.value)
-
-    if (search.value) {
-      const q = search.value.toLowerCase()
-
-      data = data.filter(d =>
-        d.reference.toLowerCase().includes(q)
-                || d.vendor.toLowerCase().includes(q),
-      )
-    }
-
-    debitNotes.value = data
-    totalItems.value = data.length
+    })
+    debitNotes.value = response.data || []
+    totalItems.value = response.meta?.total ?? debitNotes.value.length
   }
   catch (error) {
     console.error('Error fetching debit notes:', error)
@@ -90,18 +55,24 @@ const fetchDebitNotes = async () => {
   }
 }
 
-onMounted(() => {
-  fetchDebitNotes()
-})
+onMounted(() => fetchDebitNotes())
 
 const handleSearch = () => {
   page.value = 1
   fetchDebitNotes()
 }
 
-const handleDelete = (id: number) => {
-  if (confirm('Are you sure you want to delete this debit note?'))
-    console.log('Delete debit note:', id)
+const handleDelete = async (id: number) => {
+  if (!confirm('Are you sure you want to delete this debit note?'))
+    return
+  try {
+    await $api(`/debit-notes/${id}`, { method: 'DELETE' })
+    await fetchDebitNotes()
+  }
+  catch (error) {
+    console.error('Delete failed:', error)
+    alert('Failed to delete debit note.')
+  }
 }
 
 const getStatusColor = (status: string) => {
@@ -110,7 +81,6 @@ const getStatusColor = (status: string) => {
     Sent: 'primary',
     Draft: 'warning',
   }
-
   return map[status] || 'secondary'
 }
 </script>
@@ -146,24 +116,11 @@ const getStatusColor = (status: string) => {
           >
             <VTextField
               v-model="search"
-              placeholder="Search reference or vendor..."
+              placeholder="Search description..."
               prepend-inner-icon="tabler-search"
               clearable
               @keyup.enter="handleSearch"
               @click:clear="handleSearch"
-            />
-          </VCol>
-          <VCol
-            cols="12"
-            md="3"
-          >
-            <VSelect
-              v-model="selectedStatus"
-              :items="statusOptions"
-              label="Status"
-              placeholder="All Statuses"
-              clearable
-              @update:model-value="handleSearch"
             />
           </VCol>
           <VCol
