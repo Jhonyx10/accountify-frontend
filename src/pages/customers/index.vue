@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { $api } from '@/utils/api'
 import { onMounted, ref } from 'vue'
 import { $api } from '@/utils/api'
 
@@ -48,18 +49,23 @@ const fetchCustomers = async () => {
   try {
     loading.value = true
 
-    const params = new URLSearchParams({
-      page: String(page.value),
-      per_page: String(itemsPerPage.value),
+    const response = await $api('/customers', {
+      params: {
+        page: page.value,
+        per_page: itemsPerPage.value,
+        search: search.value,
+      },
     })
 
-    if (search.value)
-      params.append('search', search.value)
-
-    const response = await $api<any>(`/customers?${params.toString()}`)
-
-    customers.value = response.data ?? []
-    totalItems.value = response.meta?.total ?? customers.value.length
+    // Handle different response structures (standard pagination or direct array)
+    if (response.data && Array.isArray(response.data)) {
+      customers.value = response.data
+      totalItems.value = response.total || response.data.length
+    }
+    else {
+      customers.value = response
+      totalItems.value = response.length
+    }
   }
   catch (error) {
     console.error('Error fetching customers:', error)

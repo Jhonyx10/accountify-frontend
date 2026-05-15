@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { $api } from '@/utils/api'
 import { onMounted, ref } from 'vue'
 import { useApi } from '@/composables/useApi'
 
@@ -65,28 +66,23 @@ const fetchInvoices = async () => {
   try {
     loading.value = true
 
-    const params = new URLSearchParams()
-    params.append('page', page.value.toString())
-    params.append('per_page', itemsPerPage.value.toString())
+    const response = await $api('/invoices', {
+      params: {
+        page: page.value,
+        per_page: itemsPerPage.value,
+        search: search.value,
+        status: statusFilter.value,
+      },
+    })
 
-    if (search.value) {
-      params.append('search', search.value)
+    if (response.data && Array.isArray(response.data)) {
+      invoices.value = response.data
+      totalItems.value = response.meta?.total || response.total || response.data.length
     }
-
-    if (selectedStatus.value !== null && selectedStatus.value !== undefined) {
-      params.append('status', selectedStatus.value.toString())
+    else {
+      invoices.value = response
+      totalItems.value = response.length
     }
-
-    const { data, error } = await useApi(`/invoices?${params.toString()}`).json()
-
-    if (error.value) {
-      showSnackbar('Failed to load invoices', 'error')
-      return
-    }
-
-    const response = data.value
-    invoices.value = response.data || []
-    totalItems.value = response.meta?.total || response.data?.length || 0
   }
   catch (err) {
     console.error('Error fetching invoices:', err)

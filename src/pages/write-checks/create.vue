@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { $api } from '@/utils/api'
 
@@ -45,42 +45,43 @@ const rules = {
   positiveNumber: (value: number) => value > 0 || 'Must be greater than zero.',
 }
 
-// Mock Options
-const bankAccounts = [
-  { title: 'Chase Business (**** 1234)', value: 1, balance: 45250.00 },
-  { title: 'Bank of America (**** 5678)', value: 2, balance: 12400.50 },
-]
+const bankAccounts = ref<{ title: string; value: number; balance: number }[]>([])
+const payees = ref<{ title: string; value: number }[]>([])
+const expenseAccounts = ref<{ title: string; value: number }[]>([])
 
-const payees = [
-  { title: 'Acme Cloud Hosting', value: 101, defaultAddress: '123 Cloud Way\nSuite 4B\nSan Francisco, CA 94107' },
-  { title: 'LexCorp Logistics', value: 102, defaultAddress: '400 Lex Blvd\nMetropolis, NY 10001' },
-  { title: 'Central City Supplies', value: 103, defaultAddress: '800 Flash Ln\nCentral City, MO 64000' },
-]
+onMounted(async () => {
+  try {
+    const [bankRes, vendorRes, coaRes] = await Promise.all([
+      $api('/bank-accounts', { params: { per_page: 200 } }),
+      $api('/venders', { params: { per_page: 200 } }),
+      $api('/chart-of-accounts', { params: { per_page: 200 } }),
+    ])
+    bankAccounts.value = (bankRes.data || []).map((b: any) => ({
+      title: `${b.bank_name} (**** ${String(b.account_number).slice(-4)})`,
+      value: b.id,
+      balance: parseFloat(b.opening_balance) || 0,
+    }))
+    payees.value = (vendorRes.data || []).map((v: any) => ({
+      title: v.name,
+      value: v.id,
+    }))
+    expenseAccounts.value = (coaRes.data || []).map((c: any) => ({
+      title: `${c.code} - ${c.name}`,
+      value: c.id,
+    }))
+  }
+  catch (e) {
+    console.error('Failed to load form data:', e)
+  }
+})
 
-const expenseAccounts = [
-  { title: '60000 - Operating Expense', value: 1 },
-  { title: '61000 - Cost of Goods', value: 2 },
-  { title: '62000 - Payroll', value: 3 },
-  { title: '63000 - Marketing', value: 4 },
-  { title: '69000 - Other', value: 5 },
-]
-
-// Smart UI hints
 const selectedBankAccountInfo = computed(() => {
   if (!form.value.bank_account_id)
     return null
-
-  return bankAccounts.find(a => a.value === form.value.bank_account_id)
+  return bankAccounts.value.find((a: any) => a.value === form.value.bank_account_id)
 })
 
-// Auto pull address logic
-const handlePayeeChange = () => {
-  if (form.value.payee_id) {
-    const payee = payees.find(p => p.value === form.value.payee_id)
-    if (payee && !form.value.address)
-      form.value.address = payee.defaultAddress
-  }
-}
+const handlePayeeChange = () => { /* address no longer auto-filled from mock */ }
 
 // Splits Math
 const totalSplitAmount = computed(() => {

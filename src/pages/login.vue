@@ -39,33 +39,37 @@ const authThemeImg = useGenerateImageVariant(
 
 const authThemeMask = useGenerateImageVariant(authV2MaskLight, authV2MaskDark)
 
+const router = useRouter()
+const route = useRoute()
+const error = ref('')
+const isLoading = ref(false)
+
 const login = async () => {
-  errorMsg.value = ''
-  loading.value = true
   try {
-    const response = await $api<any>('/login', {
+    error.value = ''
+    isLoading.value = true
+    const res = await $api('/login', {
       method: 'POST',
       body: {
         email: form.value.email,
         password: form.value.password,
       },
     })
-
-    // Save token in cookie
-    const accessToken = useCookie('accessToken')
-    accessToken.value = response.access_token
-
-    // Save user data in cookie
-    const userData = useCookie('userData')
-    userData.value = JSON.stringify(response.user)
-
-    router.push('/')
-  }
-  catch (error: any) {
-    errorMsg.value = error?.data?.message ?? 'Invalid login credentials. Please try again.'
-  }
-  finally {
-    loading.value = false
+    
+    if (res.token || res.access_token) {
+      useCookie('accessToken').value = res.token || res.access_token
+      useCookie('userData').value = res.user
+      
+      const to = route.query.to ? String(route.query.to) : '/'
+      router.push(to)
+    } else {
+      error.value = 'Failed to authenticate.'
+    }
+  } catch (err: any) {
+    console.error(err)
+    error.value = err.data?.message || err.message || 'Invalid email or password'
+  } finally {
+    isLoading.value = false
   }
 }
 </script>
@@ -129,6 +133,13 @@ const login = async () => {
           </p>
         </VCardText>
         <VCardText>
+          <VAlert
+            v-if="error"
+            type="error"
+            class="mb-4"
+          >
+            {{ error }}
+          </VAlert>
           <VForm @submit.prevent="login">
             <VRow>
               <!-- email -->
@@ -182,7 +193,8 @@ const login = async () => {
                 <VBtn
                   block
                   type="submit"
-                  :loading="loading"
+                  :loading="isLoading"
+                  :disabled="isLoading"
                 >
                   Login
                 </VBtn>
