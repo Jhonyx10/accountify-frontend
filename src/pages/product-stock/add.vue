@@ -1,11 +1,12 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useApi } from '@/composables/useApi'
 
 definePage({
   meta: {
     layout: 'default',
-    title: 'Add Stock',
+    title: 'Add Manual Stock',
   },
 })
 
@@ -28,13 +29,7 @@ const rules = {
   nonzero: (value: number) => value !== 0 || 'Must not be zero.',
 }
 
-// Mock Options
-const products = ref([
-  { title: 'Office Chair (FURN-CHR-01)', value: 1, current_stock: 45 },
-  { title: 'Laptop PRO 15" (HW-LAP-15)', value: 2, current_stock: 8 },
-  { title: 'Wireless Mouse (HW-MOU-01)', value: 3, current_stock: 120 },
-  { title: 'Standing Desk (FURN-DSK-02)', value: 4, current_stock: 0 },
-])
+const products = ref<{ title: string, value: number, current_stock: number }[]>([])
 
 const reasons = [
   'Restock',
@@ -47,13 +42,29 @@ const reasons = [
 const preselectProduct = () => {
   if (route.query.product_id) {
     const id = Number(route.query.product_id)
-    if (products.value.find(p => p.value === id))
       form.value.product_id = id
   }
 }
 
+const fetchProducts = async () => {
+    try {
+        const { data } = await useApi('/product-stock/summary').get().json()
+        if (data.value && data.value.data) {
+            products.value = data.value.data.map((p: any) => ({
+                title: `${p.product_name} (${p.product_sku || 'No SKU'})`,
+                value: p.product_id,
+                current_stock: p.current_stock
+            }))
+
+            preselectProduct()
+        }
+    } catch (err) {
+        console.error('Error fetching products for stock:', err)
+    }
+}
+
 onMounted(() => {
-  preselectProduct()
+  fetchProducts()
 })
 
 const submitForm = async () => {
@@ -62,18 +73,20 @@ const submitForm = async () => {
   if (valid) {
     loadingSubmit.value = true
     try {
-      const payload = { ...form.value }
+      const payload = {
+          product_id: form.value.product_id,
+          quantity: form.value.quantity,
+          type: form.value.reason,
+          description: form.value.notes
+      }
 
-      // TODO: Replace with actual API call
-      console.log('Submitting stock adjustment:', payload)
-
-      // Simulate API delay
-      await new Promise(resolve => setTimeout(resolve, 500))
-
+      await useApi('/product-stock').post(payload).json()
+      
       router.push('/product-stock')
     }
     catch (error) {
       console.error('Error adjusting stock:', error)
+      alert('Failed to adjust stock. Please check fields.')
     }
     finally {
       loadingSubmit.value = false
@@ -88,10 +101,10 @@ const submitForm = async () => {
     <div class="d-flex align-center justify-space-between mb-6">
       <div>
         <h2 class="text-h4 font-weight-bold mb-1">
-          Add Stock
+          Add Manual Stock Adjustment
         </h2>
         <p class="text-body-2 text-medium-emphasis">
-          Manually adjust inventory levels
+          Manually adjust inventory levels outside of purchases/sales
         </p>
       </div>
       <VBtn
@@ -136,8 +149,7 @@ const submitForm = async () => {
                       icon="tabler-box"
                       size="14"
                     />
-                    Current Stock: <strong>{{ products.find(p => p.value
-                      === form.product_id)?.current_stock }}</strong>
+                    Current Stock Base: <strong>{{ products.find(p => p.value === form.product_id)?.current_stock }}</strong>
                   </div>
                 </VCol>
 

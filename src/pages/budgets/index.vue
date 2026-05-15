@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { $api } from '@/utils/api'
+import { useSnackbar } from '@/composables/useSnackbar'
 
 definePage({
   meta: {
@@ -23,6 +25,11 @@ const page = ref(1)
 const itemsPerPage = ref(10)
 const totalItems = ref(0)
 const selectedPeriod = ref<string | null>(null)
+const { showSnackbar } = useSnackbar()
+
+// Deletion Dialog
+const isDeleteDialogVisible = ref(false)
+const budgetToDelete = ref<number | null>(null)
 
 const periods = ['monthly', 'quarterly', 'half-yearly', 'yearly']
 
@@ -39,51 +46,14 @@ const fetchBudgets = async () => {
   try {
     loading.value = true
 
-    // TODO: Replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 500))
-
-    // Mock data
-    let data = [
-      {
-        id: 1,
-        name: 'FY 2024 Operating Budget',
-        period: 'yearly',
-        from: '2024',
-        to: null,
-        created_at: '2024-01-10T08:30:00Z',
+    const res = await $api('/api/budgets', {
+      query: {
+        per_page: 1000, // Fetch all for frontend filtering
       },
-      {
-        id: 2,
-        name: 'Q1 Marketing Push',
-        period: 'quarterly',
-        from: '2024-01',
-        to: '2024-03',
-        created_at: '2024-01-15T10:15:00Z',
-      },
-      {
-        id: 3,
-        name: 'Monthly Office Supplies',
-        period: 'monthly',
-        from: '2024-03',
-        to: null,
-        created_at: '2024-02-28T14:45:00Z',
-      },
-    ]
+    })
 
-    if (selectedPeriod.value && selectedPeriod.value !== 'All')
-      data = data.filter(b => b.period === selectedPeriod.value)
-
-    if (search.value) {
-      const q = search.value.toLowerCase()
-
-      data = data.filter(b =>
-        b.name.toLowerCase().includes(q)
-                || (b.from && b.from.toLowerCase().includes(q)),
-      )
-    }
-
-    budgets.value = data
-    totalItems.value = data.length
+    budgets.value = res.data
+    totalItems.value = res.meta.total
   }
   catch (error) {
     console.error('Error fetching budgets:', error)
@@ -93,18 +63,52 @@ const fetchBudgets = async () => {
   }
 }
 
+const filteredBudgets = computed(() => {
+  let result = [...budgets.value]
+
+  // Filter by period
+  if (selectedPeriod.value && selectedPeriod.value !== 'All')
+    result = result.filter(b => b.period === selectedPeriod.value)
+
+  // Search filter
+  if (search.value) {
+    const q = search.value.toLowerCase()
+    result = result.filter(b =>
+      b.name.toLowerCase().includes(q) ||
+      (b.from && b.from.toLowerCase().includes(q))
+    )
+  }
+
+  return result
+})
+
 onMounted(() => {
   fetchBudgets()
 })
 
-const handleSearch = () => {
-  page.value = 1
-  fetchBudgets()
+
+const handleDelete = async (id: number) => {
+  budgetToDelete.value = id
+  isDeleteDialogVisible.value = true
 }
 
-const handleDelete = (id: number) => {
-  if (confirm('Are you sure you want to delete this budget plan?'))
-    console.log('Delete budget:', id)
+const confirmDelete = async () => {
+  if (!budgetToDelete.value)
+    return
+
+  try {
+    await $api(`/api/budgets/${budgetToDelete.value}`, { method: 'DELETE' })
+    showSnackbar('Budget deleted successfully!', 'success')
+    fetchBudgets()
+  }
+  catch (error) {
+    console.error('Error deleting budget:', error)
+    showSnackbar('Failed to delete budget. Please try again.', 'error')
+  }
+  finally {
+    isDeleteDialogVisible.value = false
+    budgetToDelete.value = null
+  }
 }
 
 const getPeriodColor = (period: string) => {
@@ -131,11 +135,7 @@ const getPeriodColor = (period: string) => {
           Plan and forecast income and expenses over various periods.
         </p>
       </div>
-      <VBtn
-        color="primary"
-        prepend-icon="tabler-plus"
-        to="/budgets/create"
-      >
+      <VBtn color="primary" prepend-icon="tabler-plus" to="/budgets/create">
         Create Budget
       </VBtn>
     </div>
@@ -144,44 +144,13 @@ const getPeriodColor = (period: string) => {
     <VCard class="mb-6">
       <VCardText>
         <VRow>
-          <VCol
-            cols="12"
-            md="4"
-          >
-            <VTextField
-              v-model="search"
-              placeholder="Search budget name..."
-              prepend-inner-icon="tabler-search"
-              clearable
-              @keyup.enter="handleSearch"
-              @click:clear="handleSearch"
-            />
+          <VCol cols="12" md="6">
+            <VTextField v-model="search" placeholder="Search budget name or year..." prepend-inner-icon="tabler-search"
+              clearable />
           </VCol>
-          <VCol
-            cols="12"
-            md="3"
-          >
-            <VSelect
-              v-model="selectedPeriod"
-              :items="['All', ...periods]"
-              label="Period"
-              placeholder="All Periods"
-              clearable
-              @update:model-value="handleSearch"
-            />
-          </VCol>
-          <VCol
-            cols="12"
-            md="2"
-          >
-            <VBtn
-              color="primary"
-              block
-              class="mt-1"
-              @click="handleSearch"
-            >
-              Search
-            </VBtn>
+          <VCol cols="12" md="6">
+            <VSelect v-model="selectedPeriod" :items="['All', ...periods]" label="Period" placeholder="All Periods"
+              clearable />
           </VCol>
         </VRow>
       </VCardText>
@@ -189,32 +158,16 @@ const getPeriodColor = (period: string) => {
 
     <!-- Data Table -->
     <VCard>
-      <VDataTable
-        :headers="headers as any"
-        :items="budgets"
-        :loading="loading"
-        :items-per-page="itemsPerPage"
-        :page="page"
-        :items-length="totalItems"
-        @update:page="page = $event; fetchBudgets()"
-        @update:items-per-page="itemsPerPage = $event; fetchBudgets()"
-      >
+      <VDataTable :headers="headers as any" :items="filteredBudgets" :loading="loading" :items-per-page="itemsPerPage"
+        v-model:page="page">
         <template #item.name="{ item }">
-          <RouterLink
-            :to="`/budgets/${item.id}`"
-            class="text-primary font-weight-medium text-decoration-none"
-          >
+          <RouterLink :to="`/budgets/${item.id}`" class="text-medium-emphasis font-weight-medium text-decoration-none">
             {{ item.name }}
           </RouterLink>
         </template>
 
         <template #item.period="{ item }">
-          <VChip
-            :color="getPeriodColor(item.period)"
-            size="small"
-            class="text-capitalize"
-            variant="tonal"
-          >
+          <VChip :color="getPeriodColor(item.period)" size="small" class="text-capitalize" variant="tonal">
             {{ item.period }}
           </VChip>
         </template>
@@ -230,29 +183,32 @@ const getPeriodColor = (period: string) => {
         </template>
 
         <template #item.actions="{ item }">
-          <VBtn
-            icon="tabler-eye"
-            variant="text"
-            size="small"
-            color="info"
-            :to="`/budgets/${item.id}`"
-          />
-          <VBtn
-            icon="tabler-edit"
-            variant="text"
-            size="small"
-            color="warning"
-            :to="`/budgets/${item.id}/edit`"
-          />
-          <VBtn
-            icon="tabler-trash"
-            variant="text"
-            size="small"
-            color="error"
-            @click="handleDelete(item.id)"
-          />
+          <VBtn icon="tabler-eye" variant="text" size="small" color="info" :to="`/budgets/${item.id}`" />
+          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/budgets/${item.id}/edit`" />
+          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="handleDelete(item.id)" />
         </template>
       </VDataTable>
     </VCard>
+
+    <!-- Delete Confirmation Dialog -->
+    <VDialog v-model="isDeleteDialogVisible" max-width="500px">
+      <VCard>
+        <VCardTitle class="text-h5 pa-6">
+          Delete Budget Plan?
+        </VCardTitle>
+        <VCardText class="px-6 pb-6">
+          Are you sure you want to delete this budget plan? This action cannot be undone.
+        </VCardText>
+        <VCardActions class="pa-6 pt-0">
+          <VSpacer />
+          <VBtn color="secondary" variant="tonal" @click="isDeleteDialogVisible = false">
+            Cancel
+          </VBtn>
+          <VBtn color="error" variant="flat" @click="confirmDelete">
+            Delete
+          </VBtn>
+        </VCardActions>
+      </VCard>
+    </VDialog>
   </div>
 </template>

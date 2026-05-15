@@ -2,10 +2,7 @@
 interface Props {
   confirmationQuestion: string
   isDialogVisible: boolean
-  confirmTitle: string
-  confirmMsg: string
-  cancelTitle: string
-  cancelMsg: string
+  isSubmitting?: boolean
 }
 
 interface Emit {

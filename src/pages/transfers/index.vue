@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -7,101 +8,77 @@ definePage({
   },
 })
 
+interface BankAccountInfo {
+  id: number
+  bank_name: string
+  holder_name: string
+  account_number: string
+}
+
 interface Transfer {
   id: number
   date: string
   reference: string
-  from_account: string
-  to_account: string
+  from_account: number
+  to_account: number
+  from_account_name: string
+  to_account_name: string
+  from_bank_account: BankAccountInfo | null
+  to_bank_account: BankAccountInfo | null
   amount: number
-  status: string // e.g., 'Completed', 'Pending', 'Failed'
+  status: string
+  description: string
 }
 
 const transfers = ref<Transfer[]>([])
 const loading = ref(true)
+const deleting = ref<number | null>(null)
 const search = ref('')
 const page = ref(1)
-const itemsPerPage = ref(10)
+const itemsPerPage = ref(15)
 const totalItems = ref(0)
 const selectedStatus = ref<string | null>(null)
+const snackbar = ref({ show: false, text: '', color: 'success' })
 
 const statusOptions = ['All', 'Completed', 'Pending', 'Failed']
 
-// Table headers
 const headers = [
   { title: 'Date', key: 'date', sortable: true },
   { title: 'Reference', key: 'reference', sortable: true },
-  { title: 'From Account', key: 'from_account', sortable: true },
-  { title: 'To Account', key: 'to_account', sortable: true },
-  { title: 'Amount', key: 'amount', sortable: true, align: 'end' },
+  { title: 'From Account', key: 'from_account_name', sortable: false },
+  { title: 'To Account', key: 'to_account_name', sortable: false },
+  { title: 'Amount', key: 'amount', sortable: true, align: 'end' as const },
   { title: 'Status', key: 'status', sortable: true },
   { title: 'Actions', key: 'actions', sortable: false },
 ]
 
-// Fetch transfers
 const fetchTransfers = async () => {
   try {
     loading.value = true
-
-    // TODO: Replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 500))
-
-    // Mock data
-    let data = [
-      {
-        id: 1,
-        date: '2024-03-22',
-        reference: 'TRF-10022',
-        from_account: 'Stripe Account',
-        to_account: 'Chase Business',
-        amount: 5200.00,
-        status: 'Completed',
-      },
-      {
-        id: 2,
-        date: '2024-03-24',
-        reference: 'TRF-10023',
-        from_account: 'Chase Business',
-        to_account: 'Bank of America',
-        amount: 1500.00,
-        status: 'Pending',
-      },
-      {
-        id: 3,
-        date: '2024-03-25',
-        reference: 'TRF-10024',
-        from_account: 'Chase Business',
-        to_account: 'Stripe Account',
-        amount: 250.00,
-        status: 'Failed',
-      },
-    ]
-
-    if (selectedStatus.value && selectedStatus.value !== 'All')
-      data = data.filter(t => t.status === selectedStatus.value)
-
-    if (search.value) {
-      const q = search.value.toLowerCase()
-
-      data = data.filter(t =>
-        t.reference.toLowerCase().includes(q)
-                || t.from_account.toLowerCase().includes(q)
-                || t.to_account.toLowerCase().includes(q),
-      )
+    const params: Record<string, any> = {
+      page: page.value,
+      per_page: itemsPerPage.value,
     }
+    if (search.value) params.search = search.value
+    if (selectedStatus.value && selectedStatus.value !== 'All') params.status = selectedStatus.value
 
-    transfers.value = data
-    totalItems.value = data.length
+    const res: any = await $api('/transfers', { params })
+    transfers.value = res.data ?? []
+    totalItems.value = res.meta?.total ?? transfers.value.length
   }
   catch (error) {
     console.error('Error fetching transfers:', error)
+    showSnackbar('Failed to load transfers', 'error')
   }
   finally {
     loading.value = false
   }
 }
 
-onMounted(() => {
+onMounted(fetchTransfers)
+
+watch([selectedStatus], () => {
+  page.value = 1
   fetchTransfers()
 })
 
@@ -110,11 +87,34 @@ const handleSearch = () => {
   fetchTransfers()
 }
 
-const handleDelete = (id: number) => {
-  if (confirm('Are you sure you want to delete this transfer record?')) {
-    // TODO: Implement delete API call
-    console.log('Delete transfer:', id)
+const confirmDelete = ref<number | null>(null)
+
+const handleDelete = async (id: number) => {
+  if (confirmDelete.value !== id) {
+    confirmDelete.value = id
+    return
   }
+  try {
+    deleting.value = id
+    await $api(`/transfers/${id}`, { method: 'DELETE' })
+    showSnackbar('Transfer deleted successfully', 'success')
+    fetchTransfers()
+  }
+  catch (error) {
+    showSnackbar('Failed to delete transfer', 'error')
+  }
+  finally {
+    deleting.value = null
+    confirmDelete.value = null
+  }
+}
+
+const cancelConfirm = () => {
+  confirmDelete.value = null
+}
+
+const showSnackbar = (text: string, color = 'success') => {
+  snackbar.value = { show: true, text, color }
 }
 
 const getStatusColor = (status: string) => {
@@ -123,7 +123,6 @@ const getStatusColor = (status: string) => {
     Pending: 'warning',
     Failed: 'error',
   }
-
   return map[status] || 'primary'
 }
 </script>
@@ -137,7 +136,7 @@ const getStatusColor = (status: string) => {
           Transfers
         </h2>
         <p class="text-body-2 text-medium-emphasis">
-          Log and monitor internal funds movement
+          Log and monitor internal funds movement between bank accounts
         </p>
       </div>
       <VBtn
@@ -155,13 +154,14 @@ const getStatusColor = (status: string) => {
         <VRow>
           <VCol
             cols="12"
-            md="4"
+            md="5"
           >
             <VTextField
               v-model="search"
-              placeholder="Search reference or accounts..."
+              placeholder="Search by reference or description..."
               prepend-inner-icon="tabler-search"
               clearable
+              hide-details
               @keyup.enter="handleSearch"
               @click:clear="handleSearch"
             />
@@ -176,7 +176,7 @@ const getStatusColor = (status: string) => {
               label="Status"
               placeholder="All Statuses"
               clearable
-              @update:model-value="handleSearch"
+              hide-details
             />
           </VCol>
           <VCol
@@ -186,7 +186,6 @@ const getStatusColor = (status: string) => {
             <VBtn
               color="primary"
               block
-              class="mt-1"
               @click="handleSearch"
             >
               Search
@@ -198,23 +197,31 @@ const getStatusColor = (status: string) => {
 
     <!-- Data Table -->
     <VCard>
-      <VDataTable
-        :headers="headers as any"
+      <VDataTableServer
+        :headers="headers"
         :items="transfers"
+        :items-length="totalItems"
         :loading="loading"
         :items-per-page="itemsPerPage"
         :page="page"
-        :items-length="totalItems"
         @update:page="page = $event; fetchTransfers()"
-        @update:items-per-page="itemsPerPage = $event; fetchTransfers()"
+        @update:items-per-page="itemsPerPage = $event; page = 1; fetchTransfers()"
       >
         <template #item.reference="{ item }">
           <RouterLink
             :to="`/transfers/${item.id}`"
             class="text-primary font-weight-medium text-decoration-none"
           >
-            {{ item.reference }}
+            {{ item.reference || `TRF-${item.id}` }}
           </RouterLink>
+        </template>
+
+        <template #item.from_account_name="{ item }">
+          {{ item.from_account_name || `Account #${item.from_account}` }}
+        </template>
+
+        <template #item.to_account_name="{ item }">
+          {{ item.to_account_name || `Account #${item.to_account}` }}
         </template>
 
         <template #item.amount="{ item }">
@@ -246,7 +253,24 @@ const getStatusColor = (status: string) => {
             color="warning"
             :to="`/transfers/${item.id}/edit`"
           />
+          <template v-if="confirmDelete === item.id">
+            <VBtn
+              icon="tabler-check"
+              variant="text"
+              size="small"
+              color="error"
+              :loading="deleting === item.id"
+              @click="handleDelete(item.id)"
+            />
+            <VBtn
+              icon="tabler-x"
+              variant="text"
+              size="small"
+              @click="cancelConfirm"
+            />
+          </template>
           <VBtn
+            v-else
             icon="tabler-trash"
             variant="text"
             size="small"
@@ -254,7 +278,28 @@ const getStatusColor = (status: string) => {
             @click="handleDelete(item.id)"
           />
         </template>
-      </VDataTable>
+
+        <template #no-data>
+          <div class="text-center py-8 text-medium-emphasis">
+            <VIcon
+              icon="tabler-arrows-left-right"
+              size="48"
+              class="mb-3 opacity-30"
+            />
+            <p>No transfers found. Click <strong>New Transfer</strong> to get started.</p>
+          </div>
+        </template>
+      </VDataTableServer>
     </VCard>
+
+    <!-- Snackbar -->
+    <VSnackbar
+      v-model="snackbar.show"
+      :color="snackbar.color"
+      location="top right"
+      timeout="3000"
+    >
+      {{ snackbar.text }}
+    </VSnackbar>
   </div>
 </template>

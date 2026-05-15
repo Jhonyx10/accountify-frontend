@@ -21,6 +21,7 @@ const configStore = useConfigStore()
       <RouterView />
 
       <ScrollToTop />
+      <AppSnackbar />
     </VApp>
   </VLocaleProvider>
 </template>

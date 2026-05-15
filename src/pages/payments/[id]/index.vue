@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -37,25 +38,24 @@ const fetchPaymentDetails = async () => {
 
     const paymentId = route.params.id
 
-    // TODO: Replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 500))
+    const response = await $api(`/payments/${paymentId}`)
+    const data = response.data
 
-    // Mock data
     payment.value = {
-      id: Number(paymentId),
-      date: '2024-03-24',
-      amount: 3450.00,
-      account: 'Chase Business',
-      account_id: 1,
-      vendor: 'Acme Cloud Hosting',
-      vendor_id: 101,
-      bill_number: 'BILL-0042',
-      bill_id: 1,
-      category: 'Operating Expense',
-      reference: 'PAY-10022',
-      description: 'Monthly hosting fee. Applied to invoice #BILL-0042.',
-      payment_method: 'Bank Transfer',
-      created_at: '2024-03-24T09:15:00Z',
+      id: data.id,
+      date: data.date,
+      amount: data.amount,
+      account: data.account ? data.account.bank_name : 'N/A',
+      account_id: data.account_id,
+      vendor: data.vender ? data.vender.name : null,
+      vendor_id: data.vender_id,
+      bill_number: data.bill ? `BILL-${String(data.bill.bill_id).padStart(4, '0')}` : null,
+      bill_id: data.bill_id,
+      category: data.category_id || 'Other',
+      reference: data.reference || `PAY-${data.id}`,
+      description: data.description || '',
+      payment_method: data.payment_method || 'Bank Transfer',
+      created_at: data.created_at,
     }
   }
   catch (error) {
