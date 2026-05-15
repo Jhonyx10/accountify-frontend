@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import { $api } from '@/utils/api'
 
@@ -47,21 +47,11 @@ const rules = {
   quantity: (value: number) => value > 0 || 'Must be > 0.',
 }
 
-// Dynamic data
-const vendors = ref<{ title: string; value: number }[]>([])
-const products = ref<{ title: string; value: number; price: number }[]>([])
+import { $api } from '@/utils/api'
 
-const statusOptions = [
-  { title: 'Draft', value: 0 },
-  { title: 'Open', value: 1 },
-  { title: 'Partially Paid', value: 2 },
-  { title: 'Paid', value: 3 },
-]
-
-onMounted(async () => {
-  try {
-    const venderRes = await $api('/venders', { params: { per_page: 100 } })
-    vendors.value = venderRes.data.map((v: any) => ({ title: v.name, value: v.id }))
+// Mocks remain only for status
+const vendors = ref<{ title: string, value: number }[]>([])
+const products = ref<{ title: string, value: number, price: number }[]>([])
 
     const productRes = await $api('/product-services', { params: { per_page: 100 } })
     products.value = productRes.data.map((p: any) => ({ title: p.name, value: p.id, price: p.sale_price }))
@@ -69,6 +59,24 @@ onMounted(async () => {
   catch (error) {
     console.error('Error fetching dropdown data:', error)
   }
+})
+
+const fetchData = async () => {
+  try {
+    const [vendorsRes, productsRes] = await Promise.all([
+      $api('/venders?per_page=100'),
+      $api('/products?per_page=100'),
+    ])
+
+    vendors.value = (vendorsRes.data || []).map((v: any) => ({ title: v.name, value: v.id }))
+    products.value = (productsRes.data || []).map((p: any) => ({ title: p.name, value: p.id, price: Number(p.purchase_price) || 0 }))
+  } catch (error) {
+    console.error('Error fetching data:', error)
+  }
+}
+
+onMounted(() => {
+  fetchData()
 })
 
 // Line Item Logic
@@ -90,7 +98,7 @@ const removeItem = (index: number) => {
 
 // When a product is selected, auto-fill price/desc using mock data
 const onProductChange = (item: LineItem) => {
-  const prod = products.find(p => p.value === item.product_id)
+  const prod = products.value.find(p => p.value === item.product_id)
   if (prod) {
     if (!item.description)
       item.description = prod.title

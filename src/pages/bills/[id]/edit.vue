@@ -46,18 +46,11 @@ const rules = {
   quantity: (value: number) => value > 0 || 'Must be > 0.',
 }
 
-// Dynamic lookups
-const vendors = ref<{ title: string; value: number }[]>([])
-const products = ref<{ title: string; value: number; price: number }[]>([])
+import { $api } from '@/utils/api'
 
-const statusOptions = [
-  { title: 'Draft', value: 0 },
-  { title: 'Open', value: 1 },
-  { title: 'Partially Paid', value: 2 },
-  { title: 'Paid', value: 3 },
-  { title: 'Overdue', value: 4 },
-  { title: 'Cancelled', value: 5 },
-]
+// Mocks remain only for status
+const vendors = ref<{ title: string, value: number }[]>([])
+const products = ref<{ title: string, value: number, price: number }[]>([])
 
 const fetchBillData = async () => {
   try {
@@ -74,34 +67,46 @@ const fetchBillData = async () => {
 
     const billId = route.params.id
 
-    const response = await $api(`/bills/${billId}`)
-    const data = response.data ?? response
+    const [vendorsRes, productsRes] = await Promise.all([
+      $api('/venders?per_page=100'),
+      $api('/products?per_page=100')
+    ])
 
-    form.value = {
-      vendor_id: data.vender_id,
-      bill_number: `BILL-${String(data.bill_id).padStart(4, '0')}`,
-      order_number: data.order_number,
-      bill_date: data.bill_date,
-      due_date: data.due_date,
-      category_id: data.category_id || 1,
-      status: data.status,
-    }
+    vendors.value = (vendorsRes.data || []).map((v: any) => ({ title: v.name, value: v.id }))
+    products.value = (productsRes.data || []).map((p: any) => ({ title: p.name, value: p.id, price: Number(p.purchase_price) || 0 }))
 
-    if (data.products && data.products.length > 0) {
-      items.value = data.products.map((i: any) => ({
-        id: i.id,
-        product_id: i.product_id || null,
-        description: i.description,
-        quantity: i.quantity,
-        price: i.price,
-        tax_rate: i.tax || 0,
-      }))
-    } else {
-        items.value = []
+    try {
+      const billRes = await $api(`/bills/${billId}`)
+      const bill = billRes.data
+      
+      form.value = {
+        vendor_id: bill.vender_id || null,
+        bill_number: bill.bill_number || '',
+        order_number: bill.order_number || '',
+        bill_date: bill.bill_date ? bill.bill_date.split('T')[0] : '',
+        due_date: bill.due_date ? bill.due_date.split('T')[0] : '',
+        status: ['Draft', 'Open', 'Paid', 'Cancelled'][bill.status || 0] || 'Draft',
+        notes: bill.notes || '',
+      }
+
+      if (bill.products && bill.products.length > 0) {
+        items.value = bill.products.map((p: any) => ({
+          id: p.id || Date.now() + Math.random(),
+          product_id: p.product_id,
+          description: p.description || '',
+          quantity: Number(p.quantity) || 1,
+          price: Number(p.price) || 0,
+          tax_rate: Number(p.tax) || 0,
+        }))
+      } else {
+        items.value = [ { id: Date.now(), product_id: null, description: '', quantity: 1, price: 0, tax_rate: 0 } ]
+      }
+    } catch(e) {
+      console.error('Failed to load bill, using defaults', e)
     }
   }
   catch (error) {
-    console.error('Error fetching bill data:', error)
+    console.error('Error fetching data:', error)
   }
   finally {
     loadingForm.value = false
@@ -126,7 +131,7 @@ const removeItem = (index: number) => {
 }
 
 const onProductChange = (item: LineItem) => {
-  const prod = products.find(p => p.value === item.product_id)
+  const prod = products.value.find(p => p.value === item.product_id)
   if (prod) {
     if (!item.description)
       item.description = prod.title

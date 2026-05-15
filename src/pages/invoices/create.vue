@@ -13,6 +13,14 @@ definePage({
 
 const router = useRouter()
 
+definePage({
+    meta: {
+        layout: 'default',
+        title: 'Create Invoice',
+    },
+})
+
+// Form data state
 const form = ref({
     customer_id: null as number | null,
     issue_date: '',
@@ -77,8 +85,8 @@ const removeLineItem = (index: number) => {
 const fetchData = async () => {
     try {
         const [customersData, productsData] = await Promise.all([
-            $api('/customers'),
-            $api('/product-services'),
+            $api('/customers?per_page=100'),
+            $api('/products?per_page=100'),
         ])
 
         customers.value = (customersData.data || []).map((c: any) => ({
@@ -89,7 +97,7 @@ const fetchData = async () => {
         products.value = (productsData.data || []).map((p: any) => ({
             value: p.id,
             title: p.name,
-            price: p.sale_price || 0,
+            price: Number(p.sale_price) || 0,
         }))
     }
     catch (error) {

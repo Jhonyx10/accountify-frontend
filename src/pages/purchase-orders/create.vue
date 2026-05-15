@@ -26,31 +26,50 @@ const items = ref([
   { id: Date.now(), product_id: null as number | null, description: '', quantity: 1, price: 0, tax_rate: 0 },
 ])
 
-const vendors = ref<{ value: number; title: string }[]>([])
-const products = ref<{ value: number; title: string; price: number }[]>([])
-const loading = ref(false)
-const formRef = ref()
+import { onMounted } from 'vue'
 
-const statusOptions = [
-  { title: 'Draft', value: 0 },
-  { title: 'Sent', value: 1 },
-  { title: 'Billed', value: 2 },
-  { title: 'Canceled', value: 3 },
-]
+// Mock vendor list
+const vendors = ref<{ value: number, title: string }[]>([])
 
-onMounted(async () => {
+// Mock product list
+const products = ref<{ value: number, title: string, price: number }[]>([])
+
+const fetchData = async () => {
   try {
-    const [venderRes, productRes] = await Promise.all([
-      $api('/venders', { params: { per_page: 200 } }),
-      $api('/products', { params: { per_page: 200 } }),
+    const [vendorsRes, productsRes] = await Promise.all([
+      $api('/venders?per_page=100'),
+      $api('/products?per_page=100'),
     ])
 
-    vendors.value = (venderRes.data || []).map((v: any) => ({ title: v.name, value: v.id }))
-    products.value = (productRes.data || []).map((p: any) => ({
-      title: p.name,
-      value: p.id,
-      price: p.sale_price ?? p.price ?? 0,
-    }))
+    vendors.value = (vendorsRes.data || []).map((v: any) => ({ title: v.name, value: v.id }))
+    products.value = (productsRes.data || []).map((p: any) => ({ title: p.name, value: p.id, price: Number(p.purchase_price) || 0 }))
+  } catch (error) {
+    console.error('Error fetching data:', error)
+  }
+}
+
+onMounted(() => {
+  fetchData()
+})
+
+// Computed Subtotal & Total
+const subTotal = computed(() => {
+  return items.value.reduce((acc, item) => acc + (item.quantity * item.price), 0)
+})
+
+const totalTax = computed(() => {
+  return items.value.reduce((acc, item) => acc + ((item.quantity * item.price) * (item.tax_rate / 100)), 0)
+})
+
+const grandTotal = computed(() => {
+  return subTotal.value + totalTax.value
+})
+
+const updateItemPrice = (index: number) => {
+  const selectedProduct = products.value.find(p => p.value === items.value[index].product_id)
+  if (selectedProduct) {
+    items.value[index].price = selectedProduct.price
+    updateItemTotal(index)
   }
   catch (error) {
     console.error('Failed to load dropdown data:', error)

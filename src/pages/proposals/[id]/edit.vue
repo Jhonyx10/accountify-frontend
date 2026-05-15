@@ -45,18 +45,11 @@ const rules = {
   required: (value: any) => !!value || value === 0 || 'Required.',
 }
 
-// Data from API
-const customers = ref<Array<{ title: string; value: number }>>([])
-const products = ref<Array<{ title: string; value: number; price: number }>>([])
-const categories = ref<Array<{ title: string; value: number }>>([])
-const taxes = ref<Array<{ title: string; value: number; rate: number }>>([])
+import { $api } from '@/utils/api'
 
-const statuses = [
-  { title: 'Draft', value: 0 },
-  { title: 'Sent', value: 1 },
-  { title: 'Accepted', value: 2 },
-  { title: 'Declined', value: 3 },
-]
+// Mock Select Options
+const customers = ref<{ title: string; value: number }[]>([])
+const products = ref<{ title: string; value: number; price: number }[]>([])
 
 // Fetch reference data
 const fetchReferenceData = async () => {
@@ -117,42 +110,37 @@ const fetchProposalData = async () => {
     const proposalId = route.params.id
     const { data, error } = await useApi(`/proposals/${proposalId}`).json()
 
-    if (error.value || !data.value?.data) {
-      showSnackbar('Failed to load proposal data', 'error')
-      return
-    }
+    const [proposalRes, custRes, prodRes] = await Promise.all([
+      $api(`/proposals/${proposalId}`),
+      $api('/customers?per_page=100'),
+      $api('/products?per_page=100')
+    ])
 
-    const proposal = data.value.data
+    customers.value = (custRes.data || []).map((c: any) => ({ title: c.name, value: c.id }))
+    products.value = (prodRes.data || []).map((p: any) => ({ title: p.name, value: p.id, price: Number(p.sale_price) || 0 }))
 
-    isConverted.value = proposal.is_convert === 1
-
+    const proposal = proposalRes.data
     form.value = {
-      customer_id: proposal.customer_id,
-      issue_date: proposal.issue_date || '',
-      due_date: proposal.due_date || '',
-      category_id: proposal.category_id,
-      status: proposal.status,
+      customer_id: proposal.customer_id || null,
+      issue_date: proposal.issue_date ? proposal.issue_date.split('T')[0] : '',
+      due_date: proposal.send_date ? proposal.send_date.split('T')[0] : '', // mapping send_date
+      status: proposal.status === 0 ? 'Draft' : (proposal.status === 1 ? 'Sent' : (proposal.status === 2 ? 'Accepted' : 'Declined')),
       notes: proposal.notes || '',
     }
 
-    if (proposal.products && proposal.products.length > 0) {
-      items.value = proposal.products.map((p: any) => ({
-        id: p.id || Date.now() + Math.random(),
-        product_id: p.product_id,
-        description: p.description || '',
-        quantity: p.quantity,
-        price: p.price,
-        tax: p.tax || '0',
-        tax_rate: p.tax ? parseFloat(p.tax) : 0,
+    if (proposal.items && proposal.items.length > 0) {
+      items.value = proposal.items.map((i: any) => ({
+        id: i.id || Date.now() + Math.random(),
+        product_id: i.product_id,
+        description: i.description || '',
+        quantity: Number(i.quantity) || 1,
+        price: Number(i.price) || 0,
+        tax_rate: Number(i.tax) || 0
       }))
+    } else {
+      items.value = [ { id: Date.now(), product_id: null, description: '', quantity: 1, price: 0, tax_rate: 0 } ]
     }
-    else {
-      items.value = [
-        { id: Date.now(), product_id: null, description: '', quantity: 1, price: 0, tax: '0', tax_rate: 0 },
-      ]
-    }
-  }
-  catch (error) {
+  } catch (error) {
     console.error('Error fetching proposal data:', error)
     showSnackbar('Failed to load proposal data', 'error')
   }

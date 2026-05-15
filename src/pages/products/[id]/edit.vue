@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useApi } from '@/composables/useApi'
 
 definePage({
   meta: {
@@ -15,12 +16,12 @@ const route = useRoute()
 const form = ref({
   name: '',
   sku: '',
-  type: 'Product',
+  type: 'product',
   sale_price: null as number | null,
   purchase_price: null as number | null,
-  tax_rate: 0,
-  category: '',
-  unit: '',
+  tax_id: null as number | null,
+  category_id: null as number | null,
+  unit_id: null as number | null,
   description: '',
 })
 
@@ -33,42 +34,58 @@ const rules = {
   positiveNumber: (value: number) => value >= 0 || 'Must be 0 or greater.',
 }
 
-// Mock Options
-const itemTypes = ['Product', 'Service']
-const categories = ['Hardware', 'Software', 'Service', 'Hosting', 'Furniture', 'Other']
-const units = ['Piece', 'Hour', 'Month', 'Year', 'Box', 'Kg']
-
-const taxes = [
-  { title: 'No Tax (0%)', value: 0 },
-  { title: 'Sales Tax (5%)', value: 5 },
-  { title: 'VAT (10%)', value: 10 },
-  { title: 'GST (15%)', value: 15 },
+const itemTypes = [
+  { title: 'Product', value: 'product' },
+  { title: 'Service', value: 'service' }
 ]
+const categories = ref<{ title: string, value: number }[]>([])
+const units = ref<{ title: string, value: number }[]>([])
+const taxes = ref<{ title: string, value: number }[]>([])
 
 const fetchProductData = async () => {
   try {
     loadingForm.value = true
-
     const productId = route.params.id
 
-    // TODO: Replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 500))
+    const [productRes, catRes, unitRes, taxRes] = await Promise.all([
+      useApi(`/products/${productId}`).get().json(),
+      useApi('/product-categories?per_page=100').get().json(),
+      useApi('/product-units?per_page=100').get().json(),
+      useApi('/taxes?per_page=100').get().json()
+    ])
 
-    // Mock data population
-    form.value = {
-      name: 'Server Hosting (Year)',
-      sku: 'SRV-HST-01',
-      type: 'Service',
-      sale_price: 1200.00,
-      purchase_price: null,
-      tax_rate: 5,
-      category: 'Hosting',
-      unit: 'Year',
-      description: 'Annual dedicated server hosting with 99.9% uptime SLA.',
+    if (catRes.data.value?.data) {
+      categories.value = catRes.data.value.data.map((c: any) => ({ title: c.name, value: c.id }))
+    }
+    if (unitRes.data.value?.data) {
+      units.value = unitRes.data.value.data.map((u: any) => ({ title: u.name, value: u.id }))
+    }
+    if (taxRes.data.value?.data) {
+      taxes.value = taxRes.data.value.data.map((t: any) => ({ title: `${t.name} (${t.rate}%)`, value: t.id }))
+    }
+
+    if (productRes.error.value) {
+      throw new Error('Failed to fetch product data')
+    }
+
+    const item = productRes.data.value?.data
+    if (item) {
+      form.value = {
+        name: item.name || '',
+        sku: item.sku || '',
+        type: item.type || 'product',
+        sale_price: Number(item.sale_price) || 0,
+        purchase_price: item.purchase_price ? Number(item.purchase_price) : null,
+        tax_id: item.tax_id || null,
+        category_id: item.category_id || null,
+        unit_id: item.unit_id || null,
+        description: item.description || '',
+      }
     }
   }
   catch (error) {
     console.error('Error fetching component data:', error)
+    alert(error)
   }
   finally {
     loadingForm.value = false
@@ -83,20 +100,23 @@ const submitForm = async () => {
     try {
       const payload = { ...form.value }
 
-      // If service, potentially clear out purchase_price logic
-      if (payload.type === 'Service')
-        payload.purchase_price = null
+      if (payload.type === 'service') {
+        payload.purchase_price = 0
+      }
 
-      // TODO: Replace with actual API call
-      console.log('Submitting updated item:', payload)
+      const { data, error } = await useApi(`/products/${route.params.id}`).put(payload).json()
 
-      // Simulate API delay
-      await new Promise(resolve => setTimeout(resolve, 500))
+      if (error.value) {
+        const firstErrorKey = Object.keys(data.value?.errors || {})[0]
+        const firstErrorMsg = firstErrorKey ? data.value.errors[firstErrorKey][0] : 'Failed to update item'
+        throw new Error(firstErrorMsg)
+      }
 
       router.push(`/products/${route.params.id}`)
     }
     catch (error) {
       console.error('Error updating item:', error)
+      alert(error)
     }
     finally {
       loadingSubmit.value = false
@@ -189,6 +209,8 @@ onMounted(() => {
                   <VSelect
                     v-model="form.type"
                     :items="itemTypes"
+                    item-title="title"
+                    item-value="value"
                     label="Item Type"
                     :rules="[rules.required]"
                     required
@@ -237,16 +259,18 @@ onMounted(() => {
                     prefix="₱"
                     min="0"
                     step="0.01"
-                    :disabled="form.type === 'Service'"
-                    :hint="form.type === 'Service' ? 'Not applicable for services' : ''"
+                    :disabled="form.type === 'service'"
+                    :hint="form.type === 'service' ? 'Not applicable for services' : ''"
                     persistent-hint
                   />
                 </VCol>
 
                 <VCol cols="12">
                   <VSelect
-                    v-model="form.tax_rate"
+                    v-model="form.tax_id"
                     :items="taxes"
+                    item-title="title"
+                    item-value="value"
                     label="Applicable Tax Rate"
                     :rules="[rules.required]"
                     required
@@ -270,8 +294,10 @@ onMounted(() => {
               <VRow>
                 <VCol cols="12">
                   <VSelect
-                    v-model="form.category"
+                    v-model="form.category_id"
                     :items="categories"
+                    item-title="title"
+                    item-value="value"
                     label="Category"
                     :rules="[rules.required]"
                     required
@@ -280,8 +306,10 @@ onMounted(() => {
 
                 <VCol cols="12">
                   <VSelect
-                    v-model="form.unit"
+                    v-model="form.unit_id"
                     :items="units"
+                    item-title="title"
+                    item-value="value"
                     label="Unit of Measurement"
                     :rules="[rules.required]"
                     required
