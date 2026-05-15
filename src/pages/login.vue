@@ -39,37 +39,43 @@ const authThemeImg = useGenerateImageVariant(
 
 const authThemeMask = useGenerateImageVariant(authV2MaskLight, authV2MaskDark)
 
-const router = useRouter()
-const route = useRoute()
-const error = ref('')
-const isLoading = ref(false)
+import { $api } from '@/utils/api'
+import { useRouter } from 'vue-router'
 
-const login = async () => {
+const router = useRouter()
+const isSubmitting = ref(false)
+const errorMessage = ref('')
+
+const onSubmit = async () => {
+  isSubmitting.value = true
+  errorMessage.value = ''
+  
   try {
-    error.value = ''
-    isLoading.value = true
-    const res = await $api('/login', {
+    const res = await $api('/api/login', {
       method: 'POST',
       body: {
         email: form.value.email,
         password: form.value.password,
+        remember: form.value.remember,
       },
     })
     
-    if (res.token || res.access_token) {
-      useCookie('accessToken').value = res.token || res.access_token
-      useCookie('userData').value = res.user
-      
-      const to = route.query.to ? String(route.query.to) : '/'
-      router.push(to)
+    const token = res.token || res.access_token
+    const user = res.user
+    
+    if (token) {
+      useCookie('accessToken').value = token
+      if (user) {
+        useCookie('userData').value = JSON.stringify(user)
+      }
+      router.push('/')
     } else {
-      error.value = 'Failed to authenticate.'
+      errorMessage.value = 'Invalid login response'
     }
-  } catch (err: any) {
-    console.error(err)
-    error.value = err.data?.message || err.message || 'Invalid email or password'
+  } catch (error: any) {
+    errorMessage.value = error.data?.message || error.message || 'Login failed'
   } finally {
-    isLoading.value = false
+    isSubmitting.value = false
   }
 }
 </script>
@@ -134,13 +140,15 @@ const login = async () => {
         </VCardText>
         <VCardText>
           <VAlert
-            v-if="error"
+            v-if="errorMessage"
             type="error"
+            variant="tonal"
             class="mb-4"
           >
-            {{ error }}
+            {{ errorMessage }}
           </VAlert>
-          <VForm @submit.prevent="login">
+
+          <VForm @submit.prevent="onSubmit">
             <VRow>
               <!-- email -->
               <VCol cols="12">
@@ -193,8 +201,7 @@ const login = async () => {
                 <VBtn
                   block
                   type="submit"
-                  :loading="isLoading"
-                  :disabled="isLoading"
+                  :loading="isSubmitting"
                 >
                   Login
                 </VBtn>

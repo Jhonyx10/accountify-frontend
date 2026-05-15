@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -10,7 +11,19 @@ definePage({
 })
 
 const route = useRoute()
+const router = useRouter()
 const loading = ref(true)
+
+interface Plan {
+  id: number
+  name: string
+  price: string
+  max_users: number
+  max_customers: number
+  max_venders: number
+  enable_chatgpt: string
+  image: string
+}
 
 interface Company {
   id: number
@@ -26,6 +39,7 @@ interface Company {
   zip: string
   status: string
   created_at: string
+  current_plan: Plan
 }
 
 // Mock associated users for this company
@@ -36,8 +50,41 @@ interface CompanyUser {
   role: string
 }
 
-const company = ref<Company | null>(null)
-const users = ref<CompanyUser[]>([])
+const company = ref<any>(null)
+const users = ref<any[]>([])
+const usage = ref<any>({})
+const billingHistory = ref<any[]>([])
+
+const isConfirmDialogOpen = ref(false)
+const confirmTitle = ref('')
+const confirmMessage = ref('')
+const confirmColor = ref('primary')
+const confirmAction = ref<(() => Promise<void>) | null>(null)
+
+const snackbar = ref({
+  show: false,
+  text: '',
+  color: 'success',
+})
+
+const showSnackbar = (text: string, color: string = 'success') => {
+  snackbar.value = { show: true, text, color }
+}
+
+const openConfirmDialog = (title: string, message: string, color: string, action: () => Promise<void>) => {
+  confirmTitle.value = title
+  confirmMessage.value = message
+  confirmColor.value = color
+  confirmAction.value = action
+  isConfirmDialogOpen.value = true
+}
+
+const handleConfirm = async () => {
+  if (confirmAction.value) {
+    await confirmAction.value()
+  }
+  isConfirmDialogOpen.value = false
+}
 
 const fetchCompanyDetails = async () => {
   try {
@@ -45,31 +92,11 @@ const fetchCompanyDetails = async () => {
 
     const companyId = route.params.id
 
-    // TODO: Replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 500))
-
-    // Mock data
-    company.value = {
-      id: Number(companyId),
-      name: 'Acme Corporation',
-      email: 'info@acmecorp.com',
-      contact: '+1 555-0199',
-      tax_number: 'TX-998877',
-      website: 'https://acmecorp.com',
-      address: '123 Business Rd, Suite 100',
-      city: 'Metropolis',
-      state: 'NY',
-      country: 'USA',
-      zip: '10001',
-      status: 'Active',
-      created_at: '2023-11-15',
-    }
-
-    users.value = [
-      { id: 101, name: 'Alice Smith', email: 'alice@acmecorp.com', role: 'Admin' },
-      { id: 102, name: 'Bob Jones', email: 'bob@acmecorp.com', role: 'Manager' },
-      { id: 103, name: 'Charlie Brown', email: 'charlie@acmecorp.com', role: 'Staff' },
-    ]
+    const response = await $api(`/api/companies/${companyId}`)
+    company.value = response.data
+    users.value = response.company_users || []
+    usage.value = response.usage || {}
+    billingHistory.value = response.billing_history || []
   }
   catch (error) {
     console.error('Error fetching company details:', error)
@@ -77,6 +104,80 @@ const fetchCompanyDetails = async () => {
   finally {
     loading.value = false
   }
+}
+
+const handleDelete = () => {
+  openConfirmDialog(
+    'Delete Company',
+    'Are you sure you want to delete this company? This action will soft-delete the record.',
+    'error',
+    async () => {
+      try {
+        await $api(`/api/companies/${company.value.id}`, { method: 'DELETE' })
+        router.push('/companies')
+        showSnackbar('Company deleted successfully')
+      }
+      catch (error: any) {
+        console.error('Error deleting company:', error)
+        showSnackbar(error?.response?._data?.message || 'Failed to delete company', 'error')
+      }
+    },
+  )
+}
+
+const handleSuspend = () => {
+  openConfirmDialog(
+    'Suspend Company',
+    'Are you sure you want to suspend this company? Users will not be able to login.',
+    'warning',
+    async () => {
+      try {
+        await $api(`/api/companies/${company.value.id}/suspend`, { method: 'POST' })
+        fetchCompanyDetails()
+        showSnackbar('Company suspended successfully')
+      }
+      catch (error: any) {
+        console.error('Error suspending company:', error)
+        showSnackbar(error?.response?._data?.message || 'Failed to suspend company', 'error')
+      }
+    },
+  )
+}
+
+const handleActivate = async () => {
+  try {
+    await $api(`/api/companies/${company.value.id}/activate`, { method: 'POST' })
+    fetchCompanyDetails()
+    showSnackbar('Company activated successfully')
+  }
+  catch (error: any) {
+    console.error('Error activating company:', error)
+    showSnackbar(error?.response?._data?.message || 'Failed to activate company', 'error')
+  }
+}
+
+const handleImpersonate = () => {
+  openConfirmDialog(
+    'Impersonate Admin',
+    'You are about to impersonate this company admin. Proceed?',
+    'primary',
+    async () => {
+      try {
+        const companyId = route.params.id
+        const response = await $api(`/api/companies/${companyId}/impersonate`, { method: 'POST' })
+        if (response.token) {
+          const accessToken = useCookie('accessToken')
+          accessToken.value = response.token
+          localStorage.setItem('accessToken', response.token)
+          window.location.href = '/'
+        }
+      }
+      catch (error: any) {
+        console.error('Error impersonating company:', error)
+        showSnackbar(error?.response?._data?.message || 'Failed to impersonate company', 'error')
+      }
+    },
+  )
 }
 
 onMounted(() => {
@@ -93,10 +194,29 @@ const getStatusColor = (status: string) => {
   return map[status] || 'primary'
 }
 
+const formatQuota = (used: number, max: number) => {
+  if (max < 0) return `${used} / Unlimited`
+  return `${used} / ${max}`
+}
+
+const getQuotaProgress = (used: number, max: number) => {
+  if (max <= 0) return 0
+  return (used / max) * 100
+}
+
+
+
 const userHeaders = [
   { title: 'User Name', key: 'name' },
   { title: 'Email', key: 'email' },
   { title: 'Role', key: 'role' },
+]
+
+const billingHeaders = [
+  { title: 'Order ID', key: 'order_id' },
+  { title: 'Date', key: 'created_at' },
+  { title: 'Amount', key: 'price' },
+  { title: 'Status', key: 'payment_status' },
 ]
 </script>
 
@@ -113,21 +233,40 @@ const userHeaders = [
         </p>
       </div>
       <div class="d-flex gap-4">
-        <VBtn
-          v-if="company"
-          color="warning"
-          variant="tonal"
-          prepend-icon="tabler-edit"
-          :to="`/companies/${company.id}/edit`"
-        >
-          Edit Profile
-        </VBtn>
-        <VBtn
-          color="secondary"
-          variant="tonal"
-          prepend-icon="tabler-arrow-left"
-          to="/companies"
-        >
+        <VMenu v-if="company">
+          <template #activator="{ props }">
+            <VBtn color="primary" v-bind="props" append-icon="tabler-chevron-down">
+              Actions
+            </VBtn>
+          </template>
+
+          <VList>
+            <VListItem :to="`/companies/${company.id}/edit`" prepend-icon="tabler-edit">
+              <VListItemTitle>Edit Profile</VListItemTitle>
+            </VListItem>
+
+            <VListItem v-if="company.status === 'Active'" @click="handleSuspend" prepend-icon="tabler-player-pause"
+              base-color="secondary">
+              <VListItemTitle>Suspend</VListItemTitle>
+            </VListItem>
+
+            <VListItem v-else @click="handleActivate" prepend-icon="tabler-player-play" base-color="success">
+              <VListItemTitle>Activate</VListItemTitle>
+            </VListItem>
+
+            <VListItem @click="handleImpersonate" prepend-icon="tabler-user-share">
+              <VListItemTitle>Impersonate</VListItemTitle>
+            </VListItem>
+
+            <VDivider class="my-2" />
+
+            <VListItem @click="handleDelete" prepend-icon="tabler-trash" base-color="error">
+              <VListItemTitle>Delete</VListItemTitle>
+            </VListItem>
+          </VList>
+        </VMenu>
+
+        <VBtn color="secondary" variant="tonal" prepend-icon="tabler-arrow-left" to="/companies">
           Back
         </VBtn>
       </div>
@@ -135,32 +274,18 @@ const userHeaders = [
 
     <!-- Content Skeleton -->
     <VRow v-if="loading">
-      <VCol
-        cols="12"
-        class="text-center"
-      >
-        <VProgressCircular
-          indeterminate
-          color="primary"
-        />
+      <VCol cols="12" class="text-center">
+        <VProgressCircular indeterminate color="primary" />
       </VCol>
     </VRow>
 
     <div v-else-if="company">
       <VRow>
         <!-- Top Overview -->
-        <VCol
-          cols="12"
-          md="4"
-        >
+        <VCol cols="12" md="4">
           <VCard class="h-100 text-center custom-padding">
             <VCardText class="d-flex flex-column align-center justify-center pa-6">
-              <VAvatar
-                size="100"
-                color="primary"
-                variant="tonal"
-                class="mb-4"
-              >
+              <VAvatar size="100" color="primary" variant="tonal" class="mb-4">
                 <span class="text-h2 font-weight-medium">{{ company.name.charAt(0) }}</span>
               </VAvatar>
 
@@ -171,11 +296,7 @@ const userHeaders = [
                 {{ company.email }}
               </div>
 
-              <VChip
-                :color="getStatusColor(company.status)"
-                size="small"
-                class="text-uppercase mb-4"
-              >
+              <VChip :color="getStatusColor(company.status)" size="small" class="text-uppercase mb-4">
                 {{ company.status }}
               </VChip>
 
@@ -183,38 +304,19 @@ const userHeaders = [
 
               <div class="w-100 text-left">
                 <div class="d-flex align-center mb-2">
-                  <VIcon
-                    icon="tabler-phone"
-                    size="20"
-                    color="secondary"
-                    class="mr-2"
-                  />
+                  <VIcon icon="tabler-phone" size="20" color="secondary" class="mr-2" />
                   <span class="text-body-2">{{ company.contact }}</span>
                 </div>
-                <div
-                  v-if="company.website"
-                  class="d-flex align-center mb-2"
-                >
-                  <VIcon
-                    icon="tabler-world"
-                    size="20"
-                    color="secondary"
-                    class="mr-2"
-                  />
-                  <a
-                    :href="company.website"
-                    target="_blank"
-                    class="text-body-2 text-decoration-none text-primary"
-                  >{{ company.website }}</a>
+                <div v-if="company.website" class="d-flex align-center mb-2">
+                  <VIcon icon="tabler-world" size="20" color="secondary" class="mr-2" />
+                  <a :href="company.website" target="_blank" class="text-body-2 text-decoration-none text-primary">{{
+                    company.website }}</a>
                 </div>
                 <div class="d-flex align-center">
-                  <VIcon
-                    icon="tabler-calendar"
-                    size="20"
-                    color="secondary"
-                    class="mr-2"
-                  />
-                  <span class="text-body-2">Joined: {{ company.created_at }}</span>
+                  <VIcon icon="tabler-calendar" size="20" color="secondary" class="mr-2" />
+                  <span class="text-body-2">Joined:
+                    <AppDateTime :date="company.created_at" />
+                  </span>
                 </div>
               </div>
             </VCardText>
@@ -222,96 +324,187 @@ const userHeaders = [
         </VCol>
 
         <!-- Company Data -->
-        <VCol
-          cols="12"
-          md="8"
-        >
-          <VCard
-            title="Headquarters Info"
-            class="mb-6"
-          >
+        <VCol cols="12" md="8">
+        <VCard title="Headquarters Info" class="mb-6">
+   <VCardText class="pa-6">
+    <VRow no-gutters>
+      <VCol cols="12" sm="5" class="pe-sm-6 mb-6 mb-sm-0">
+        <div class="d-flex align-center mb-1">
+          <VIcon icon="tabler-id" size="18" class="me-2 text-medium-emphasis" />
+          <span class="text-overline text-medium-emphasis font-weight-bold">Identification</span>
+        </div>
+        
+        <div class="ps-7">
+          <div class="text-caption text-medium-emphasis">Tax/Registration Number</div>
+          <div class="text-h6 font-weight-bold text-high-emphasis mt-1">
+            {{ company.tax_number || 'N/A' }}
+          </div>
+        </div>
+      </VCol>
+
+      <VDivider vertical class="d-none d-sm-block mx-2" />
+
+      <VCol cols="12" sm="6" class="ps-sm-8">
+        <div class="d-flex align-center mb-2">
+          <VIcon icon="tabler-map-pin" size="18" class="me-2 text-medium-emphasis" />
+          <span class="text-overline text-medium-emphasis font-weight-bold">Business Address</span>
+        </div>
+
+        <div class="ps-7">
+          <div class="text-body-1 font-weight-medium line-height-base">
+            {{ company.address }}
+          </div>
+          <div class="text-body-2 text-medium-emphasis mt-1">
+            {{ company.city }}, {{ company.state }} {{ company.zip }}
+          </div>
+          <div class="text-body-2 text-primary font-weight-bold mt-1">
+            {{ company.country }}
+          </div>
+        </div>
+      </VCol>
+    </VRow>
+  </VCardText>
+      </VCard>
+          <!-- Active Plan & Quotas -->
+          <VCard title="Active Plan & Usage Quotas" class="mb-6 border border-success text-success bg-green-200"
+            variant="tonal" v-if="company.current_plan">
             <VCardText>
+              <div class="d-flex align-center justify-space-between mb-4">
+                <div>
+                  <div class="text-h6 font-weight-bold">{{ company.current_plan.name }}</div>
+                  <div class="text-caption">Expires: {{ company.plan_expire_date || 'N/A' }}</div>
+                </div>
+                <div class="text-h6 font-weight-bold text-success">
+                  ₱{{ Number(company.current_plan.price).toLocaleString('en-US', { minimumFractionDigits: 2 }) }} <span
+                    class="text-caption text-medium-emphasis">/ {{ company.current_plan.duration }}</span>
+                </div>
+              </div>
+
+              <VDivider class="mb-4" />
+
               <VRow>
-                <VCol
-                  cols="12"
-                  sm="6"
-                >
-                  <div class="text-caption text-medium-emphasis">
-                    Tax/Registration Number
+                <VCol cols="12" sm="4">
+                  <div class="d-flex justify-space-between text-caption mb-1">
+                    <span>Users</span>
+                    <span class="font-weight-bold">{{ formatQuota(usage.users, company.current_plan.max_users) }}</span>
                   </div>
-                  <div class="font-weight-medium mt-1">
-                    {{ company.tax_number || 'N/A' }}
-                  </div>
+                  <VProgressLinear :model-value="getQuotaProgress(usage.users, company.current_plan.max_users)"
+                    color="primary" height="6" rounded />
                 </VCol>
-                <VCol
-                  cols="12"
-                  sm="6"
-                >
-                  <div class="text-caption text-medium-emphasis">
-                    Address
+
+                <VCol cols="12" sm="4">
+                  <div class="d-flex justify-space-between text-caption mb-1">
+                    <span>Customers</span>
+                    <span class="font-weight-bold">{{ formatQuota(usage.customers, company.current_plan.max_customers)
+                    }}</span>
                   </div>
-                  <div class="font-weight-medium mt-1">
-                    {{ company.address }}<br>
-                    {{ company.city }}, {{ company.state }} {{ company.zip }}<br>
-                    {{ company.country }}
+                  <VProgressLinear :model-value="getQuotaProgress(usage.customers, company.current_plan.max_customers)"
+                    color="success" height="6" rounded />
+                </VCol>
+
+                <VCol cols="12" sm="4">
+                  <div class="d-flex justify-space-between text-caption mb-1">
+                    <span>Vendors</span>
+                    <span class="font-weight-bold">{{ formatQuota(usage.venders, company.current_plan.max_venders)
+                    }}</span>
                   </div>
+                  <VProgressLinear :model-value="getQuotaProgress(usage.venders, company.current_plan.max_venders)"
+                    color="warning" height="6" rounded />
                 </VCol>
               </VRow>
             </VCardText>
           </VCard>
 
-          <!-- Associated Users Table -->
-          <VCard title="Company Users">
-            <VCardText class="pa-0">
-              <VDataTable
-                :headers="userHeaders as any"
-                :items="users"
-                :items-per-page="-1"
-                hide-default-footer
-                class="elevation-0"
-              >
-                <template #item.name="{ item }">
-                  <span class="font-weight-medium">{{ item.name }}</span>
-                </template>
-                <template #item.role="{ item }">
-                  <VChip
-                    size="x-small"
-                    :color="item.role === 'Admin' ? 'primary' : 'secondary'"
-                    variant="tonal"
-                  >
-                    {{ item.role }}
-                  </VChip>
-                </template>
-              </VDataTable>
-            </VCardText>
-            <VDivider />
-            <VCardText class="d-flex justify-end p-2 bg-var-theme-background">
-              <VBtn
-                variant="text"
-                color="primary"
-                size="small"
-                prepend-icon="tabler-plus"
-                to="/users/create"
-              >
-                Add User to Company
-              </VBtn>
-            </VCardText>
-          </VCard>
+          <VRow>
+            <VCol cols="12">
+              <!-- Company Users Table -->
+              <VCard title="Company Users" class="mb-6">
+                <VCardText class="pa-0">
+                  <VDataTable :headers="userHeaders" :items="users" :items-per-page="3" class="elevation-0">
+                    <template #item.name="{ item }">
+                      <span class="font-weight-medium">{{ item.name }}</span>
+                    </template>
+                    <template #item.role="{ item }">
+                      <VChip size="x-small" :color="item.role === 'admin' ? 'primary' : 'secondary'" variant="tonal">
+                        {{ item.role }}
+                      </VChip>
+                    </template>
+                  </VDataTable>
+                </VCardText>
+                <VDivider />
+                <VCardText class="d-flex justify-end p-2">
+                  <VBtn variant="text" color="primary" size="small" prepend-icon="tabler-plus" to="/users/create">
+                    Add User to Company
+                  </VBtn>
+                </VCardText>
+              </VCard>
+            </VCol>
+
+            <VCol cols="12">
+              <!-- Billing History -->
+              <VCard title="Billing History">
+                <VCardText class="pa-0">
+                  <VDataTable :headers="billingHeaders" :items="billingHistory" :items-per-page="3" class="elevation-0">
+                    <template #item.created_at="{ item }">
+                      <AppDateTime :date="item.created_at" />
+                    </template>
+                    <template #item.price="{ item }">
+                      ₱{{ Number(item.price).toLocaleString('en-US', { minimumFractionDigits: 2 }) }}
+                    </template>
+                    <template #item.payment_status="{ item }">
+                      <VChip size="small" :color="item.payment_status === 'succeeded' ? 'success' : 'warning'"
+                        class="text-capitalize">
+                        {{ item.payment_status || 'Pending' }}
+                      </VChip>
+                    </template>
+                  </VDataTable>
+                </VCardText>
+              </VCard>
+            </VCol>
+          </VRow>
         </VCol>
       </VRow>
+
     </div>
+
 
     <!-- Error State -->
     <VRow v-else>
       <VCol cols="12">
-        <VAlert
-          color="error"
-          variant="tonal"
-          icon="tabler-alert-circle"
-        >
+        <VAlert color="error" variant="tonal" icon="tabler-alert-circle">
           Company not found.
         </VAlert>
       </VCol>
     </VRow>
+    <!-- Confirmation Dialog -->
+    <VDialog v-model="isConfirmDialogOpen" max-width="500">
+      <VCard>
+        <VCardTitle class="text-h5 px-6 py-4">
+          {{ confirmTitle }}
+        </VCardTitle>
+        <VCardText class="px-6 py-4">
+          {{ confirmMessage }}
+        </VCardText>
+        <VCardActions class="px-6 py-4">
+          <VSpacer />
+          <VBtn color="secondary" variant="text" @click="isConfirmDialogOpen = false">
+            Cancel
+          </VBtn>
+          <VBtn :color="confirmColor" variant="elevated" @click="handleConfirm">
+            Confirm
+          </VBtn>
+        </VCardActions>
+      </VCard>
+    </VDialog>
+
+    <!-- Snackbar -->
+    <VSnackbar v-model="snackbar.show" :color="snackbar.color" :timeout="3000" location="top end">
+      {{ snackbar.text }}
+      <template #actions>
+        <VBtn variant="text" @click="snackbar.show = false">
+          Close
+        </VBtn>
+      </template>
+    </VSnackbar>
   </div>
 </template>
