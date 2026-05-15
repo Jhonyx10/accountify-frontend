@@ -11,12 +11,19 @@ export const useApi = createFetch({
   options: {
     refetch: true,
     async beforeFetch({ options }) {
-      const accessToken = useCookie('accessToken').value
+      const cookieToken = useCookie('accessToken').value
+      const accessToken = cookieToken || (typeof localStorage !== 'undefined' ? localStorage.getItem('accessToken') : null)
 
       if (accessToken) {
         options.headers = {
           ...options.headers,
           Authorization: `Bearer ${accessToken}`,
+          Accept: 'application/json',
+        }
+      } else {
+        options.headers = {
+          ...options.headers,
+          Accept: 'application/json',
         }
       }
 

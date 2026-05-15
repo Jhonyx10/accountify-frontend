@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { $api } from '@/utils/api'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 definePage({
@@ -31,16 +32,21 @@ const form = ref({
   ] as JournalLine[],
 })
 
-// Mock Accounts
-const accounts = [
-  { title: '1000 - Cash', value: 1 },
-  { title: '1200 - Accounts Receivable', value: 2 },
-  { title: '2000 - Accounts Payable', value: 3 },
-  { title: '3000 - Owner\'s Equity', value: 4 },
-  { title: '4000 - Sales Revenue', value: 5 },
-  { title: '6000 - Rent Expense', value: 6 },
-  { title: '6010 - Utilities', value: 7 },
-]
+// Load actual accounts
+const accounts = ref<any[]>([])
+
+onMounted(async () => {
+  try {
+    const response: any = await $api('/chart-of-accounts', { params: { per_page: -1 } })
+    const data = response.data || response;
+    accounts.value = data.map((a: any) => ({
+        title: a.code ? `${a.code} - ${a.name}` : a.name,
+        value: a.id
+    }))
+  } catch(e) {
+    console.error('Error fetching accounts', e)
+  }
+})
 
 const rules = {
   required: (v: any) => !!v || 'Required',
@@ -114,9 +120,19 @@ const submitForm = async () => {
   if (valid) {
     isSubmitting.value = true
     try {
-      // TODO: API Call
-      console.log('Submit JE:', form.value)
-      await new Promise(resolve => setTimeout(resolve, 1000))
+      const payload = {
+          date: form.value.date,
+          reference: form.value.reference,
+          description: form.value.description,
+          items: form.value.lines.map(line => ({
+              account: line.account_id,
+              description: line.description,
+              debit: Number(line.debit) || 0,
+              credit: Number(line.credit) || 0,
+          }))
+      }
+
+      await $api('/journal-entries', { method: 'POST', body: payload })
 
       router.push('/journal-entries')
     }

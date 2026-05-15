@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { useApi } from '@/composables/useApi'
 
 definePage({
   meta: {
@@ -17,12 +18,12 @@ interface Product {
   name: string
   sku: string
   type: string
-  sale_price: number
-  purchase_price: number | null
-  tax_rate: number
-  category: string
-  unit: string
-  description: string
+  sale_price: number | string
+  purchase_price: number | string | null
+  tax_id: number | null
+  category: { name: string } | null
+  unit: { name: string } | null
+  description: string | null
   created_at: string
 }
 
@@ -31,25 +32,15 @@ const product = ref<Product | null>(null)
 const fetchProductDetails = async () => {
   try {
     loading.value = true
-
     const productId = route.params.id
 
-    // TODO: Replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 500))
+    const { data, error } = await useApi(`/products/${productId}`).get().json()
 
-    // Mock data
-    product.value = {
-      id: Number(productId),
-      name: 'Server Hosting (Year)',
-      sku: 'SRV-HST-01',
-      type: 'Service',
-      sale_price: 1200.00,
-      purchase_price: null,
-      tax_rate: 5,
-      category: 'Hosting',
-      unit: 'Year',
-      description: 'Annual dedicated server hosting with 99.9% uptime SLA.',
-      created_at: '2024-01-15',
+    if (error.value)
+      throw new Error('Failed to fetch product details')
+      
+    if (data.value && data.value.data) {
+      product.value = data.value.data
     }
   }
   catch (error) {
@@ -65,7 +56,7 @@ onMounted(() => {
 })
 
 const getTypeColor = (type: string) => {
-  return type === 'Product' ? 'primary' : 'info'
+  return type.toLowerCase() === 'product' ? 'primary' : 'info'
 }
 </script>
 
@@ -128,7 +119,7 @@ const getTypeColor = (type: string) => {
                 rounded
               >
                 <VIcon
-                  :icon="product.type === 'Product' ? 'tabler-box' : 'tabler-briefcase'"
+                  :icon="product.type.toLowerCase() === 'product' ? 'tabler-box' : 'tabler-briefcase'"
                   size="32"
                 />
               </VAvatar>
@@ -142,6 +133,7 @@ const getTypeColor = (type: string) => {
                     :color="getTypeColor(product.type)"
                     size="x-small"
                     variant="tonal"
+                    class="text-capitalize"
                   >
                     {{ product.type }}
                   </VChip>
@@ -155,16 +147,15 @@ const getTypeColor = (type: string) => {
                   Sale Price
                 </div>
                 <div class="text-h6 font-weight-bold text-success">
-                  ₱{{ product.sale_price.toFixed(2) }}
+                  ₱{{ Number(product.sale_price).toFixed(2) }}
                 </div>
               </div>
-              <div v-if="product.type === 'Product'">
+              <div v-if="product.type.toLowerCase() === 'product'">
                 <div class="text-caption text-medium-emphasis mb-1">
                   Cost / Purchase Price
                 </div>
                 <div class="text-h6 font-weight-bold">
-                  ₱{{ product.purchase_price?.toFixed(2) || '0.00'
-                  }}
+                  ₱{{ product.purchase_price ? Number(product.purchase_price).toFixed(2) : '0.00' }}
                 </div>
               </div>
             </div>
@@ -192,7 +183,7 @@ const getTypeColor = (type: string) => {
                   Category
                 </div>
                 <div class="font-weight-medium mt-1">
-                  {{ product.category }}
+                  {{ product.category?.name || '-' }}
                 </div>
               </VCol>
               <VCol
@@ -204,7 +195,7 @@ const getTypeColor = (type: string) => {
                   Unit of Measurement
                 </div>
                 <div class="font-weight-medium mt-1">
-                  {{ product.unit }}
+                  {{ product.unit?.name || '-' }}
                 </div>
               </VCol>
               <VCol
@@ -213,10 +204,10 @@ const getTypeColor = (type: string) => {
                 md="4"
               >
                 <div class="text-caption text-medium-emphasis">
-                  Tax Rate
+                  Tax Status
                 </div>
                 <div class="font-weight-medium mt-1">
-                  {{ product.tax_rate }}%
+                  {{ product.tax_id ? 'Taxable' : 'No Tax' }}
                 </div>
               </VCol>
               <VCol
@@ -246,7 +237,7 @@ const getTypeColor = (type: string) => {
         >
           <VCardText>
             <VList lines="two">
-              <VListItem v-if="product.type === 'Product'">
+              <VListItem v-if="product.type.toLowerCase() === 'product'">
                 <template #prepend>
                   <VIcon
                     icon="tabler-chart-pie"
@@ -259,10 +250,10 @@ const getTypeColor = (type: string) => {
                 </VListItemTitle>
                 <VListItemSubtitle>
                   {{
-                    product.purchase_price
-                      ? `${(((product.sale_price - product.purchase_price) / product.sale_price)
+                    product.purchase_price && Number(product.purchase_price) > 0
+                      ? `${(((Number(product.sale_price) - Number(product.purchase_price)) / Number(product.sale_price))
                         * 100).toFixed(1)}%`
-                      : 'N/A'
+                      : '100%'
                   }}
                 </VListItemSubtitle>
               </VListItem>

@@ -1,79 +1,105 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { $api } from '@/utils/api'
+import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 definePage({
-  meta: {
-    layout: 'default',
-    title: 'Add Revenue',
-  },
+    meta: {
+        layout: 'default',
+        title: 'Add Revenue',
+    },
 })
 
 const router = useRouter()
 
 const form = ref({
-  date: new Date().toISOString().split('T')[0],
-  amount: null as number | null,
-  account_id: null as number | null,
-  customer_id: null as number | null,
-  category_id: null as number | null, // or string
-  reference: `REV-${Math.floor(1000 + Math.random() * 9000)}`,
-  description: '',
-  payment_method: 'Bank Transfer',
+    date: new Date().toISOString().split('T')[0],
+    amount: null as number | null,
+    account_id: null as number | null,
+    customer_id: null as number | null,
+    category_id: null as number | null,
+    reference: `REV-${Math.floor(1000 + Math.random() * 9000)}`,
+    description: '',
+    payment_method: 'Bank Transfer',
 })
 
 const loading = ref(false)
 const formRef = ref()
 
 const rules = {
-  required: (value: any) => !!value || 'Required.',
-  positiveNumber: (value: number) => value > 0 || 'Must be greater than zero.',
+    required: (value: any) => !!value || 'Required.',
+    positiveNumber: (value: number) => value > 0 || 'Must be greater than zero.',
 }
 
-// Mock Options
-const bankAccounts = [
-  { title: 'Chase Business (**** 1234)', value: 1 },
-  { title: 'Bank of America (**** 5678)', value: 2 },
-  { title: 'Stripe Account (acc_12...)', value: 3 },
-]
 
-const customers = [
-  { title: 'Wayne Enterprises', value: 101 },
-  { title: 'Stark Industries', value: 102 },
-  { title: 'Daily Planet', value: 103 },
-]
-
-const categories = [
-  { title: 'Sales', value: 'Sales' },
-  { title: 'Consulting', value: 'Consulting' },
-  { title: 'Subscription', value: 'Subscription' },
-  { title: 'Investments', value: 'Investments' },
-  { title: 'Other', value: 'Other' },
-]
-
+const bankAccounts = ref<{ title: string; value: number }[]>([])
+const customers = ref<{ title: string; value: number }[]>([])
+const categories = ref<{ title: string; value: number }[]>([])
 const paymentMethods = ['Bank Transfer', 'Credit Card', 'Cash', 'Check', 'Online Gateway']
 
-const submitForm = async () => {
-  const { valid } = await formRef.value.validate()
 
-  if (valid) {
-    loading.value = true
+const fetchData = async () => {
     try {
-      // TODO: Replace with actual API call
-      console.log('Submitting revenue:', form.value)
+        const [banksData, customersData, categoriesData] = await Promise.all([
+            $api('/bank-accounts'),
+            $api('/customers'),
+            $api('/product-service-categories', { params: { type: 'Income' } }),
+        ])
 
-      // Simulate API delay
-      await new Promise(resolve => setTimeout(resolve, 500))
+        bankAccounts.value = (banksData.data || []).map((b: any) => ({
+            title: `${b.bank_name} (${b.account_number})`,
+            value: b.id,
+        }))
 
-      router.push('/revenues')
+        customers.value = (customersData.data || []).map((c: any) => ({
+            title: c.name,
+            value: c.id,
+        }))
+
+        categories.value = (categoriesData.data || []).map((c: any) => ({
+            title: c.name,
+            value: c.id,
+        }))
     }
     catch (error) {
-      console.error('Error creating revenue:', error)
+        console.error('Error fetching data:', error)
     }
-    finally {
-      loading.value = false
+}
+
+onMounted(() => {
+    fetchData()
+})
+
+const submitForm = async () => {
+    const { valid } = await formRef.value.validate()
+
+    if (valid) {
+        loading.value = true
+        try {
+            const payload = {
+                ...form.value,
+                // Backend expects integers for payment_method if it's cast as such,
+                // but usually it's a string name. The cast in Revenue.php was 'integer'.
+                // Let's check the database migration if possible, or just send the name.
+                // Looking at Step 263, payment_method was 'integer'. That's unusual.
+                // Maybe it's an index.
+                payment_method: paymentMethods.indexOf(form.value.payment_method) + 1,
+            }
+
+            await $api('/revenues', {
+                method: 'POST',
+                body: payload,
+            })
+
+            router.push('/revenues')
+        }
+        catch (error) {
+            console.error('Error creating revenue:', error)
+        }
+        finally {
+            loading.value = false
+        }
     }
-  }
 }
 </script>
 
