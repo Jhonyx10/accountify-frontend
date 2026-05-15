@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { $api } from '@/utils/api'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 
 definePage({
@@ -35,38 +36,33 @@ interface Transaction {
   type: 'Credit' | 'Debit'
 }
 
-const account = ref<BankAccount | null>(null)
-const transactions = ref<Transaction[]>([])
+const account = ref<any>(null)
+const transactions = ref<any[]>([])
 
 const fetchAccountDetails = async () => {
   try {
     loading.value = true
+    const response: any = await $api(`/bank-accounts/${route.params.id}`)
+    account.value = response.data || response
 
-    const accountId = route.params.id
+    // Load journal items as transaction history via chart account
+    if (account.value?.chart_account_id) {
+      const jeResponse: any = await $api('/journal-items', {
+        params: { account: account.value.chart_account_id, per_page: 10 }
+      }).catch(() => null)
 
-    // TODO: Replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 500))
-
-    // Mock data
-    account.value = {
-      id: Number(accountId),
-      bank_name: 'Chase Business',
-      holder_name: 'Acme Corporation',
-      account_number: '**** **** **** 1234',
-      current_balance: 45250.00,
-      initial_balance: 5000.00,
-      contact_number: '1-800-CHASE-BIZ',
-      bank_address: '123 Wall St, NY, NY 10005',
-      status: 'Active',
-      created_at: '2023-11-20',
+      if (jeResponse) {
+        const items = jeResponse.data || jeResponse
+        transactions.value = items.map((item: any) => ({
+          id: item.id,
+          date: item.created_at || '',
+          description: item.description || 'Journal Entry',
+          reference: item.journal ? `JE-${String(item.journal).padStart(4, '0')}` : '—',
+          amount: Math.max(Number(item.debit) || 0, Number(item.credit) || 0),
+          type: Number(item.debit) > 0 ? 'Debit' : 'Credit',
+        }))
+      }
     }
-
-    transactions.value = [
-      { id: 1, date: '2024-03-24', description: 'Client Payment - Inv-0042', reference: 'DEP-9874', amount: 4500.00, type: 'Credit' },
-      { id: 2, date: '2024-03-22', description: 'Office Supplies', reference: 'POS-1122', amount: 156.50, type: 'Debit' },
-      { id: 3, date: '2024-03-20', description: 'Monthly SaaS Subscriptions', reference: 'ACH-4433', amount: 849.00, type: 'Debit' },
-      { id: 4, date: '2024-03-15', description: 'Transfer from Stripe', reference: 'TRF-55X9', amount: 12000.00, type: 'Credit' },
-    ]
   }
   catch (error) {
     console.error('Error fetching account details:', error)
@@ -87,6 +83,7 @@ const transactionHeaders = [
   { title: 'Amount', key: 'amount', align: 'end' },
 ]
 
+const totalBalance = computed(() => account.value?.current_balance ?? 0)
 const getStatusColor = (status: string) => {
   return status === 'Active' ? 'success' : 'warning'
 }
@@ -106,21 +103,21 @@ const getStatusColor = (status: string) => {
       </div>
       <div class="d-flex gap-4">
         <VBtn
-          v-if="account"
-          color="warning"
-          variant="tonal"
-          prepend-icon="tabler-edit"
-          :to="`/bank-accounts/${account.id}/edit`"
-        >
-          Edit Account
-        </VBtn>
-        <VBtn
           color="secondary"
           variant="tonal"
           prepend-icon="tabler-arrow-left"
           to="/bank-accounts"
         >
           Back
+        </VBtn>
+        <VBtn
+          v-if="account"
+          color="primary"
+          variant="tonal"
+          prepend-icon="tabler-edit"
+          :to="`/bank-accounts/${account.id}/edit`"
+        >
+          Edit Account
         </VBtn>
       </div>
     </div>
@@ -183,8 +180,8 @@ const getStatusColor = (status: string) => {
                 <div class="text-caption text-medium-emphasis text-uppercase font-weight-medium mb-1">
                   Available Balance
                 </div>
-                <div class="text-h3 font-weight-bold text-success">
-                  ₱{{ account.current_balance.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
+                <div class="text-h3 font-weight-bold" :class="totalBalance >= 0 ? 'text-success' : 'text-error'">
+                  ₱{{ Number(account.current_balance).toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
                 </div>
               </div>
 
@@ -301,8 +298,7 @@ const getStatusColor = (status: string) => {
                     Initial Starting Balance
                   </div>
                   <div class="font-weight-medium mt-1">
-                    ₱{{
-                      account.initial_balance.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
+                    ₱{{ Number(account.opening_balance).toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
                   </div>
                 </VCol>
               </VRow>

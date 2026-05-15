@@ -14,9 +14,11 @@ definePage({
 
 const customer = ref<any>(null)
 const loading = ref(true)
+const error = ref(false)
 
 const fetchCustomer = async (id: string) => {
   loading.value = true
+  error.value = false
   try {
     const response = await $api(`/customers/${id}`)
     customer.value = response.data
@@ -90,7 +92,7 @@ onMounted(() => {
                 Phone
               </div>
               <div class="text-body-1">
-                {{ customer.phone || 'N/A' }}
+                {{ customer.contact || 'N/A' }}
               </div>
             </div>
             <div class="mb-4">
@@ -122,7 +124,7 @@ onMounted(() => {
                   Billing Address
                 </div>
                 <div class="text-body-1">
-                  {{ customer.billing_address || 'No billing address provided' }}
+                  {{ customer.billing?.address || 'No billing address provided' }}
                 </div>
               </VCol>
               <VCol cols="12" sm="6">
@@ -130,7 +132,7 @@ onMounted(() => {
                   Shipping Address
                 </div>
                 <div class="text-body-1">
-                  {{ customer.shipping_address || 'Same as billing address' }}
+                  {{ customer.shipping?.address || 'Same as billing address' }}
                 </div>
               </VCol>
             </VRow>

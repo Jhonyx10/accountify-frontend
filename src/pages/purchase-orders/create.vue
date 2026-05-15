@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 
 import { $api } from '@/utils/api'
@@ -13,35 +13,44 @@ definePage({
 
 const router = useRouter()
 
-// Form data state
 const form = ref({
   vender_id: null as number | null,
-  po_date: '',
+  po_date: new Date().toISOString().split('T')[0],
   delivery_date: '',
-  notes: '',
-  status: 'Draft',
+  status: 0,
   shipping_display: 1,
   discount_apply: 0,
 })
 
-// Invoice items
 const items = ref([
-  { id: 1, product_id: null as number | null, description: '', quantity: 1, price: 0, tax_rate: 0, total: 0 },
+  { id: Date.now(), product_id: null as number | null, description: '', quantity: 1, price: 0, tax_rate: 0 },
 ])
 
+import { onMounted } from 'vue'
+
 // Mock vendor list
-const vendors = [
-  { value: 1, title: 'Acme Cloud Hosting' },
-  { value: 2, title: 'LexCorp Logistics' },
-  { value: 3, title: 'Central City Supplies' },
-]
+const vendors = ref<{ value: number, title: string }[]>([])
 
 // Mock product list
-const products = [
-  { value: 1, title: 'Web Development Services', price: 1500 },
-  { value: 2, title: 'Server Hosting (1 Year)', price: 200 },
-  { value: 3, title: 'UI/UX Design Consultation', price: 500 },
-]
+const products = ref<{ value: number, title: string, price: number }[]>([])
+
+const fetchData = async () => {
+  try {
+    const [vendorsRes, productsRes] = await Promise.all([
+      $api('/venders?per_page=100'),
+      $api('/products?per_page=100'),
+    ])
+
+    vendors.value = (vendorsRes.data || []).map((v: any) => ({ title: v.name, value: v.id }))
+    products.value = (productsRes.data || []).map((p: any) => ({ title: p.name, value: p.id, price: Number(p.purchase_price) || 0 }))
+  } catch (error) {
+    console.error('Error fetching data:', error)
+  }
+}
+
+onMounted(() => {
+  fetchData()
+})
 
 // Computed Subtotal & Total
 const subTotal = computed(() => {
@@ -57,72 +66,91 @@ const grandTotal = computed(() => {
 })
 
 const updateItemPrice = (index: number) => {
-  const selectedProduct = products.find(p => p.value === items.value[index].product_id)
+  const selectedProduct = products.value.find(p => p.value === items.value[index].product_id)
   if (selectedProduct) {
     items.value[index].price = selectedProduct.price
     updateItemTotal(index)
   }
+  catch (error) {
+    console.error('Failed to load dropdown data:', error)
+  }
+})
+
+const addItem = () => {
+  items.value.push({ id: Date.now(), product_id: null, description: '', quantity: 1, price: 0, tax_rate: 0 })
 }
 
-const updateItemTotal = (index: number) => {
-  const item = items.value[index]
-
-  item.total = item.quantity * item.price
-}
-
-const addLineItem = () => {
-  items.value.push({
-    id: Date.now(),
-    product_id: null,
-    description: '',
-    quantity: 1,
-    price: 0,
-    tax_rate: 0,
-    total: 0,
-  })
-}
-
-const removeLineItem = (index: number) => {
+const removeItem = (index: number) => {
   if (items.value.length > 1)
     items.value.splice(index, 1)
 }
 
+const onProductChange = (item: typeof items.value[number]) => {
+  const prod = products.value.find(p => p.value === item.product_id)
+  if (prod) {
+    if (!item.description)
+      item.description = prod.title
+    item.price = prod.price
+  }
+}
+
+const subtotal = computed(() =>
+  items.value.reduce((sum, i) => sum + i.quantity * i.price, 0),
+)
+
+const totalTax = computed(() =>
+  items.value.reduce((sum, i) => sum + i.quantity * i.price * (i.tax_rate / 100), 0),
+)
+
+const grandTotal = computed(() => subtotal.value + totalTax.value)
+
+const rules = {
+  required: (v: any) => !!v || 'Required.',
+  positiveQty: (v: number) => v > 0 || 'Must be > 0.',
+}
+
 const savePO = async () => {
+  const { valid } = await formRef.value.validate()
+  if (!valid)
+    return
+
+  loading.value = true
   try {
     const payload = {
       vender_id: form.value.vender_id,
       po_date: form.value.po_date,
-      delivery_date: form.value.delivery_date,
-      status: form.value.status === 'Sent' ? 1 : (form.value.status === 'Billed' ? 2 : (form.value.status === 'Canceled' ? 3 : 0)),
+      delivery_date: form.value.delivery_date || null,
+      status: form.value.status,
       shipping_display: form.value.shipping_display,
       discount_apply: form.value.discount_apply,
       items: items.value.map(i => ({
-        product_id: i.product_id,
+        product_id: i.product_id ?? 0,
+        description: i.description,
         quantity: i.quantity,
-        tax: i.tax_rate,
-        discount: 0,
         price: i.price,
-        description: i.description || '',
+        tax: i.tax_rate > 0 ? i.tax_rate : null,
+        discount: 0,
       })),
     }
 
-    await $api('/purchase-orders', {
-      method: 'POST',
-      body: payload,
-    })
-
-    console.log('Purchase Order created.')
+    await $api('/purchase-orders', { method: 'POST', body: payload })
     router.push('/purchase-orders')
   }
   catch (error) {
     console.error('Error creating PO:', error)
     alert('Failed to create purchase order. Please check inputs.')
   }
+  finally {
+    loading.value = false
+  }
 }
 </script>
 
 <template>
-  <VForm @submit.prevent="savePO">
+  <VForm
+    ref="formRef"
+    @submit.prevent="savePO"
+  >
     <div class="d-flex align-center justify-space-between mb-6">
       <div>
         <h2 class="text-h4 font-weight-bold mb-1">
@@ -143,6 +171,7 @@ const savePO = async () => {
         <VBtn
           color="primary"
           type="submit"
+          :loading="loading"
         >
           Save Order
         </VBtn>
@@ -154,7 +183,7 @@ const savePO = async () => {
         cols="12"
         md="8"
       >
-        <!-- Billing Details -->
+        <!-- Order Details -->
         <VCard
           title="Order Details"
           class="mb-6"
@@ -170,6 +199,7 @@ const savePO = async () => {
                   :items="vendors"
                   label="Vendor"
                   placeholder="Select a vendor"
+                  :rules="[rules.required]"
                   required
                 />
               </VCol>
@@ -180,9 +210,10 @@ const savePO = async () => {
               >
                 <VSelect
                   v-model="form.status"
-                  :items="['Draft', 'Sent', 'Billed', 'Canceled']"
+                  :items="statusOptions"
+                  item-title="title"
+                  item-value="value"
                   label="Status"
-                  required
                 />
               </VCol>
 
@@ -193,9 +224,11 @@ const savePO = async () => {
                 <AppDateTimePicker
                   v-model="form.po_date"
                   label="Order Date"
+                  :rules="[rules.required]"
                   required
                 />
               </VCol>
+
               <VCol
                 cols="12"
                 md="6"
@@ -209,134 +242,214 @@ const savePO = async () => {
           </VCardText>
         </VCard>
 
-        <!-- Product Details -->
-        <VCard title="Product Details">
-          <VCardText>
+        <!-- Line Items -->
+        <VCard title="Order Items">
+          <VDivider />
+          <VCardText class="pa-0">
+            <!-- Table Header -->
+            <div class="px-6 py-4 d-none d-md-block border-b">
+              <VRow class="text-caption font-weight-bold text-uppercase text-medium-emphasis">
+                <VCol cols="3">
+                  Item / Service
+                </VCol>
+                <VCol cols="3">
+                  Description
+                </VCol>
+                <VCol
+                  cols="1"
+                  class="text-center"
+                >
+                  Qty
+                </VCol>
+                <VCol cols="2">
+                  Unit Price
+                </VCol>
+                <VCol cols="1">
+                  Tax %
+                </VCol>
+                <VCol
+                  cols="1"
+                  class="text-right"
+                >
+                  Total
+                </VCol>
+                <VCol
+                  cols="1"
+                  class="text-center"
+                >
+                  Act
+                </VCol>
+              </VRow>
+            </div>
+
+            <!-- Item Rows -->
             <div
               v-for="(item, index) in items"
               :key="item.id"
-              class="d-flex gap-4 align-start mb-4 bg-var-theme-background pa-4 rounded"
+              class="px-6 py-4 border-b item-row"
             >
-              <VRow>
+              <VRow align="center">
                 <VCol
                   cols="12"
-                  md="4"
+                  md="3"
                 >
                   <VSelect
                     v-model="item.product_id"
                     :items="products"
-                    label="Item"
-                    placeholder="Select a product"
-                    @update:model-value="updateItemPrice(index)"
+                    label="Select Product"
+                    density="compact"
+                    hide-details
+                    clearable
+                    @update:model-value="onProductChange(item)"
                   />
                 </VCol>
+
                 <VCol
                   cols="12"
-                  md="2"
+                  md="3"
+                >
+                  <VTextField
+                    v-model="item.description"
+                    placeholder="Line description"
+                    density="compact"
+                    hide-details
+                  />
+                </VCol>
+
+                <VCol
+                  cols="6"
+                  md="1"
                 >
                   <VTextField
                     v-model.number="item.quantity"
                     type="number"
                     label="Qty"
+                    density="compact"
+                    hide-details
                     min="1"
-                    @input="updateItemTotal(index)"
                   />
                 </VCol>
+
                 <VCol
-                  cols="12"
-                  md="3"
+                  cols="6"
+                  md="2"
                 >
                   <VTextField
                     v-model.number="item.price"
                     type="number"
                     label="Price"
                     prefix="₱"
-                    @input="updateItemTotal(index)"
+                    density="compact"
+                    hide-details
+                    step="0.01"
                   />
                 </VCol>
+
                 <VCol
-                  cols="12"
-                  md="2"
+                  cols="6"
+                  md="1"
                 >
-                  <div class="text-caption mt-2">
-                    Total Amount
-                  </div>
-                  <div class="text-body-1 font-weight-bold">
-                    ₱{{ item.total.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
-                  </div>
+                  <VTextField
+                    v-model.number="item.tax_rate"
+                    type="number"
+                    label="Tax"
+                    suffix="%"
+                    density="compact"
+                    hide-details
+                    min="0"
+                  />
                 </VCol>
+
+                <VCol
+                  cols="6"
+                  md="1"
+                  class="text-right font-weight-medium"
+                >
+                  ₱{{ ((item.quantity * item.price) * (1 + item.tax_rate / 100)).toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
+                </VCol>
+
                 <VCol
                   cols="12"
                   md="1"
-                  class="d-flex justify-end pt-4"
+                  class="text-center"
                 >
-                  <IconBtn
+                  <VBtn
+                    icon="tabler-trash"
                     color="error"
+                    variant="text"
+                    size="small"
                     :disabled="items.length === 1"
-                    @click="removeLineItem(index)"
-                  >
-                    <VIcon icon="tabler-trash" />
-                  </IconBtn>
+                    @click="removeItem(index)"
+                  />
                 </VCol>
               </VRow>
             </div>
+          </VCardText>
+
+          <VCardText class="pa-4">
             <VBtn
               color="primary"
               variant="tonal"
               prepend-icon="tabler-plus"
-              class="mt-4"
-              @click="addLineItem"
+              size="small"
+              @click="addItem"
             >
-              Add Item
+              Add Line Item
             </VBtn>
           </VCardText>
         </VCard>
       </VCol>
 
+      <!-- Sidebar / Totals -->
       <VCol
         cols="12"
         md="4"
       >
-        <!-- Summary Box -->
-        <VCard title="Summary">
-          <VCardText>
-            <div class="d-flex justify-space-between mb-2">
-              <span class="text-medium-emphasis">Subtotal</span>
-              <span class="font-weight-medium">₱{{ subTotal.toLocaleString('en-PH', {
-                minimumFractionDigits: 2,
-              }) }}</span>
-            </div>
-            <div class="d-flex justify-space-between mb-4">
-              <span class="text-medium-emphasis">Tax</span>
-              <span class="font-weight-medium">₱{{ totalTax.toLocaleString('en-PH', {
-                minimumFractionDigits: 2,
-              }) }}</span>
-            </div>
-            <VDivider class="mb-4" />
-            <div class="d-flex justify-space-between align-center mb-6">
-              <span class="text-h6 font-weight-bold">Total</span>
-              <span class="text-h6 font-weight-bold text-primary">₱{{ grandTotal.toLocaleString('en-PH', {
-                minimumFractionDigits: 2,
-              }) }}</span>
-            </div>
-          </VCardText>
-        </VCard>
+        <div class="sticky-sidebar">
+          <VCard>
+            <VCardText class="pa-6">
+              <div class="d-flex justify-space-between mb-3 text-body-1">
+                <span class="text-medium-emphasis">Subtotal</span>
+                <span class="font-weight-medium">₱{{ subtotal.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}</span>
+              </div>
+              <div class="d-flex justify-space-between mb-4 text-body-1">
+                <span class="text-medium-emphasis">Total Tax</span>
+                <span class="font-weight-medium">₱{{ totalTax.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}</span>
+              </div>
 
-        <!-- Internal Notes -->
-        <VCard
-          title="Internal Notes"
-          class="mt-6"
-        >
-          <VCardText>
-            <VTextarea
-              v-model="form.notes"
-              label="Additional Notes (Optional)"
-              placeholder="These won't be shown to the vendor"
-              rows="3"
-            />
-          </VCardText>
-        </VCard>
+              <VDivider class="mb-4" />
+
+              <div class="d-flex justify-space-between align-center mb-6">
+                <span class="text-h6 font-weight-bold">Grand Total</span>
+                <span class="text-h4 font-weight-bold text-primary">
+                  ₱{{ grandTotal.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
+                </span>
+              </div>
+
+              <VBtn
+                type="submit"
+                color="primary"
+                block
+                size="large"
+                :loading="loading"
+              >
+                Save Order
+              </VBtn>
+            </VCardText>
+          </VCard>
+        </div>
       </VCol>
     </VRow>
   </VForm>
 </template>
+
+<style scoped>
+.sticky-sidebar {
+    position: sticky;
+    top: 24px;
+}
+
+.item-row:hover {
+    background-color: rgba(var(--v-theme-on-surface), 0.02);
+}
+</style>

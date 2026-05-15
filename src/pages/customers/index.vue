@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { $api } from '@/utils/api'
 import { onMounted, ref } from 'vue'
 import { $api } from '@/utils/api'
 
@@ -11,11 +12,12 @@ definePage({
 
 interface Customer {
   id: number
-  customer_id: string
+  customer_id: number
   name: string
   email: string
   contact: string
   billing_address: string
+  is_active: number
   created_at: string
 }
 
@@ -26,17 +28,23 @@ const page = ref(1)
 const itemsPerPage = ref(10)
 const totalItems = ref(0)
 
+// Snackbar
+const snackbar = ref(false)
+const snackbarText = ref('')
+const snackbarColor = ref('success')
+
 // Table headers
 const headers = [
   { title: 'Customer ID', key: 'customer_id', sortable: true },
   { title: 'Name', key: 'name', sortable: true },
   { title: 'Email', key: 'email', sortable: true },
   { title: 'Contact', key: 'contact', sortable: false },
+  { title: 'Status', key: 'is_active', sortable: false },
   { title: 'Created At', key: 'created_at', sortable: true },
   { title: 'Actions', key: 'actions', sortable: false },
 ]
 
-// Fetch customers
+// Fetch customers from API
 const fetchCustomers = async () => {
   try {
     loading.value = true
@@ -57,6 +65,9 @@ const fetchCustomers = async () => {
   }
   catch (error) {
     console.error('Error fetching customers:', error)
+    snackbarText.value = 'Failed to load customers.'
+    snackbarColor.value = 'error'
+    snackbar.value = true
   }
   finally {
     loading.value = false
@@ -132,5 +143,45 @@ const handleDelete = async (id: number) => {
         </template>
       </VDataTable>
     </VCard>
+
+    <!-- Delete Confirmation Dialog -->
+    <VDialog
+      v-model="deleteDialog"
+      max-width="420"
+    >
+      <VCard>
+        <VCardTitle class="text-h6 pt-4 px-6">
+          Confirm Delete
+        </VCardTitle>
+        <VCardText class="px-6">
+          Are you sure you want to delete this customer? This action cannot be undone.
+        </VCardText>
+        <VCardActions class="px-6 pb-4">
+          <VSpacer />
+          <VBtn
+            variant="tonal"
+            @click="deleteDialog = false"
+          >
+            Cancel
+          </VBtn>
+          <VBtn
+            color="error"
+            :loading="deleteLoading"
+            @click="handleDelete"
+          >
+            Delete
+          </VBtn>
+        </VCardActions>
+      </VCard>
+    </VDialog>
+
+    <!-- Snackbar -->
+    <VSnackbar
+      v-model="snackbar"
+      :color="snackbarColor"
+      :timeout="3000"
+    >
+      {{ snackbarText }}
+    </VSnackbar>
   </div>
 </template>

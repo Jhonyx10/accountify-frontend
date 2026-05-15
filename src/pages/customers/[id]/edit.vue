@@ -42,13 +42,19 @@ const form = ref({
 const loading = ref(true)
 const saving = ref(false)
 const formRef = ref()
+const serverErrors = ref<Record<string, string>>({})
+
+// Snackbar
+const snackbar = ref(false)
+const snackbarText = ref('')
+const snackbarColor = ref('success')
 
 const rules = {
   required: (value: any) => !!value || 'Required.',
   email: (value: string) => {
     if (!value)
       return true
-    const pattern = /^(([^<>()[\]\\.,;:\s@"]+(\.[^<>()[\]\\.,;:\s@"]+)*)|(".+"))@((\[\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\])|(([a-z\-0-9]+\.)+[a-z]{2,}))$/i
+    const pattern = /^(([^<>()[\]\\.,;:\s@"]+(\.[ ^<>()[\]\\.,;:\s@"]+)*)|(".+"))@((\[\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\])|(([a-z\-0-9]+\.)+[a-z]{2,}))$/i
 
     return pattern.test(value) || 'Invalid e-mail.'
   },
@@ -102,6 +108,8 @@ onMounted(() => {
 
 const submitForm = async () => {
   const { valid } = await formRef.value.validate()
+  if (!valid)
+    return
 
   if (valid) {
     saving.value = true
@@ -112,12 +120,14 @@ const submitForm = async () => {
       })
       router.push(`/customers/${route.params.id}`)
     }
-    catch (error) {
-      console.error('Error updating customer:', error)
+    else {
+      snackbarText.value = 'Failed to update customer. Please try again.'
     }
-    finally {
-      saving.value = false
-    }
+    snackbarColor.value = 'error'
+    snackbar.value = true
+  }
+  finally {
+    saving.value = false
   }
 }
 
@@ -233,12 +243,12 @@ const copyBillingToShipping = () => {
 
         <VCol cols="12" md="6">
           <VCard>
-            <VCardHeader class="d-flex justify-space-between align-center">
+            <VCardItem class="d-flex justify-space-between align-center">
               <VCardTitle>Shipping Address</VCardTitle>
               <VBtn size="small" variant="tonal" prepend-icon="tabler-copy" @click="copyBillingToShipping">
                 Copy Billing
               </VBtn>
-            </VCardHeader>
+            </VCardItem>
             <VCardText>
               <VRow>
                 <VCol cols="12" md="6">
@@ -278,5 +288,15 @@ const copyBillingToShipping = () => {
         </VCol>
       </VRow>
     </VForm>
+
+    <!-- Snackbar -->
+    <VSnackbar
+      v-model="snackbar"
+      :color="snackbarColor"
+      :timeout="3000"
+    >
+      {{ snackbarText }}
+    </VSnackbar>
   </div>
 </template>
+

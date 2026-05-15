@@ -41,13 +41,19 @@ const form = ref({
 
 const loading = ref(false)
 const formRef = ref()
+const serverErrors = ref<Record<string, string>>({})
+
+// Snackbar
+const snackbar = ref(false)
+const snackbarText = ref('')
+const snackbarColor = ref('success')
 
 const rules = {
   required: (value: any) => !!value || 'Required.',
   email: (value: string) => {
     if (!value)
       return true
-    const pattern = /^(([^<>()[\]\\.,;:\s@"]+(\.[^<>()[\]\\.,;:\s@"]+)*)|(".+"))@((\[\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\])|(([a-z\-0-9]+\.)+[a-z]{2,}))$/i
+    const pattern = /^(([^<>()[\]\\.,;:\s@"]+(\.[ ^<>()[\]\\.,;:\s@"]+)*)|(".+"))@((\[\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\])|(([a-z\-0-9]+\.)+[a-z]{2,}))$/i
 
     return pattern.test(value) || 'Invalid e-mail.'
   },
@@ -56,6 +62,8 @@ const rules = {
 
 const submitForm = async () => {
   const { valid } = await formRef.value.validate()
+  if (!valid)
+    return
 
   if (valid) {
     loading.value = true
@@ -66,12 +74,14 @@ const submitForm = async () => {
       })
       router.push('/customers')
     }
-    catch (error) {
-      console.error('Error creating customer:', error)
+    else {
+      snackbarText.value = 'Failed to create customer. Please try again.'
     }
-    finally {
-      loading.value = false
-    }
+    snackbarColor.value = 'error'
+    snackbar.value = true
+  }
+  finally {
+    loading.value = false
   }
 }
 

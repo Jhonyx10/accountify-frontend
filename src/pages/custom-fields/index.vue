@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 
 definePage({
   meta: {
@@ -10,12 +10,20 @@ definePage({
 const loading = ref(false)
 const search = ref('')
 
-const customFields = ref([
-  { id: 1, module: 'Customer', name: 'TIN Number', type: 'Text' },
-  { id: 2, module: 'Invoice', name: 'Delivery Instructions', type: 'Textarea' },
-  { id: 3, module: 'Vendor', name: 'Vendor Rating', type: 'Number' },
-  { id: 4, module: 'Product', name: 'Expiry Date', type: 'Date' },
-])
+const customFields = ref([])
+const isDialogVisible = ref(false)
+const isDeleteDialogOpen = ref(false)
+const editedItem = ref<any>(null)
+const itemToDelete = ref<any>(null)
+
+const form = ref({
+  name: '',
+  module: 'Product',
+  type: 'Text',
+})
+
+const modules = ['Product', 'Customer', 'Vendor', 'Invoice', 'Bill', 'Proposal']
+const types = ['Text', 'Number', 'Date', 'Textarea']
 
 const headers = [
   { title: 'Module', key: 'module', sortable: true },
@@ -34,17 +42,68 @@ const resolveModuleColor = (module: string) => {
   }
 }
 
+const fetchCustomFields = async () => {
+  loading.value = true
+  try {
+    const res = await $api('/custom-fields')
+    customFields.value = res.data || res // Handle both paginate or collection wrap
+  } catch (err) {
+    console.error(err)
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(() => {
+  fetchCustomFields()
+})
+
 const openCreateDialog = () => {
-  alert('Open Create Custom Field Dialog')
+  editedItem.value = null
+  form.value = { name: '', module: 'Product', type: 'Text' }
+  isDialogVisible.value = true
 }
 
 const editField = (item: any) => {
-  alert(`Edit Custom Field: ${item.name}`)
+  editedItem.value = item
+  form.value = { name: item.name, module: item.module, type: item.type }
+  isDialogVisible.value = true
 }
 
-const deleteField = (item: any) => {
-  if (confirm(`Are you sure you want to delete ${item.name}?`))
-    customFields.value = customFields.value.filter(c => c.id !== item.id)
+const confirmDelete = (item: any) => {
+  itemToDelete.value = item
+  isDeleteDialogOpen.value = true
+}
+
+const saveField = async () => {
+  try {
+    if (editedItem.value) {
+      await $api(`/custom-fields/${editedItem.value.id}`, {
+        method: 'PUT',
+        body: form.value,
+      })
+    } else {
+      await $api('/custom-fields', {
+        method: 'POST',
+        body: form.value,
+      })
+    }
+    isDialogVisible.value = false
+    fetchCustomFields()
+  } catch (err) {
+    console.error(err)
+  }
+}
+
+const deleteField = async () => {
+  if (!itemToDelete.value) return
+  try {
+    await $api(`/custom-fields/${itemToDelete.value.id}`, { method: 'DELETE' })
+    isDeleteDialogOpen.value = false
+    fetchCustomFields()
+  } catch (err) {
+    console.error(err)
+  }
 }
 </script>
 
@@ -103,12 +162,95 @@ const deleteField = (item: any) => {
           </IconBtn>
           <IconBtn
             color="error"
-            @click="deleteField(item)"
+            @click="confirmDelete(item)"
           >
             <VIcon icon="tabler-trash" />
           </IconBtn>
         </template>
       </VDataTable>
     </VCard>
+
+    <!-- Create/Edit Dialog -->
+    <VDialog
+      v-model="isDialogVisible"
+      max-width="500"
+    >
+      <VCard :title="editedItem ? 'Edit Custom Field' : 'Add Custom Field'">
+        <VCardText>
+          <VForm @submit.prevent="saveField">
+            <VRow>
+              <VCol cols="12">
+                <VTextField
+                  v-model="form.name"
+                  label="Field Name"
+                  required
+                />
+              </VCol>
+              <VCol cols="12">
+                <VSelect
+                  v-model="form.module"
+                  :items="modules"
+                  label="Module"
+                  required
+                />
+              </VCol>
+              <VCol cols="12">
+                <VSelect
+                  v-model="form.type"
+                  :items="types"
+                  label="Field Type"
+                  required
+                />
+              </VCol>
+            </VRow>
+          </VForm>
+        </VCardText>
+        <VCardText class="d-flex justify-end gap-3 flex-wrap">
+          <VBtn
+            color="secondary"
+            variant="tonal"
+            @click="isDialogVisible = false"
+          >
+            Cancel
+          </VBtn>
+          <VBtn
+            color="primary"
+            @click="saveField"
+          >
+            Save
+          </VBtn>
+        </VCardText>
+      </VCard>
+    </VDialog>
+
+    <!-- Delete Dialog -->
+    <VDialog
+      v-model="isDeleteDialogOpen"
+      max-width="400"
+    >
+      <VCard>
+        <VCardText class="text-center pt-6">
+          <VIcon icon="tabler-alert-circle" size="64" color="error" class="mb-4" />
+          <h4 class="text-h5 mb-4">Are you sure?</h4>
+          <p>You won't be able to revert this! All values associated with this custom field will be lost if not handled properly in the backend.</p>
+        </VCardText>
+
+        <VCardActions class="justify-center pb-6">
+          <VBtn
+            color="secondary"
+            variant="tonal"
+            @click="isDeleteDialogOpen = false"
+          >
+            Cancel
+          </VBtn>
+          <VBtn
+            color="error"
+            @click="deleteField"
+          >
+            Yes, delete it!
+          </VBtn>
+        </VCardActions>
+      </VCard>
+    </VDialog>
   </div>
 </template>

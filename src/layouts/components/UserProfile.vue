@@ -1,5 +1,15 @@
 <script setup lang="ts">
+import { useCookie } from '@core/composable/useCookie'
 import avatar1 from '@images/avatars/avatar-1.png'
+
+const userData = useCookie<any>('userData')
+const user = computed(() => userData.value)
+
+const logout = () => {
+  useCookie('accessToken').value = null
+  useCookie('userData').value = null
+  window.location.href = '/login'
+}
 </script>
 
 <template>
@@ -23,9 +33,9 @@ import avatar1 from '@images/avatars/avatar-1.png'
             </template>
 
             <VListItemTitle class="font-weight-semibold">
-              John Doe
+              {{ user?.name || 'User' }}
             </VListItemTitle>
-            <VListItemSubtitle>Admin</VListItemSubtitle>
+            <VListItemSubtitle>{{ user?.role || user?.type || 'User' }}</VListItemSubtitle>
           </VListItem>
 
           <VDivider class="my-2" />
@@ -70,7 +80,7 @@ import avatar1 from '@images/avatars/avatar-1.png'
           <VDivider class="my-2" />
 
           <!-- 👉 Logout -->
-          <VListItem to="/login">
+          <VListItem @click="logout">
             <template #prepend>
               <VIcon class="me-2" icon="tabler-logout" size="22" />
             </template>

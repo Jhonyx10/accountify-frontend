@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { useApi } from '@/composables/useApi'
 
 definePage({
   meta: {
@@ -16,7 +17,8 @@ const form = ref({
   customer_id: null as number | null,
   issue_date: '',
   due_date: '',
-  status: 'Draft',
+  category_id: null as number | null,
+  status: 0,
   notes: '',
 })
 
@@ -26,6 +28,7 @@ interface LineItem {
   description: string
   quantity: number
   price: number
+  tax: string
   tax_rate: number
 }
 
@@ -33,58 +36,113 @@ const items = ref<LineItem[]>([])
 const loadingForm = ref(true)
 const loadingSubmit = ref(false)
 const formRef = ref()
+const isConverted = ref(false)
+const snackbar = ref(false)
+const snackbarText = ref('')
+const snackbarColor = ref('success')
 
 const rules = {
-  required: (value: any) => !!value || 'Required.',
-  minQuantity: (value: number) => value > 0 || 'Must be greater than 0.',
+  required: (value: any) => !!value || value === 0 || 'Required.',
 }
 
+import { $api } from '@/utils/api'
+
 // Mock Select Options
-const customers = ref([
-  { title: 'John Doe', value: 1 },
-  { title: 'Tech Hardware Co', value: 2 },
-  { title: 'ABC Supplies', value: 3 },
-])
+const customers = ref<{ title: string; value: number }[]>([])
+const products = ref<{ title: string; value: number; price: number }[]>([])
 
-const products = ref([
-  { title: 'Web Development (Hour)', value: 1, price: 100 },
-  { title: 'SEO Optimization (Month)', value: 2, price: 500 },
-  { title: 'Server Hosting (Year)', value: 3, price: 1200 },
-])
+// Fetch reference data
+const fetchReferenceData = async () => {
+  try {
+    const { data: customerData } = await useApi('/customers?per_page=999').json()
+    if (customerData.value?.data) {
+      customers.value = customerData.value.data.map((c: any) => ({
+        title: c.name,
+        value: c.id,
+      }))
+    }
 
-const taxes = ref([
-  { title: 'No Tax (0%)', value: 0 },
-  { title: 'VAT (20%)', value: 20 },
-  { title: 'Sales Tax (5%)', value: 5 },
-])
+    const { data: productData } = await useApi('/products?per_page=999').json()
+    if (productData.value?.data) {
+      products.value = productData.value.data.map((p: any) => ({
+        title: p.name,
+        value: p.id,
+        price: parseFloat(p.sale_price || p.price || 0),
+      }))
+    }
 
-const statuses = ['Draft', 'Sent', 'Accepted', 'Declined']
+    const { data: categoryData } = await useApi('/product-categories?per_page=999').json()
+    if (categoryData.value?.data) {
+      categories.value = categoryData.value.data.map((c: any) => ({
+        title: c.name,
+        value: c.id,
+      }))
+    }
+
+    const { data: taxData } = await useApi('/taxes?per_page=999').json()
+    if (taxData.value?.data) {
+      taxes.value = [
+        { title: 'No Tax (0%)', value: 0, rate: 0 },
+        ...taxData.value.data.map((t: any) => ({
+          title: `${t.name} (${t.rate}%)`,
+          value: t.id,
+          rate: parseFloat(t.rate),
+        })),
+      ]
+    }
+    else {
+      taxes.value = [
+        { title: 'No Tax (0%)', value: 0, rate: 0 },
+      ]
+    }
+  }
+  catch (err) {
+    console.error('Error fetching reference data:', err)
+  }
+}
 
 const fetchProposalData = async () => {
   try {
     loadingForm.value = true
 
+    await fetchReferenceData()
+
     const proposalId = route.params.id
+    const { data, error } = await useApi(`/proposals/${proposalId}`).json()
 
-    // TODO: Replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 500))
+    const [proposalRes, custRes, prodRes] = await Promise.all([
+      $api(`/proposals/${proposalId}`),
+      $api('/customers?per_page=100'),
+      $api('/products?per_page=100')
+    ])
 
-    // Mock data population
+    customers.value = (custRes.data || []).map((c: any) => ({ title: c.name, value: c.id }))
+    products.value = (prodRes.data || []).map((p: any) => ({ title: p.name, value: p.id, price: Number(p.sale_price) || 0 }))
+
+    const proposal = proposalRes.data
     form.value = {
-      customer_id: 2, // Tech Hardware Co
-      issue_date: '2024-03-01',
-      due_date: '2024-03-15',
-      status: 'Sent',
-      notes: 'Thank you for your business...',
+      customer_id: proposal.customer_id || null,
+      issue_date: proposal.issue_date ? proposal.issue_date.split('T')[0] : '',
+      due_date: proposal.send_date ? proposal.send_date.split('T')[0] : '', // mapping send_date
+      status: proposal.status === 0 ? 'Draft' : (proposal.status === 1 ? 'Sent' : (proposal.status === 2 ? 'Accepted' : 'Declined')),
+      notes: proposal.notes || '',
     }
 
-    items.value = [
-      { id: Date.now() + 1, product_id: 3, description: 'Server Hosting (Year)', quantity: 1, price: 1200, tax_rate: 5 },
-      { id: Date.now() + 2, product_id: 1, description: 'Web Development (Hour)', quantity: 39, price: 100, tax_rate: 5 },
-    ]
-  }
-  catch (error) {
+    if (proposal.items && proposal.items.length > 0) {
+      items.value = proposal.items.map((i: any) => ({
+        id: i.id || Date.now() + Math.random(),
+        product_id: i.product_id,
+        description: i.description || '',
+        quantity: Number(i.quantity) || 1,
+        price: Number(i.price) || 0,
+        tax_rate: Number(i.tax) || 0
+      }))
+    } else {
+      items.value = [ { id: Date.now(), product_id: null, description: '', quantity: 1, price: 0, tax_rate: 0 } ]
+    }
+  } catch (error) {
     console.error('Error fetching proposal data:', error)
+    showSnackbar('Failed to load proposal data', 'error')
   }
   finally {
     loadingForm.value = false
@@ -99,6 +157,7 @@ const addItem = () => {
     description: '',
     quantity: 1,
     price: 0,
+    tax: '0',
     tax_rate: 0,
   })
 }
@@ -114,6 +173,19 @@ const onProductChange = (item: LineItem) => {
   if (product) {
     item.price = product.price
     item.description = product.title
+  }
+}
+
+// Handle tax selection
+const onTaxChange = (item: LineItem, taxValue: number) => {
+  const tax = taxes.value.find(t => t.rate === taxValue)
+  if (tax) {
+    item.tax = String(tax.rate)
+    item.tax_rate = tax.rate
+  }
+  else {
+    item.tax = '0'
+    item.tax_rate = 0
   }
 }
 
@@ -134,12 +206,18 @@ const grandTotal = computed(() => {
   return subtotal.value + totalTax.value
 })
 
+const showSnackbar = (text: string, color: string = 'success') => {
+  snackbarText.value = text
+  snackbarColor.value = color
+  snackbar.value = true
+}
+
 const submitForm = async () => {
   const { valid } = await formRef.value.validate()
 
   if (valid) {
     if (items.value.some(i => !i.product_id || i.quantity <= 0)) {
-      alert('Please ensure all line items have a product and valid quantity selected.')
+      showSnackbar('Please ensure all line items have a product and valid quantity selected.', 'error')
 
       return
     }
@@ -147,23 +225,47 @@ const submitForm = async () => {
     loadingSubmit.value = true
     try {
       const payload = {
-        ...form.value,
-        items: items.value,
-        subtotal: subtotal.value,
-        total_tax: totalTax.value,
-        grand_total: grandTotal.value,
+        customer_id: form.value.customer_id,
+        issue_date: form.value.issue_date,
+        due_date: form.value.due_date,
+        category_id: form.value.category_id,
+        status: form.value.status,
+        notes: form.value.notes,
+        items: items.value.map(item => ({
+          product_id: item.product_id,
+          quantity: item.quantity,
+          price: item.price,
+          tax: item.tax,
+          discount: 0,
+          description: item.description,
+        })),
       }
 
-      // TODO: Replace with actual API call
-      console.log('Submitting proposal update:', payload)
+      const { data, error } = await useApi(`/proposals/${route.params.id}`, {
+        method: 'PUT',
+        body: JSON.stringify(payload),
+        headers: { 'Content-Type': 'application/json' },
+      }).json()
 
-      // Simulate API delay
-      await new Promise(resolve => setTimeout(resolve, 500))
+      if (error.value) {
+        const errData = data.value
+        if (errData?.errors) {
+          const firstError = Object.values(errData.errors)[0]
+          showSnackbar(Array.isArray(firstError) ? firstError[0] as string : String(firstError), 'error')
+        }
+        else {
+          showSnackbar(errData?.message || 'Failed to update proposal', 'error')
+        }
 
+        return
+      }
+
+      showSnackbar('Proposal updated successfully!', 'success')
       router.push(`/proposals/${route.params.id}`)
     }
     catch (error) {
       console.error('Error updating proposal:', error)
+      showSnackbar('An error occurred while updating the proposal', 'error')
     }
     finally {
       loadingSubmit.value = false
@@ -198,21 +300,35 @@ onMounted(() => {
       </VBtn>
     </div>
 
+    <!-- Converted Warning -->
+    <VAlert
+      v-if="isConverted"
+      color="warning"
+      variant="tonal"
+      icon="tabler-alert-triangle"
+      class="mb-6"
+    >
+      This proposal has been converted to an invoice and cannot be edited.
+    </VAlert>
+
     <!-- Skeleton -->
     <VRow v-if="loadingForm">
       <VCol
         cols="12"
-        class="text-center"
+        class="text-center py-12"
       >
         <VProgressCircular
           indeterminate
           color="primary"
         />
+        <p class="mt-4 text-medium-emphasis">
+          Loading proposal data...
+        </p>
       </VCol>
     </VRow>
 
     <VForm
-      v-else
+      v-else-if="!isConverted"
       ref="formRef"
       @submit.prevent="submitForm"
     >
@@ -240,9 +356,10 @@ onMounted(() => {
                   md="6"
                 >
                   <VSelect
-                    v-model="form.status"
-                    :items="statuses"
-                    label="Status"
+                    v-model="form.category_id"
+                    :items="categories"
+                    label="Category"
+                    placeholder="Select Category"
                     :rules="[rules.required]"
                     required
                   />
@@ -250,7 +367,7 @@ onMounted(() => {
 
                 <VCol
                   cols="12"
-                  md="6"
+                  md="4"
                 >
                   <AppDateTimePicker
                     v-model="form.issue_date"
@@ -261,11 +378,25 @@ onMounted(() => {
                 </VCol>
                 <VCol
                   cols="12"
-                  md="6"
+                  md="4"
                 >
                   <AppDateTimePicker
                     v-model="form.due_date"
                     label="Valid Until"
+                    :rules="[rules.required]"
+                    required
+                  />
+                </VCol>
+                <VCol
+                  cols="12"
+                  md="4"
+                >
+                  <VSelect
+                    v-model="form.status"
+                    :items="statuses"
+                    item-title="title"
+                    item-value="value"
+                    label="Status"
                     :rules="[rules.required]"
                     required
                   />
@@ -348,9 +479,12 @@ onMounted(() => {
                     md="4"
                   >
                     <VSelect
-                      v-model="item.tax_rate"
+                      :model-value="item.tax_rate"
                       :items="taxes"
+                      item-title="title"
+                      item-value="rate"
                       label="Tax"
+                      @update:model-value="onTaxChange(item, $event)"
                     />
                   </VCol>
 
@@ -447,5 +581,14 @@ onMounted(() => {
         </VCol>
       </VRow>
     </VForm>
+
+    <!-- Snackbar -->
+    <VSnackbar
+      v-model="snackbar"
+      :color="snackbarColor"
+      :timeout="3000"
+    >
+      {{ snackbarText }}
+    </VSnackbar>
   </div>
 </template>

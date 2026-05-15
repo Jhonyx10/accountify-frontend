@@ -29,10 +29,36 @@ const router = createRouter({
   ],
 })
 
+// Auth guard
+router.beforeEach((to) => {
+  const accessToken = useCookie('accessToken')
+  const isLoggedIn = !!accessToken.value
+
+  // If route is public, allow access
+  if (to.meta?.public)
+    return true
+
+  // If not logged in and route is not public, redirect to login
+  if (!isLoggedIn)
+    return { path: '/login' }
+
+  // If logged in and trying to access login page, redirect to home
+  if (isLoggedIn && to.path === '/login')
+    return { path: '/' }
+
+  return true
+})
+
 export { router }
 
-// Dynamic Document Title
+// Dynamic Document Title and Auth Guard
 router.beforeEach((to, from, next) => {
+  const isLoggedIn = !!useCookie('accessToken').value
+
+  if (!to.meta.public && !isLoggedIn && to.path !== '/login') {
+    return next({ path: '/login', query: { to: to.fullPath } })
+  }
+
   const baseTitle = 'Accountify'
 
   // Try to use a meta title if explicitly set, else capitalize the route name

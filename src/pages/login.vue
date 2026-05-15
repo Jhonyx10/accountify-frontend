@@ -10,6 +10,9 @@ import authV2MaskDark from '@images/pages/misc-mask-dark.png'
 import authV2MaskLight from '@images/pages/misc-mask-light.png'
 import { VNodeRenderer } from '@layouts/components/VNodeRenderer'
 import { themeConfig } from '@themeConfig'
+import { $api } from '@/utils/api'
+
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -81,6 +84,53 @@ const authThemeImg = useGenerateImageVariant(
   true)
 
 const authThemeMask = useGenerateImageVariant(authV2MaskLight, authV2MaskDark)
+
+const router = useRouter()
+const isLoading = ref(false)
+const errorMessage = ref('')
+
+const quickLogin = (email: string) => {
+  form.value.email = email
+  form.value.password = 'password'
+}
+
+const onLogin = async () => {
+  if (!form.value.email || !form.value.password)
+    return
+
+  isLoading.value = true
+  errorMessage.value = ''
+
+  try {
+    const { data, error } = await useApi('/api/login').post({
+      email: form.value.email,
+      password: form.value.password,
+    }).json()
+
+    if (error.value) {
+      errorMessage.value = data.value?.message || 'Invalid login credentials'
+
+      return
+    }
+
+    if (data.value && data.value.access_token) {
+      const accessToken = useCookie('accessToken')
+      const userData = useCookie('userData')
+
+      accessToken.value = data.value.access_token
+      userData.value = data.value.user
+
+      router.push('/')
+    }
+  }
+  catch (err) {
+    console.error('Login error:', err)
+    errorMessage.value = 'An unexpected error occurred. Please try again.'
+  }
+  finally {
+    isLoading.value = false
+  }
+}
 </script>
 
 <template>
@@ -140,6 +190,18 @@ const authThemeMask = useGenerateImageVariant(authV2MaskLight, authV2MaskDark)
                 <VBtn block type="submit" :loading="loading">
                   Login
                 </VBtn>
+
+                <!-- Quick Login -->
+                <div class="mt-4 d-flex gap-4">
+                  <VBtn variant="tonal" color="secondary" size="small" class="flex-grow-1"
+                    @click="quickLogin('superadmin@example.com')">
+                    Super Admin
+                  </VBtn>
+                  <VBtn variant="tonal" color="secondary" size="small" class="flex-grow-1"
+                    @click="quickLogin('company@example.com')">
+                    Company
+                  </VBtn>
+                </div>
               </VCol>
 
               <!-- create account -->

@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { $api } from '@/utils/api'
+import { useSnackbar } from '@/composables/useSnackbar'
 
 definePage({
   meta: {
@@ -11,6 +13,7 @@ definePage({
 })
 
 const router = useRouter()
+const { showSnackbar } = useSnackbar()
 const isSubmitting = ref(false)
 
 const form = ref({
@@ -31,20 +34,36 @@ const periods = [
   { title: 'Yearly', value: 'yearly' },
 ]
 
-// Mock Income Categories
-const incomeCategories = [
-  { title: 'Sales Revenue', value: 1 },
-  { title: 'Service Revenue', value: 2 },
-  { title: 'Interest Income', value: 3 },
-]
+// Categories
+const allCategories = ref<any[]>([])
 
-// Mock Expense Categories
-const expenseCategories = [
-  { title: 'Rent Expense', value: 4 },
-  { title: 'Utilities', value: 5 },
-  { title: 'Payroll', value: 6 },
-  { title: 'Marketing', value: 7 },
-]
+const fetchCategories = async () => {
+  try {
+    const res = await $api('/api/categories')
+    if (res.success) {
+      allCategories.value = res.data
+    }
+  }
+  catch (error) {
+    console.error('Error fetching categories for budget:', error)
+  }
+}
+
+const incomeCategories = computed(() => {
+  return allCategories.value
+    .filter(c => c.type === 'Income')
+    .map(c => ({ title: c.name, value: c.id }))
+})
+
+const expenseCategories = computed(() => {
+  return allCategories.value
+    .filter(c => c.type === 'Expense')
+    .map(c => ({ title: c.name, value: c.id }))
+})
+
+onMounted(() => {
+  fetchCategories()
+})
 
 const selectedIncomeCategories = ref<number[]>([])
 const selectedExpenseCategories = ref<number[]>([])
@@ -135,15 +154,19 @@ const submitForm = async () => {
     isSubmitting.value = true
     try {
       // Clean up empty data
-      console.log('Submit Budget:', form.value)
+      const res = await $api('/api/budgets', {
+        method: 'POST',
+        body: form.value,
+      })
 
-      // Simulate API
-      await new Promise(resolve => setTimeout(resolve, 800))
-
-      router.push('/budgets')
+      if (res.data) {
+        showSnackbar('Budget created successfully!', 'success')
+        router.push('/budgets')
+      }
     }
     catch (error) {
       console.error('Submission error', error)
+      showSnackbar('Failed to create budget. Please try again.', 'error')
     }
     finally {
       isSubmitting.value = false
@@ -160,10 +183,7 @@ const submitForm = async () => {
           Create Budget
         </h2>
         <div class="d-flex align-center gap-2">
-          <RouterLink
-            to="/budgets"
-            class="text-primary text-decoration-none font-weight-medium"
-          >
+          <RouterLink to="/budgets" class="text-primary text-decoration-none font-weight-medium">
             Budgets
           </RouterLink>
           <span class="text-medium-emphasis">/</span>
@@ -171,66 +191,34 @@ const submitForm = async () => {
         </div>
       </div>
       <div class="d-flex gap-3">
-        <VBtn
-          variant="tonal"
-          color="secondary"
-          to="/budgets"
-        >
+        <VBtn variant="tonal" color="secondary" to="/budgets">
           Cancel
         </VBtn>
-        <VBtn
-          color="primary"
-          :loading="isSubmitting"
-          @click="submitForm"
-        >
+        <VBtn color="primary" :loading="isSubmitting" @click="submitForm">
           Save Budget
         </VBtn>
       </div>
     </div>
 
-    <VForm
-      ref="formRef"
-      @submit.prevent="submitForm"
-    >
+    <VForm ref="formRef" @submit.prevent="submitForm">
       <!-- Profile Info -->
       <VCard class="mb-6">
         <VCardText class="pa-6">
           <VRow>
-            <VCol
-              cols="12"
-              md="6"
-            >
-              <VTextField
-                v-model="form.name"
-                label="Budget Name"
-                placeholder="e.g. FY 2024 Operating Budget"
-                :rules="[rules.required]"
-                required
-              />
+            <VCol cols="12" md="4">
+              <VTextField v-model="form.name" label="Budget Name" placeholder="e.g. FY 2024 Operating Budget"
+                :rules="[rules.required]" required />
             </VCol>
-            <VCol
-              cols="12"
-              md="3"
-            >
-              <VSelect
-                v-model="form.period"
-                :items="periods"
-                label="Budget Period"
-                :rules="[rules.required]"
-                required
-              />
+            <VCol cols="12" md="2">
+              <VSelect v-model="form.period" :items="periods" label="Budget Period" :rules="[rules.required]"
+                required />
             </VCol>
-            <VCol
-              cols="12"
-              md="3"
-            >
-              <VTextField
-                v-model="form.from"
-                label="Year"
-                placeholder="2024"
-                :rules="[rules.required]"
-                required
-              />
+            <VCol cols="12" md="3">
+              <VTextField v-model="form.from" label="Period From" placeholder="2024-01" :rules="[rules.required]"
+                required />
+            </VCol>
+            <VCol cols="12" md="3">
+              <VTextField v-model="form.to" label="Period To" placeholder="2024-12" />
             </VCol>
           </VRow>
         </VCardText>
@@ -244,15 +232,8 @@ const submitForm = async () => {
             Income Budget
           </div>
           <div style="width: 300px;">
-            <VSelect
-              v-model="selectedIncomeCategories"
-              :items="incomeCategories"
-              label=""
-              placeholder="Add Income Categories"
-              multiple
-              chips
-              closable-chips
-            />
+            <VSelect v-model="selectedIncomeCategories" :items="incomeCategories" label=""
+              placeholder="Add Income Categories" multiple chips closable-chips />
           </div>
         </VCardTitle>
 
@@ -260,60 +241,33 @@ const submitForm = async () => {
           <VTable class="text-no-wrap budget-table">
             <thead class="bg-var-theme-surface">
               <tr>
-                <th
-                  class="text-uppercase text-caption font-weight-bold"
-                  style="min-width: 200px; position: sticky; left: 0; z-index: 10; background: inherit;"
-                >
+                <th class="text-uppercase text-caption font-weight-bold"
+                  style="min-width: 200px; position: sticky; left: 0; z-index: 10; background: inherit;">
                   Category
                 </th>
-                <th
-                  v-for="(header, i) in periodHeaders"
-                  :key="i"
-                  class="text-uppercase text-caption font-weight-bold text-center"
-                  style="min-width: 120px;"
-                >
+                <th v-for="(header, i) in periodHeaders" :key="i"
+                  class="text-uppercase text-caption font-weight-bold text-center" style="min-width: 120px;">
                   {{ header }}
                 </th>
-                <th
-                  class="text-uppercase text-caption font-weight-bold text-right"
-                  style="min-width: 120px;"
-                >
+                <th class="text-uppercase text-caption font-weight-bold text-right" style="min-width: 120px;">
                   Total
                 </th>
               </tr>
             </thead>
             <tbody>
               <tr v-if="selectedIncomeCategories.length === 0">
-                <td
-                  :colspan="periodHeaders.length + 2"
-                  class="text-center pa-6 text-medium-emphasis"
-                >
+                <td :colspan="periodHeaders.length + 2" class="text-center pa-6 text-medium-emphasis">
                   Select categories above to start budgeting income.
                 </td>
               </tr>
-              <tr
-                v-for="catId in selectedIncomeCategories"
-                :key="catId"
-              >
-                <td
-                  class="font-weight-medium bg-var-theme-surface"
-                  style="position: sticky; left: 0; z-index: 10;"
-                >
-                  {{ incomeCategories.find(c => c.value === catId)?.title }}
+              <tr v-for="catId in selectedIncomeCategories" :key="catId">
+                <td class="font-weight-medium bg-var-theme-surface" style="position: sticky; left: 0; z-index: 10;">
+                  {{incomeCategories.find(c => c.value === catId)?.title}}
                 </td>
                 <!-- Dynamic Period Inputs -->
-                <td
-                  v-for="(_, index) in periodHeaders"
-                  :key="index"
-                  class="pa-2"
-                >
-                  <VTextField
-                    v-model.number="form.income_data[catId][index]"
-                    type="number"
-                    density="compact"
-                    hide-details
-                    prefix="₱"
-                  />
+                <td v-for="(_, index) in periodHeaders" :key="index" class="pa-2">
+                  <VTextField v-model.number="form.income_data[catId][index]" type="number" density="compact"
+                    hide-details prefix="₱" />
                 </td>
                 <td class="text-right font-weight-bold pa-4 text-success">
                   ₱{{ getCategoryTotal(form.income_data, catId).toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
@@ -325,7 +279,9 @@ const submitForm = async () => {
         <!-- Income Summary -->
         <VCardText class="bg-var-theme-background border-t pa-4 d-flex justify-end pr-6">
           <div class="text-subtitle-1 font-weight-bold">
-            Total Budgeted Income: <span class="text-success ml-2">₱{{ totalIncome.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}</span>
+            Total Budgeted Income: <span class="text-success ml-2">₱{{ totalIncome.toLocaleString('en-PH', {
+              minimumFractionDigits: 2
+            }) }}</span>
           </div>
         </VCardText>
       </VCard>
@@ -338,15 +294,8 @@ const submitForm = async () => {
             Expense Budget
           </div>
           <div style="width: 300px;">
-            <VSelect
-              v-model="selectedExpenseCategories"
-              :items="expenseCategories"
-              label=""
-              placeholder="Add Expense Categories"
-              multiple
-              chips
-              closable-chips
-            />
+            <VSelect v-model="selectedExpenseCategories" :items="expenseCategories" label=""
+              placeholder="Add Expense Categories" multiple chips closable-chips />
           </div>
         </VCardTitle>
 
@@ -354,63 +303,37 @@ const submitForm = async () => {
           <VTable class="text-no-wrap budget-table">
             <thead class="bg-var-theme-surface">
               <tr>
-                <th
-                  class="text-uppercase text-caption font-weight-bold"
-                  style="min-width: 200px; position: sticky; left: 0; z-index: 10; background: inherit;"
-                >
+                <th class="text-uppercase text-caption font-weight-bold"
+                  style="min-width: 200px; position: sticky; left: 0; z-index: 10; background: inherit;">
                   Category
                 </th>
-                <th
-                  v-for="(header, i) in periodHeaders"
-                  :key="i"
-                  class="text-uppercase text-caption font-weight-bold text-center"
-                  style="min-width: 120px;"
-                >
+                <th v-for="(header, i) in periodHeaders" :key="i"
+                  class="text-uppercase text-caption font-weight-bold text-center" style="min-width: 120px;">
                   {{ header }}
                 </th>
-                <th
-                  class="text-uppercase text-caption font-weight-bold text-right"
-                  style="min-width: 120px;"
-                >
+                <th class="text-uppercase text-caption font-weight-bold text-right" style="min-width: 120px;">
                   Total
                 </th>
               </tr>
             </thead>
             <tbody>
               <tr v-if="selectedExpenseCategories.length === 0">
-                <td
-                  :colspan="periodHeaders.length + 2"
-                  class="text-center pa-6 text-medium-emphasis"
-                >
+                <td :colspan="periodHeaders.length + 2" class="text-center pa-6 text-medium-emphasis">
                   Select categories above to start budgeting expenses.
                 </td>
               </tr>
-              <tr
-                v-for="catId in selectedExpenseCategories"
-                :key="catId"
-              >
-                <td
-                  class="font-weight-medium bg-var-theme-surface"
-                  style="position: sticky; left: 0; z-index: 10;"
-                >
-                  {{ expenseCategories.find(c => c.value === catId)?.title }}
+              <tr v-for="catId in selectedExpenseCategories" :key="catId">
+                <td class="font-weight-medium bg-var-theme-surface" style="position: sticky; left: 0; z-index: 10;">
+                  {{expenseCategories.find(c => c.value === catId)?.title}}
                 </td>
                 <!-- Dynamic Period Inputs -->
-                <td
-                  v-for="(_, index) in periodHeaders"
-                  :key="index"
-                  class="pa-2"
-                >
-                  <VTextField
-                    v-model.number="form.expense_data[catId][index]"
-                    type="number"
-                    density="compact"
-                    hide-details
-                    prefix="₱"
-                  />
+                <td v-for="(_, index) in periodHeaders" :key="index" class="pa-2">
+                  <VTextField v-model.number="form.expense_data[catId][index]" type="number" density="compact"
+                    hide-details prefix="₱" />
                 </td>
                 <td class="text-right font-weight-bold pa-4 text-error">
-                  ₱{{ getCategoryTotal(form.expense_data, catId).toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
+                  ₱{{ getCategoryTotal(form.expense_data, catId).toLocaleString('en-PH', { minimumFractionDigits: 2 })
+                  }}
                 </td>
               </tr>
             </tbody>
@@ -419,7 +342,9 @@ const submitForm = async () => {
         <!-- Expense Summary -->
         <VCardText class="bg-var-theme-background border-t pa-4 d-flex justify-end pr-6">
           <div class="text-subtitle-1 font-weight-bold">
-            Total Budgeted Expense: <span class="text-error ml-2">₱{{ totalExpense.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}</span>
+            Total Budgeted Expense: <span class="text-error ml-2">₱{{ totalExpense.toLocaleString('en-PH', {
+              minimumFractionDigits: 2
+            }) }}</span>
           </div>
         </VCardText>
       </VCard>
@@ -428,11 +353,7 @@ const submitForm = async () => {
       <VCard class="bg-primary text-white mb-10 overflow-hidden">
         <VCardText class="pa-6">
           <VRow class="text-center align-center">
-            <VCol
-              cols="12"
-              md="4"
-              class="border-e border-white-50"
-            >
+            <VCol cols="12" md="4" class="border-e border-white-50">
               <div class="text-caption text-uppercase text-white-50 mb-1">
                 Total Income
               </div>
@@ -440,11 +361,7 @@ const submitForm = async () => {
                 ₱{{ totalIncome.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
               </div>
             </VCol>
-            <VCol
-              cols="12"
-              md="4"
-              class="border-e border-white-50"
-            >
+            <VCol cols="12" md="4" class="border-e border-white-50">
               <div class="text-caption text-uppercase text-white-50 mb-1">
                 Total Expenses
               </div>
@@ -452,10 +369,7 @@ const submitForm = async () => {
                 ₱{{ totalExpense.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
               </div>
             </VCol>
-            <VCol
-              cols="12"
-              md="4"
-            >
+            <VCol cols="12" md="4">
               <div class="text-caption text-uppercase text-white-50 mb-1">
                 Projected Profit
               </div>
@@ -473,10 +387,10 @@ const submitForm = async () => {
 <style scoped>
 .budget-table th,
 .budget-table td {
-    border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
 }
 
 .border-white-50 {
-    border-color: rgba(255, 255, 255, 0.2) !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
 }
 </style>

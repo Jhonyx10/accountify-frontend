@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
+import { useApi } from '@/composables/useApi'
 
 definePage({
   meta: {
@@ -7,33 +8,102 @@ definePage({
   },
 })
 
+interface Unit {
+  id: number
+  name: string
+}
+
 const loading = ref(false)
 const search = ref('')
+const units = ref<Unit[]>([])
+const page = ref(1)
+const itemsPerPage = ref(15)
+const totalItems = ref(0)
 
-const units = ref([
-  { id: 1, name: 'Kilograms', shorten: 'kg' },
-  { id: 2, name: 'Pieces', shorten: 'pcs' },
-  { id: 3, name: 'Hours', shorten: 'hr' },
-  { id: 4, name: 'Liters', shorten: 'L' },
-])
+const isDialogVisible = ref(false)
+const formRef = ref()
+const isEditing = ref(false)
+const saving = ref(false)
+
+const formData = ref({
+  id: 0,
+  name: '',
+})
 
 const headers = [
   { title: 'Unit Name', key: 'name', sortable: true },
-  { title: 'Short Name', key: 'shorten', sortable: true },
   { title: 'Actions', key: 'actions', sortable: false, align: 'center' as const },
 ]
 
+const fetchUnits = async () => {
+  try {
+    loading.value = true
+    const { data } = await useApi(`/product-units?page=${page.value}&per_page=${itemsPerPage.value}&search=${search.value}`).get().json()
+
+    if (data.value) {
+        units.value = data.value.data || []
+        totalItems.value = data.value.meta?.total || 0
+    }
+  } catch (err) {
+    console.error('Error fetching units:', err)
+  } finally {
+    loading.value = false
+  }
+}
+
+onMounted(() => {
+  fetchUnits()
+})
+
+const handleSearch = () => {
+  page.value = 1
+  fetchUnits()
+}
+
 const openCreateDialog = () => {
-  alert('Open Create Unit Dialog')
+  isEditing.value = false
+  formData.value = {
+    id: 0,
+    name: '',
+  }
+  isDialogVisible.value = true
 }
 
-const editUnit = (item: any) => {
-  alert(`Edit Unit: ${item.name}`)
+const editUnit = (item: Unit) => {
+  isEditing.value = true
+  formData.value = { ...item }
+  isDialogVisible.value = true
 }
 
-const deleteUnit = (item: any) => {
-  if (confirm(`Are you sure you want to delete ${item.name}?`))
-    units.value = units.value.filter(u => u.id !== item.id)
+const saveUnit = async () => {
+  const { valid } = await formRef.value.validate()
+  if (!valid) return
+
+  try {
+    saving.value = true
+    if (isEditing.value) {
+      await useApi(`/product-units/${formData.value.id}`).put(formData.value)
+    } else {
+      await useApi('/product-units').post(formData.value)
+    }
+    isDialogVisible.value = false
+    fetchUnits()
+  } catch (err) {
+    console.error('Error saving unit:', err)
+  } finally {
+    saving.value = false
+  }
+}
+
+const deleteUnit = async (item: Unit) => {
+  if (confirm(`Are you sure you want to delete ${item.name}?`)) {
+    try {
+      await useApi(`/product-units/${item.id}`).delete()
+      fetchUnits()
+    } catch (err) {
+      console.error('Error deleting unit:', err)
+    }
+  }
 }
 </script>
 
@@ -67,25 +137,23 @@ const deleteUnit = (item: any) => {
             hide-details
             prepend-inner-icon="tabler-search"
             density="compact"
+            clearable
+            @keyup.enter="handleSearch"
+            @click:clear="handleSearch"
           />
         </div>
       </VCardText>
 
-      <VDataTable
+      <VDataTableServer
+        v-model:items-per-page="itemsPerPage"
+        v-model:page="page"
         :headers="headers"
         :items="units"
-        :search="search"
+        :items-length="totalItems"
         :loading="loading"
         hover
+        @update:options="fetchUnits"
       >
-        <template #item.shorten="{ item }">
-          <VChip
-            size="small"
-            variant="tonal"
-          >
-            {{ item.shorten }}
-          </VChip>
-        </template>
         <template #item.actions="{ item }">
           <IconBtn @click="editUnit(item)">
             <VIcon icon="tabler-edit" />
@@ -97,7 +165,48 @@ const deleteUnit = (item: any) => {
             <VIcon icon="tabler-trash" />
           </IconBtn>
         </template>
-      </VDataTable>
+      </VDataTableServer>
     </VCard>
+
+    <!-- Create/Edit Dialog -->
+    <VDialog
+      v-model="isDialogVisible"
+      max-width="500"
+    >
+      <VCard :title="isEditing ? 'Edit Unit' : 'Add Unit'">
+        <VCardText>
+          <VForm ref="formRef" @submit.prevent="saveUnit">
+            <VRow>
+              <VCol cols="12">
+                <VTextField
+                  v-model="formData.name"
+                  label="Name"
+                  :rules="[v => !!v || 'Name is required']"
+                  required
+                />
+              </VCol>
+            </VRow>
+          </VForm>
+        </VCardText>
+        <VCardActions>
+          <VSpacer />
+          <VBtn
+            color="secondary"
+            variant="text"
+            @click="isDialogVisible = false"
+          >
+            Cancel
+          </VBtn>
+          <VBtn
+            color="primary"
+            variant="elevated"
+            :loading="saving"
+            @click="saveUnit"
+          >
+            Save
+          </VBtn>
+        </VCardActions>
+      </VCard>
+    </VDialog>
   </div>
 </template>

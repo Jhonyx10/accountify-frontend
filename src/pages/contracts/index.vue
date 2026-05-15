@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+import { useApi } from '@/composables/useApi'
+import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
 
 definePage({
   meta: {
@@ -16,6 +18,8 @@ interface Contract {
   start_date: string
   end_date: string
   edit_status: string // pending, accepted, declined
+  customer_id: number
+  type_id: number
 }
 
 const contracts = ref<Contract[]>([])
@@ -25,6 +29,14 @@ const page = ref(1)
 const itemsPerPage = ref(10)
 const totalItems = ref(0)
 const selectedStatus = ref<string | null>(null)
+const selectedCustomer = ref<number | null>(null)
+const selectedType = ref<number | null>(null)
+
+const isConfirmDialogVisible = ref(false)
+const contractIdToDelete = ref<number | null>(null)
+
+const customers = ref<{ title: string; value: number }[]>([])
+const contractTypes = ref<{ title: string; value: number }[]>([])
 
 const statusOptions = [
   { title: 'Pending', value: 'pending' },
@@ -42,73 +54,113 @@ const headers = [
   { title: 'Actions', key: 'actions', sortable: false },
 ]
 
+const fetchCustomers = async () => {
+  const { data, error } = await useApi('/api/customers?per_page=100').get().json()
+  if (!error.value && data.value) {
+    customers.value = data.value.data.map((item: any) => ({
+      title: item.name,
+      value: item.id,
+    }))
+  }
+}
+
+const fetchContractTypes = async () => {
+  const { data, error } = await useApi('/api/contract-types?per_page=100').get().json()
+  if (!error.value && data.value) {
+    contractTypes.value = data.value.data.map((item: any) => ({
+      title: item.name,
+      value: item.id,
+    }))
+  }
+}
+
 // Fetch items
 const fetchContracts = async () => {
   try {
     loading.value = true
 
-    // TODO: Replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 500))
+    // Fetch all records for frontend filtering
+    const params = new URLSearchParams()
+    params.append('per_page', '1000') // Fetch a large batch to simulate "all"
 
-    // Mock data
-    let data = [
-      {
-        id: 1,
-        subject: 'Annual Maintenance Contract 2024',
-        customer_name: 'Acme Corp',
-        type_name: 'Maintenance',
-        value: 12000.00,
-        start_date: '2024-01-01',
-        end_date: '2024-12-31',
-        edit_status: 'accepted',
-      },
-      {
-        id: 2,
-        subject: 'Website Redesign Phase 1',
-        customer_name: 'TechNova',
-        type_name: 'Development',
-        value: 8500.00,
-        start_date: '2024-03-15',
-        end_date: '2024-05-15',
-        edit_status: 'pending',
-      },
-      {
-        id: 3,
-        subject: 'Consulting Retainer Q2',
-        customer_name: 'Global Industries',
-        type_name: 'Consulting',
-        value: 15000.00,
-        start_date: '2024-04-01',
-        end_date: '2024-06-30',
-        edit_status: 'declined',
-      },
-    ]
+    const endpoint = `/api/contracts?${params.toString()}`
 
-    if (selectedStatus.value)
-      data = data.filter(c => c.edit_status === selectedStatus.value)
+    const { data, error } = await useApi(endpoint).get().json()
 
-    if (search.value) {
-      const q = search.value.toLowerCase()
+    // Log this to your console to see what the API is actually returning!
+    console.log('API Response:', data.value)
 
-      data = data.filter(c =>
-        c.subject.toLowerCase().includes(q)
-                || c.customer_name.toLowerCase().includes(q),
-      )
+    if (!error.value && data.value) {
+      // Accessing data.value.data because your JSON shows the array is nested inside a "data" key
+      contracts.value = data.value.data.map((item: any) => ({
+        id: item.id,
+        subject: item.subject,
+        customer_name: item.customer_data?.name || 'N/A',
+        type_name: item.type_data?.name || 'N/A',
+        value: item.value,
+        start_date: item.start_date,
+        end_date: item.end_date,
+        edit_status: item.edit_status,
+        customer_id: item.customer, // Map ID for filtering
+        type_id: item.type, // Map ID for filtering
+      }))
+      totalItems.value = contracts.value.length
     }
-
-    contracts.value = data
-    totalItems.value = data.length
   }
-  catch (error) {
-    console.error('Error fetching contracts:', error)
+  catch (err) {
+    console.error('Error fetching contracts:', err)
   }
   finally {
     loading.value = false
   }
 }
 
+const filteredContracts = computed(() => {
+  let result = [...contracts.value]
+
+  // Search filter
+  if (search.value) {
+    const query = search.value.toLowerCase()
+    result = result.filter(item =>
+      item.subject.toLowerCase().includes(query) ||
+      item.customer_name.toLowerCase().includes(query) ||
+      item.type_name.toLowerCase().includes(query)
+    )
+  }
+
+  // Status filter
+  if (selectedStatus.value) {
+    result = result.filter(item => item.edit_status === selectedStatus.value)
+  }
+
+  // Customer filter
+  if (selectedCustomer.value) {
+    // We compare with item.customer_id if available, but currently Contract interface doesn't have it.
+    // However, the API returns it. Let's ensure it's mapped.
+    result = result.filter(item => item.customer_id === selectedCustomer.value)
+  }
+
+  // Type filter
+  if (selectedType.value) {
+    result = result.filter(item => item.type_id === selectedType.value)
+  }
+
+  return result
+})
+
+const customerSearch = ref('')
+const filteredCustomers = computed(() => {
+  if (!customerSearch.value) return customers.value
+
+  return customers.value.filter(customer =>
+    customer.title.toLowerCase().includes(customerSearch.value.toLowerCase())
+  )
+})
+
 onMounted(() => {
   fetchContracts()
+  fetchCustomers()
+  fetchContractTypes()
 })
 
 const handleSearch = () => {
@@ -117,8 +169,25 @@ const handleSearch = () => {
 }
 
 const handleDelete = (id: number) => {
-  if (confirm('Are you sure you want to delete this contract?'))
-    console.log('Delete contract:', id)
+  contractIdToDelete.value = id
+  isConfirmDialogVisible.value = true
+}
+
+const confirmDelete = async (confirmed: boolean) => {
+  if (!confirmed || !contractIdToDelete.value) return
+
+  try {
+    const { error } = await useApi(`/api/contracts/${contractIdToDelete.value}`).delete().json()
+    if (!error.value) {
+      fetchContracts()
+    }
+  }
+  catch (e) {
+    console.error('Delete error:', e)
+  }
+  finally {
+    contractIdToDelete.value = null
+  }
 }
 
 const getStatusColor = (status: string) => {
@@ -129,6 +198,11 @@ const getStatusColor = (status: string) => {
   }
 
   return map[status] || 'secondary'
+}
+
+const handleFilter = () => {
+  // Now just a placeholder or fetch refresh
+  fetchContracts()
 }
 </script>
 
@@ -144,11 +218,7 @@ const getStatusColor = (status: string) => {
           Manage service agreements and customer contracts.
         </p>
       </div>
-      <VBtn
-        color="primary"
-        prepend-icon="tabler-plus"
-        to="/contracts/create"
-      >
+      <VBtn color="primary" prepend-icon="tabler-plus" to="/contracts/create">
         Create Contract
       </VBtn>
     </div>
@@ -157,67 +227,51 @@ const getStatusColor = (status: string) => {
     <VCard class="mb-6">
       <VCardText>
         <VRow>
-          <VCol
-            cols="12"
-            md="4"
-          >
-            <VTextField
-              v-model="search"
-              placeholder="Search subject or customer..."
-              prepend-inner-icon="tabler-search"
-              clearable
-              @keyup.enter="handleSearch"
-              @click:clear="handleSearch"
-            />
+          <VCol cols="12" md="3">
+            <VTextField v-model="search" placeholder="Search locally..." prepend-inner-icon="tabler-search" clearable />
           </VCol>
-          <VCol
-            cols="12"
-            md="3"
-          >
-            <VSelect
-              v-model="selectedStatus"
-              :items="statusOptions"
-              label="Status"
-              placeholder="All Statuses"
-              clearable
-              @update:model-value="handleSearch"
-            />
+          <VCol cols="12" md="3">
+            <VSelect v-model="selectedCustomer" :items="filteredCustomers" label="Customer" placeholder="All Customers"
+              clearable :menu-props="{ closeOnContentClick: false }">
+              <template #prepend-item>
+                <div class="pa-2">
+                  <VTextField v-model="customerSearch" placeholder="Search customer..."
+                    prepend-inner-icon="tabler-search" clearable density="compact" hide-details @click.stop
+                    @keydown.stop @mousedown.stop />
+                </div>
+                <VDivider class="mt-2" />
+              </template>
+            </VSelect>
           </VCol>
-          <VCol
-            cols="12"
-            md="2"
-          >
-            <VBtn
-              color="primary"
-              block
-              class="mt-1"
-              @click="handleSearch"
-            >
-              Search
+          <VCol cols="12" md="2">
+            <VSelect v-model="selectedType" :items="contractTypes" label="Type" placeholder="All Types" clearable />
+          </VCol>
+          <VCol cols="12" md="2">
+            <VSelect v-model="selectedStatus" :items="statusOptions" label="Status" placeholder="All Statuses"
+              clearable />
+          </VCol>
+          <VCol cols="12" md="2">
+            <VBtn color="primary" block class="mt-1" @click="fetchContracts">
+              Refresh
             </VBtn>
           </VCol>
         </VRow>
       </VCardText>
     </VCard>
 
+    <!-- Confirm Dialog -->
+    <ConfirmDialog v-model:is-dialog-visible="isConfirmDialogVisible"
+      confirmation-question="Are you sure you want to delete this contract?" confirm-title="Deleted!"
+      confirm-msg="Contract has been deleted successfully." cancel-title="Cancelled"
+      cancel-msg="Contract deletion cancelled." @confirm="confirmDelete" />
+
     <!-- Data Table -->
     <VCard>
-      <VDataTable
-        :headers="headers as any"
-        :items="contracts"
-        :loading="loading"
-        :items-per-page="itemsPerPage"
-        :page="page"
-        :items-length="totalItems"
-        @update:page="page = $event; fetchContracts()"
-        @update:items-per-page="itemsPerPage = $event; fetchContracts()"
-      >
+      <VDataTable :headers="headers as any" :items="filteredContracts" :loading="loading"
+        v-model:items-per-page="itemsPerPage" v-model:page="page">
         <template #item.subject="{ item }">
           <div class="d-flex flex-column">
-            <RouterLink
-              :to="`/contracts/${item.id}`"
-              class="text-primary font-weight-medium text-decoration-none"
-            >
+            <RouterLink :to="`/contracts/${item.id}`" class="text-primary font-weight-medium text-decoration-none">
               {{ item.subject }}
             </RouterLink>
           </div>
@@ -230,7 +284,8 @@ const getStatusColor = (status: string) => {
         </template>
 
         <template #item.value="{ item }">
-          <span class="font-weight-medium">₱{{ Number(item.value).toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}</span>
+          <span class="font-weight-medium">₱{{ Number(item.value).toLocaleString('en-PH', { minimumFractionDigits: 2 })
+          }}</span>
         </template>
 
         <template #item.duration="{ item }">
@@ -239,37 +294,15 @@ const getStatusColor = (status: string) => {
         </template>
 
         <template #item.edit_status="{ item }">
-          <VChip
-            :color="getStatusColor(item.edit_status)"
-            size="small"
-            class="text-capitalize font-weight-bold"
-          >
+          <VChip :color="getStatusColor(item.edit_status)" size="small" class="text-capitalize font-weight-bold">
             {{ item.edit_status }}
           </VChip>
         </template>
 
         <template #item.actions="{ item }">
-          <VBtn
-            icon="tabler-eye"
-            variant="text"
-            size="small"
-            color="info"
-            :to="`/contracts/${item.id}`"
-          />
-          <VBtn
-            icon="tabler-edit"
-            variant="text"
-            size="small"
-            color="warning"
-            :to="`/contracts/${item.id}/edit`"
-          />
-          <VBtn
-            icon="tabler-trash"
-            variant="text"
-            size="small"
-            color="error"
-            @click="handleDelete(item.id)"
-          />
+          <VBtn icon="tabler-eye" variant="text" size="small" color="info" :to="`/contracts/${item.id}`" />
+          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/contracts/${item.id}/edit`" />
+          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="handleDelete(item.id)" />
         </template>
       </VDataTable>
     </VCard>

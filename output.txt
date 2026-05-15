@@ -1,0 +1,72 @@
+﻿
+> vuexy-vuejs-admin-template@9.5.0 build
+> vite build
+
+npm : [33mYou are using 
+Node.js 18.8.0. Vite 
+requires Node.js version 
+20.19+ or 22.12+. Please 
+upgrade your Node.js 
+version.[39m
+At line:1 char:1
++ npm run build > 
+build_output.log 2>&1
++ ~~~~~~~~~~~~~~~~~~~~~~~~~
+~~~~~~~~~~~~
+    + CategoryInfo         
+     : NotSpecified: ([3  
+  3mYou are us...s versi   
+ on.[39m:String) [], R    
+emoteException
+    + FullyQualifiedErrorI 
+   d : NativeCommandError
+ 
+[36mvite v7.1.12 [32mbuilding for production...[36m[39m
+transforming...
+[32mΓ£ô[39m 3 modules transformed.
+[31mΓ£ù[39m Build failed 
+in 4.49s
+[31merror during build:
+[31m[vite:vue] 
+crypto.hash is not a 
+function[31m
+file: [36mC:/Users/Adminis
+trator/Desktop/Accountify/a
+ccountify-frontend/src/App.
+vue[31m
+    at getHash (file:///C:/
+Users/Administrator/Desktop
+/Accountify/accountify-fron
+tend/node_modules/@vitejs/p
+lugin-vue/dist/index.js:140
+:16)
+    at createDescriptor (fi
+le:///C:/Users/Administrato
+r/Desktop/Accountify/accoun
+tify-frontend/node_modules/
+@vitejs/plugin-vue/dist/ind
+ex.js:89:23)
+    at transformMain (file:
+///C:/Users/Administrator/D
+esktop/Accountify/accountif
+y-frontend/node_modules/@vi
+tejs/plugin-vue/dist/index.
+js:1633:33)
+    at Object.handler (file
+:///C:/Users/Administrator/
+Desktop/Accountify/accounti
+fy-frontend/node_modules/@v
+itejs/plugin-vue/dist/index
+.js:2045:27)
+    at Object.handler (file
+:///C:/Users/Administrator/
+Desktop/Accountify/accounti
+fy-frontend/node_modules/vi
+te/dist/node/chunks/config.
+js:33960:13)
+    at file:///C:/Users/Adm
+inistrator/Desktop/Accounti
+fy/accountify-frontend/node
+_modules/rollup/dist/es/sha
+red/node-entry.js:22571:40
+[39m

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -29,23 +30,11 @@ const debitNote = ref<DebitNote | null>(null)
 const fetchDebitNoteDetails = async () => {
   try {
     loading.value = true
-
-    const debitNoteId = route.params.id
-
-    // TODO: Replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 500))
-
-    // Mock data
+    const response = await $api(`/debit-notes/${route.params.id}`)
+    const data = response.data ?? response
     debitNote.value = {
-      id: Number(debitNoteId),
-      date: '2024-03-24',
-      reference: 'DN-0001',
-      vendor: 'Acme Cloud Hosting',
-      vendor_id: 101,
-      amount: 150.00,
-      status: 'Applied',
-      description: 'SLA downtime compensation. Deducted from next month invoice.',
-      created_at: '2024-03-24T14:20:00Z',
+      ...data,
+      vendor: data.vendor_name ?? data.vendor_data?.name ?? '—',
     }
   }
   catch (error) {
@@ -85,21 +74,19 @@ const getStatusColor = (status: string) => {
       </div>
       <div class="d-flex gap-4">
         <VBtn
-          v-if="debitNote"
-          color="warning"
           variant="tonal"
+          color="secondary"
+          to="/debit-notes"
+        >
+          Back
+        </VBtn>
+        <VBtn
+          v-if="debitNote"
+          color="primary"
           prepend-icon="tabler-edit"
           :to="`/debit-notes/${debitNote.id}/edit`"
         >
           Edit Note
-        </VBtn>
-        <VBtn
-          color="secondary"
-          variant="tonal"
-          prepend-icon="tabler-arrow-left"
-          to="/debit-notes"
-        >
-          Back
         </VBtn>
       </div>
     </div>

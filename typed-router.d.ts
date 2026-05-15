@@ -74,6 +74,8 @@ declare module 'vue-router/auto-routes' {
     'payments-create': RouteRecordInfo<'payments-create', '/payments/create', Record<never, never>, Record<never, never>>,
     'plan-requests': RouteRecordInfo<'plan-requests', '/plan-requests', Record<never, never>, Record<never, never>>,
     'plans': RouteRecordInfo<'plans', '/plans', Record<never, never>, Record<never, never>>,
+    'plans-components-plan-add-edit-modal': RouteRecordInfo<'plans-components-plan-add-edit-modal', '/plans/components/PlanAddEditModal', Record<never, never>, Record<never, never>>,
+    'plans-components-plan-view-modal': RouteRecordInfo<'plans-components-plan-view-modal', '/plans/components/PlanViewModal', Record<never, never>, Record<never, never>>,
     'product-stock': RouteRecordInfo<'product-stock', '/product-stock', Record<never, never>, Record<never, never>>,
     'product-stock-add': RouteRecordInfo<'product-stock-add', '/product-stock/add', Record<never, never>, Record<never, never>>,
     'products': RouteRecordInfo<'products', '/products', Record<never, never>, Record<never, never>>,
