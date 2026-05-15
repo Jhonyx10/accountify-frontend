@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useApi } from '@/composables/useApi'
 
 // Define route meta
 definePage({
@@ -8,14 +9,27 @@ definePage({
   },
 })
 
+interface Customer {
+  id: number
+  name: string
+  email: string
+}
+
 interface Proposal {
   id: number
-  proposal_id: string
-  customer_name: string
+  proposal_id: number
+  customer_id: number
   issue_date: string
-  due_date: string
-  amount: number
-  status: string // e.g., 'Draft', 'Sent', 'Accepted', 'Declined'
+  due_date: string | null
+  status: number
+  status_label: string
+  is_convert: number
+  converted_invoice_id: number
+  subtotal: number
+  total_tax: number
+  grand_total: number
+  customer: Customer | null
+  products_count: number
 }
 
 const proposals = ref<Proposal[]>([])
@@ -25,68 +39,62 @@ const page = ref(1)
 const itemsPerPage = ref(10)
 const totalItems = ref(0)
 const selectedStatus = ref<string | null>(null)
+const deleteDialog = ref(false)
+const deleteTargetId = ref<number | null>(null)
+const deleting = ref(false)
+const snackbar = ref(false)
+const snackbarText = ref('')
+const snackbarColor = ref('success')
 
-const statusOptions = ['All', 'Draft', 'Sent', 'Accepted', 'Declined']
+const statusOptions = [
+  { title: 'All Statuses', value: null },
+  { title: 'Draft', value: '0' },
+  { title: 'Sent', value: '1' },
+  { title: 'Accepted', value: '2' },
+  { title: 'Declined', value: '3' },
+]
 
 // Table headers
 const headers = [
-  { title: 'Proposal', key: 'proposal_id', sortable: true },
-  { title: 'Customer', key: 'customer_name', sortable: true },
+  { title: 'Proposal #', key: 'proposal_id', sortable: true },
+  { title: 'Customer', key: 'customer', sortable: false },
   { title: 'Issue Date', key: 'issue_date', sortable: true },
-  { title: 'Amount', key: 'amount', sortable: true },
-  { title: 'Status', key: 'status', sortable: true },
-  { title: 'Actions', key: 'actions', sortable: false },
+  { title: 'Amount', key: 'grand_total', sortable: true },
+  { title: 'Status', key: 'status_label', sortable: true },
+  { title: 'Actions', key: 'actions', sortable: false, align: 'center' as const },
 ]
 
-// Fetch proposals
+// Fetch proposals from API
 const fetchProposals = async () => {
   try {
     loading.value = true
 
-    // TODO: Replace with actual API call
+    const params = new URLSearchParams()
+    params.append('page', page.value.toString())
+    params.append('per_page', itemsPerPage.value.toString())
 
-    // Simulate API delay
-    await new Promise(resolve => setTimeout(resolve, 500))
+    if (search.value) {
+      params.append('search', search.value)
+    }
 
-    // Mock data
-    let data = [
-      {
-        id: 1,
-        proposal_id: '#PROP00001',
-        customer_name: 'John Doe',
-        issue_date: '2024-03-01',
-        due_date: '2024-03-15',
-        amount: 1500.00,
-        status: 'Sent',
-      },
-      {
-        id: 2,
-        proposal_id: '#PROP00002',
-        customer_name: 'Tech Hardware Co',
-        issue_date: '2024-03-05',
-        due_date: '2024-03-20',
-        amount: 4500.00,
-        status: 'Accepted',
-      },
-      {
-        id: 3,
-        proposal_id: '#PROP00003',
-        customer_name: 'ABC Supplies',
-        issue_date: '2024-03-10',
-        due_date: '2024-03-25',
-        amount: 800.00,
-        status: 'Draft',
-      },
-    ]
+    if (selectedStatus.value !== null && selectedStatus.value !== '') {
+      params.append('status', selectedStatus.value)
+    }
 
-    if (selectedStatus.value && selectedStatus.value !== 'All')
-      data = data.filter(p => p.status === selectedStatus.value)
+    const { data, error } = await useApi(`/proposals?${params.toString()}`).json()
 
-    proposals.value = data
-    totalItems.value = data.length
+    if (error.value) {
+      showSnackbar('Failed to load proposals', 'error')
+      return
+    }
+
+    const response = data.value
+    proposals.value = response.data || []
+    totalItems.value = response.meta?.total || response.data?.length || 0
   }
-  catch (error) {
-    console.error('Error fetching proposals:', error)
+  catch (err) {
+    console.error('Error fetching proposals:', err)
+    showSnackbar('Failed to load proposals', 'error')
   }
   finally {
     loading.value = false
@@ -104,10 +112,36 @@ const handleSearch = () => {
 }
 
 // Handle delete
-const handleDelete = (id: number) => {
-  if (confirm('Are you sure you want to delete this proposal?')) {
-    // TODO: Implement delete API call
-    console.log('Delete proposal:', id)
+const confirmDelete = (id: number) => {
+  deleteTargetId.value = id
+  deleteDialog.value = true
+}
+
+const handleDelete = async () => {
+  if (!deleteTargetId.value) return
+
+  deleting.value = true
+  try {
+    const { error } = await useApi(`/proposals/${deleteTargetId.value}`, {
+      method: 'DELETE',
+    }).json()
+
+    if (error.value) {
+      showSnackbar('Failed to delete proposal', 'error')
+      return
+    }
+
+    showSnackbar('Proposal deleted successfully', 'success')
+    fetchProposals()
+  }
+  catch (err) {
+    console.error('Error deleting proposal:', err)
+    showSnackbar('Failed to delete proposal', 'error')
+  }
+  finally {
+    deleting.value = false
+    deleteDialog.value = false
+    deleteTargetId.value = null
   }
 }
 
@@ -122,6 +156,12 @@ const getStatusColor = (status: string) => {
 
   return map[status] || 'primary'
 }
+
+const showSnackbar = (text: string, color: string = 'success') => {
+  snackbarText.value = text
+  snackbarColor.value = color
+  snackbar.value = true
+}
 </script>
 
 <template>
@@ -130,7 +170,7 @@ const getStatusColor = (status: string) => {
     <div class="d-flex align-center justify-space-between mb-6">
       <div>
         <h2 class="text-h4 font-weight-bold mb-1">
-          Proposals
+          Proposals / Estimates
         </h2>
         <p class="text-body-2 text-medium-emphasis">
           Manage and track estimates sent to customers
@@ -158,6 +198,7 @@ const getStatusColor = (status: string) => {
               placeholder="Search proposals..."
               prepend-inner-icon="tabler-search"
               clearable
+              hide-details
               @keyup.enter="handleSearch"
               @click:clear="handleSearch"
             />
@@ -169,9 +210,12 @@ const getStatusColor = (status: string) => {
             <VSelect
               v-model="selectedStatus"
               :items="statusOptions"
+              item-title="title"
+              item-value="value"
               label="Status"
               placeholder="All Statuses"
               clearable
+              hide-details
               @update:model-value="handleSearch"
             />
           </VCol>
@@ -182,7 +226,6 @@ const getStatusColor = (status: string) => {
             <VBtn
               color="primary"
               block
-              class="mt-1"
               @click="handleSearch"
             >
               Search
@@ -209,21 +252,34 @@ const getStatusColor = (status: string) => {
             :to="`/proposals/${item.id}`"
             class="text-primary font-weight-medium text-decoration-none"
           >
-            {{ item.proposal_id }}
+            #PROP{{ String(item.proposal_id).padStart(5, '0') }}
           </RouterLink>
         </template>
 
-        <template #item.amount="{ item }">
-          ₱{{ item.amount.toFixed(2) }}
+        <template #item.customer="{ item }">
+          {{ item.customer?.name || 'N/A' }}
         </template>
 
-        <template #item.status="{ item }">
+        <template #item.grand_total="{ item }">
+          <span class="font-weight-medium">₱{{ item.grand_total?.toFixed(2) || '0.00' }}</span>
+        </template>
+
+        <template #item.status_label="{ item }">
           <VChip
-            :color="getStatusColor(item.status)"
+            :color="getStatusColor(item.status_label)"
             size="small"
             class="text-uppercase"
           >
-            {{ item.status }}
+            {{ item.status_label }}
+          </VChip>
+          <VChip
+            v-if="item.is_convert"
+            color="success"
+            variant="outlined"
+            size="x-small"
+            class="ml-1"
+          >
+            Converted
           </VChip>
         </template>
 
@@ -240,6 +296,7 @@ const getStatusColor = (status: string) => {
             variant="text"
             size="small"
             color="warning"
+            :disabled="item.is_convert === 1"
             :to="`/proposals/${item.id}/edit`"
           />
           <VBtn
@@ -247,10 +304,52 @@ const getStatusColor = (status: string) => {
             variant="text"
             size="small"
             color="error"
-            @click="handleDelete(item.id)"
+            :disabled="item.is_convert === 1"
+            @click="confirmDelete(item.id)"
           />
         </template>
       </VDataTable>
     </VCard>
+
+    <!-- Delete Confirmation Dialog -->
+    <VDialog
+      v-model="deleteDialog"
+      max-width="420"
+    >
+      <VCard>
+        <VCardTitle class="text-h5 pa-6">
+          Delete Proposal
+        </VCardTitle>
+        <VCardText>
+          Are you sure you want to delete this proposal? This action cannot be undone.
+        </VCardText>
+        <VCardActions class="pa-6 pt-0">
+          <VSpacer />
+          <VBtn
+            color="secondary"
+            variant="tonal"
+            @click="deleteDialog = false"
+          >
+            Cancel
+          </VBtn>
+          <VBtn
+            color="error"
+            :loading="deleting"
+            @click="handleDelete"
+          >
+            Delete
+          </VBtn>
+        </VCardActions>
+      </VCard>
+    </VDialog>
+
+    <!-- Snackbar -->
+    <VSnackbar
+      v-model="snackbar"
+      :color="snackbarColor"
+      :timeout="3000"
+    >
+      {{ snackbarText }}
+    </VSnackbar>
   </div>
 </template>
