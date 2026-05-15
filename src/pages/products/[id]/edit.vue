@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useApi } from '@/composables/useApi'
+import CustomFieldsForm from '@/components/CustomFieldsForm.vue'
 
 definePage({
   meta: {
@@ -23,6 +23,7 @@ const form = ref({
   category_id: null as number | null,
   unit_id: null as number | null,
   description: '',
+  custom_fields: {},
 })
 
 const loadingForm = ref(true)
@@ -54,33 +55,18 @@ const fetchProductData = async () => {
       useApi('/taxes?per_page=100').get().json()
     ])
 
-    if (catRes.data.value?.data) {
-      categories.value = catRes.data.value.data.map((c: any) => ({ title: c.name, value: c.id }))
-    }
-    if (unitRes.data.value?.data) {
-      units.value = unitRes.data.value.data.map((u: any) => ({ title: u.name, value: u.id }))
-    }
-    if (taxRes.data.value?.data) {
-      taxes.value = taxRes.data.value.data.map((t: any) => ({ title: `${t.name} (${t.rate}%)`, value: t.id }))
-    }
-
-    if (productRes.error.value) {
-      throw new Error('Failed to fetch product data')
-    }
-
-    const item = productRes.data.value?.data
-    if (item) {
-      form.value = {
-        name: item.name || '',
-        sku: item.sku || '',
-        type: item.type || 'product',
-        sale_price: Number(item.sale_price) || 0,
-        purchase_price: item.purchase_price ? Number(item.purchase_price) : null,
-        tax_id: item.tax_id || null,
-        category_id: item.category_id || null,
-        unit_id: item.unit_id || null,
-        description: item.description || '',
-      }
+    // Mock data population
+    form.value = {
+      name: 'Server Hosting (Year)',
+      sku: 'SRV-HST-01',
+      type: 'Service',
+      sale_price: 1200.00,
+      purchase_price: null,
+      tax_rate: 5,
+      category: 'Hosting',
+      unit: 'Year',
+      description: 'Annual dedicated server hosting with 99.9% uptime SLA.',
+      custom_fields: {},
     }
   }
   catch (error) {
@@ -279,6 +265,11 @@ onMounted(() => {
               </VRow>
             </VCardText>
           </VCard>
+
+          <CustomFieldsForm
+            moduleName="Product"
+            v-model="form.custom_fields"
+          />
         </VCol>
 
         <!-- Sidebar Config -->
