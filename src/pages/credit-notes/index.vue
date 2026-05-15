@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useApi } from '@/composables/useApi'
 
 definePage({
   meta: {
@@ -11,7 +12,7 @@ interface CreditNote {
   id: number
   date: string
   reference: string
-  customer: string
+  customer_data?: { name: string }
   amount: number
   status: string
   description: string
@@ -42,54 +43,27 @@ const fetchCreditNotes = async () => {
   try {
     loading.value = true
 
-    // TODO: Replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 500))
+    const queryParams = new URLSearchParams({
+      page: page.value.toString(),
+      per_page: itemsPerPage.value.toString(),
+      search: search.value,
+    })
 
-    // Mock data
-    let data = [
-      {
-        id: 1,
-        date: '2024-03-24',
-        reference: 'CN-0001',
-        customer: 'Wayne Enterprises',
-        amount: 500.00,
-        status: 'Applied',
-        description: 'Refund for overpayment on project milestone',
-      },
-      {
-        id: 2,
-        date: '2024-03-26',
-        reference: 'CN-0002',
-        customer: 'Stark Industries',
-        amount: 250.00,
-        status: 'Sent',
-        description: 'Discount applied retroactively',
-      },
-      {
-        id: 3,
-        date: '2024-03-28',
-        reference: 'CN-0003',
-        customer: 'Daily Planet',
-        amount: 100.00,
-        status: 'Draft',
-        description: 'Service SLA credit',
-      },
-    ]
-
-    if (selectedStatus.value && selectedStatus.value !== 'All')
-      data = data.filter(c => c.status === selectedStatus.value)
-
-    if (search.value) {
-      const q = search.value.toLowerCase()
-
-      data = data.filter(c =>
-        c.reference.toLowerCase().includes(q)
-                || c.customer.toLowerCase().includes(q),
-      )
+    if (selectedStatus.value && selectedStatus.value !== 'All') {
+      queryParams.append('status', selectedStatus.value)
     }
 
-    creditNotes.value = data
-    totalItems.value = data.length
+    const { data, error } = await useApi(`/credit-notes?${queryParams.toString()}`).json()
+
+    if (error.value) {
+      console.error('Error fetching credit notes:', error.value)
+      return
+    }
+
+    if (data.value) {
+      creditNotes.value = data.value.data
+      totalItems.value = data.value.meta?.total || data.value.data.length
+    }
   }
   catch (error) {
     console.error('Error fetching credit notes:', error)
@@ -108,9 +82,17 @@ const handleSearch = () => {
   fetchCreditNotes()
 }
 
-const handleDelete = (id: number) => {
-  if (confirm('Are you sure you want to delete this credit note?'))
-    console.log('Delete credit note:', id)
+const handleDelete = async (id: number) => {
+  if (confirm('Are you sure you want to delete this credit note?')) {
+    try {
+      const { error } = await useApi(`/credit-notes/${id}`, { method: 'DELETE' }).json()
+      if (!error.value) {
+        fetchCreditNotes()
+      }
+    } catch (err) {
+      console.error('Error deleting credit note:', err)
+    }
+  }
 }
 
 const getStatusColor = (status: string) => {
@@ -213,8 +195,12 @@ const getStatusColor = (status: string) => {
           </RouterLink>
         </template>
 
+        <template #item.customer="{ item }">
+          {{ item.customer_data?.name || 'N/A' }}
+        </template>
+
         <template #item.amount="{ item }">
-          <strong>₱{{ item.amount.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}</strong>
+          <strong class="text-error">₱{{ Number(item.amount).toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}</strong>
         </template>
 
         <template #item.status="{ item }">

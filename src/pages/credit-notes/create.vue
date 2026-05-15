@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { useApi } from '@/composables/useApi'
 
 definePage({
   meta: {
@@ -13,12 +14,17 @@ const router = useRouter()
 
 const form = ref({
   customer_id: null as number | null,
+  invoice: null as number | null,
   date: new Date().toISOString().split('T')[0],
   reference: `CN-${Math.floor(1000 + Math.random() * 9000)}`,
   amount: null as number | null,
   status: 'Draft',
   description: '',
 })
+
+const customers = ref<any[]>([])
+const invoices = ref<any[]>([])
+const loadingData = ref(false)
 
 const loading = ref(false)
 const formRef = ref()
@@ -28,12 +34,50 @@ const rules = {
   positiveNumber: (value: number) => value > 0 || 'Must be greater than zero.',
 }
 
-// Mock Options
-const customers = [
-  { title: 'Wayne Enterprises', value: 101 },
-  { title: 'Stark Industries', value: 102 },
-  { title: 'Daily Planet', value: 103 },
-]
+const fetchCustomers = async () => {
+  try {
+    const { data } = await useApi('/customers?per_page=100').json()
+    if (data.value) {
+      customers.value = data.value.data.map((c: any) => ({
+        title: c.name,
+        value: c.id,
+      }))
+    }
+  } catch (err) {
+    console.error('Error fetching customers:', err)
+  }
+}
+
+const fetchInvoices = async (customerId: number) => {
+  loadingData.value = true
+  try {
+    const { data } = await useApi(`/invoices?customer_id=${customerId}&per_page=100`).json()
+    if (data.value) {
+      invoices.value = data.value.data.map((i: any) => ({
+        title: `Invoice #${i.invoice_id} (Total: ₱${i.grand_total})`,
+        value: i.id,
+        balance: i.balance_due,
+      }))
+    }
+  } catch (err) {
+    console.error('Error fetching invoices:', err)
+  } finally {
+    loadingData.value = false
+  }
+}
+
+watch(() => form.value.customer_id, (newVal) => {
+  form.value.invoice = null
+  if (newVal) {
+    fetchInvoices(newVal)
+  } else {
+    invoices.value = []
+  }
+})
+
+onMounted(() => {
+  fetchCustomers()
+})
 
 const statusOptions = ['Draft', 'Sent', 'Applied']
 
@@ -43,11 +87,15 @@ const submitForm = async () => {
   if (valid) {
     loading.value = true
     try {
-      // TODO: Replace with actual API call
-      console.log('Submitting credit note:', form.value)
+      const { error } = await useApi('/credit-notes', {
+        method: 'POST',
+        json: form.value
+      }).json()
 
-      // Simulate API delay
-      await new Promise(resolve => setTimeout(resolve, 500))
+      if (error.value) {
+        console.error('API Error:', error.value)
+        return
+      }
 
       router.push('/credit-notes')
     }
@@ -115,7 +163,23 @@ const submitForm = async () => {
                   cols="12"
                   md="6"
                 >
-                  <AppDateTimePicker
+                  <VSelect
+                    v-model="form.invoice"
+                    :items="invoices"
+                    label="Apply to Invoice"
+                    :rules="[rules.required]"
+                    :loading="loadingData"
+                    :disabled="!form.customer_id"
+                    required
+                    prepend-inner-icon="tabler-file-invoice"
+                  />
+                </VCol>
+
+                <VCol
+                  cols="12"
+                  md="6"
+                >
+                  <VTextField
                     v-model="form.reference"
                     label="Credit Note Number"
                     :rules="[rules.required]"
