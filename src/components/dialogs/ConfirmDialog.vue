@@ -14,14 +14,14 @@ const props = defineProps<Props>()
 
 const emit = defineEmits<Emit>()
 
+
 const updateModelValue = (val: boolean) => {
   emit('update:isDialogVisible', val)
 }
 
 const onConfirmation = () => {
   emit('confirm', true)
-  if (props.isSubmitting === undefined)
-    updateModelValue(false)
+  updateModelValue(false)
 }
 
 const onCancel = () => {
@@ -32,7 +32,7 @@ const onCancel = () => {
 
 <template>
   <!-- 👉 Confirm Dialog -->
-  <VDialog max-width="500" :model-value="props.isDialogVisible" @update:model-value="updateModelValue">
+  <VDialog max-width="400" :model-value="props.isDialogVisible" @update:model-value="updateModelValue">
     <VCard class="text-center px-10 py-6">
       <VCardText>
         <VBtn icon variant="outlined" color="warning" class="my-4"
@@ -46,11 +46,11 @@ const onCancel = () => {
       </VCardText>
 
       <VCardText class="d-flex align-center justify-center gap-2">
-        <VBtn variant="elevated" :loading="props.isSubmitting" :disabled="props.isSubmitting" @click="onConfirmation">
+        <VBtn variant="elevated" @click="onConfirmation">
           Confirm
         </VBtn>
 
-        <VBtn color="secondary" variant="tonal" :disabled="props.isSubmitting" @click="onCancel">
+        <VBtn color="secondary" variant="tonal" @click="onCancel">
           Cancel
         </VBtn>
       </VCardText>

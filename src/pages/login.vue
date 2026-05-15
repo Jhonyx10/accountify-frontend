@@ -43,42 +43,49 @@ const authThemeImg = useGenerateImageVariant(
 const authThemeMask = useGenerateImageVariant(authV2MaskLight, authV2MaskDark)
 
 const router = useRouter()
-const isSubmitting = ref(false)
+const isLoading = ref(false)
 const errorMessage = ref('')
 
-const onSubmit = async () => {
-  isSubmitting.value = true
+const quickLogin = (email: string) => {
+  form.value.email = email
+  form.value.password = 'password'
+}
+
+const onLogin = async () => {
+  if (!form.value.email || !form.value.password)
+    return
+
+  isLoading.value = true
   errorMessage.value = ''
 
   try {
-    const res = await $api('/api/login', {
-      method: 'POST',
-      body: {
-        email: form.value.email,
-        password: form.value.password,
-        remember: form.value.remember,
-      },
-    })
+    const { data, error } = await useApi('/api/login').post({
+      email: form.value.email,
+      password: form.value.password,
+    }).json()
 
-    const token = res.token || res.access_token
-    const user = res.user
+    if (error.value) {
+      errorMessage.value = data.value?.message || 'Invalid login credentials'
 
-    if (token) {
-      useCookie('accessToken').value = token
-      if (user)
-        useCookie('userData').value = JSON.stringify(user)
+      return
+    }
+
+    if (data.value && data.value.access_token) {
+      const accessToken = useCookie('accessToken')
+      const userData = useCookie('userData')
+
+      accessToken.value = data.value.access_token
+      userData.value = data.value.user
 
       router.push('/')
     }
-    else {
-      errorMessage.value = 'Invalid login response'
-    }
   }
-  catch (error: any) {
-    errorMessage.value = error.data?.message || error.message || 'Login failed'
+  catch (err) {
+    console.error('Login error:', err)
+    errorMessage.value = 'An unexpected error occurred. Please try again.'
   }
   finally {
-    isSubmitting.value = false
+    isLoading.value = false
   }
 }
 </script>
@@ -93,46 +100,19 @@ const onSubmit = async () => {
     </div>
   </a>
 
-  <VRow
-    no-gutters
-    class="auth-wrapper bg-surface"
-  >
-    <VCol
-      md="8"
-      class="d-none d-md-flex"
-    >
+  <VRow no-gutters class="auth-wrapper bg-surface">
+    <VCol md="8" class="d-none d-md-flex">
       <div class="position-relative bg-background w-100 me-0">
-        <div
-          class="d-flex align-center justify-center w-100 h-100"
-          style="padding-inline: 6.25rem;"
-        >
-          <VImg
-            max-width="613"
-            :src="authThemeImg"
-            class="auth-illustration mt-16 mb-2"
-          />
+        <div class="d-flex align-center justify-center w-100 h-100" style="padding-inline: 6.25rem;">
+          <VImg max-width="613" :src="authThemeImg" class="auth-illustration mt-16 mb-2" />
         </div>
 
-        <img
-          class="auth-footer-mask flip-in-rtl"
-          :src="authThemeMask"
-          alt="auth-footer-mask"
-          height="280"
-          width="100"
-        >
+        <img class="auth-footer-mask flip-in-rtl" :src="authThemeMask" alt="auth-footer-mask" height="280" width="100">
       </div>
     </VCol>
 
-    <VCol
-      cols="12"
-      md="4"
-      class="auth-card-v2 d-flex align-center justify-center"
-    >
-      <VCard
-        flat
-        :max-width="500"
-        class="mt-12 mt-sm-0 pa-6"
-      >
+    <VCol cols="12" md="4" class="auth-card-v2 d-flex align-center justify-center">
+      <VCard flat :max-width="500" class="mt-12 mt-sm-0 pa-6">
         <VCardText>
           <h4 class="text-h4 mb-1">
             Welcome to <span class="text-capitalize">{{ themeConfig.app.title }}</span>! 👋🏻
@@ -142,39 +122,25 @@ const onSubmit = async () => {
           </p>
         </VCardText>
         <VCardText>
-          <VAlert
-            v-if="errorMessage"
-            type="error"
-            variant="tonal"
-            class="mb-4"
-          >
+          <VAlert v-if="errorMessage" type="error" variant="tonal" closable class="mb-4"
+            @click:close="errorMessage = ''">
             {{ errorMessage }}
           </VAlert>
 
-          <VForm @submit.prevent="onSubmit">
+          <VForm @submit.prevent="onLogin">
             <VRow>
               <!-- email -->
               <VCol cols="12">
-                <VTextField
-                  v-model="form.email"
-                  autofocus
-                  label="Email or Username"
-                  type="email"
-                  placeholder="johndoe@email.com"
-                />
+                <VTextField v-model="form.email" autofocus label="Email or Username" type="email"
+                  placeholder="johndoe@email.com" />
               </VCol>
 
               <!-- password -->
               <VCol cols="12">
-                <VTextField
-                  v-model="form.password"
-                  label="Password"
-                  placeholder="············"
-                  :type="isPasswordVisible ? 'text' : 'password'"
-                  autocomplete="password"
+                <VTextField v-model="form.password" label="Password" placeholder="············"
+                  :type="isPasswordVisible ? 'text' : 'password'" autocomplete="password"
                   :append-inner-icon="isPasswordVisible ? 'tabler-eye-off' : 'tabler-eye'"
-                  @click:append-inner="isPasswordVisible = !isPasswordVisible"
-                />
+                  @click:append-inner="isPasswordVisible = !isPasswordVisible" />
 
                 <!-- Error Message -->
                 <VAlert
@@ -189,57 +155,47 @@ const onSubmit = async () => {
                 </VAlert>
 
                 <div class="d-flex align-center flex-wrap justify-space-between my-6">
-                  <VCheckbox
-                    v-model="form.remember"
-                    label="Remember me"
-                  />
-                  <a
-                    class="text-primary"
-                    href="javascript:void(0)"
-                  >
+                  <VCheckbox v-model="form.remember" label="Remember me" />
+                  <a class="text-primary" href="javascript:void(0)">
                     Forgot Password?
                   </a>
                 </div>
 
-                <VBtn
-                  block
-                  type="submit"
-                  :loading="isSubmitting"
-                >
+                <VBtn block type="submit" :loading="isLoading">
                   Login
                 </VBtn>
+
+                <!-- Quick Login -->
+                <div class="mt-4 d-flex gap-4">
+                  <VBtn variant="tonal" color="secondary" size="small" class="flex-grow-1"
+                    @click="quickLogin('superadmin@example.com')">
+                    Super Admin
+                  </VBtn>
+                  <VBtn variant="tonal" color="secondary" size="small" class="flex-grow-1"
+                    @click="quickLogin('company@example.com')">
+                    Company
+                  </VBtn>
+                </div>
               </VCol>
 
               <!-- create account -->
-              <VCol
-                cols="12"
-                class="text-body-1 text-center"
-              >
+              <VCol cols="12" class="text-body-1 text-center">
                 <span class="d-inline-block">
                   New on our platform?
                 </span>
-                <a
-                  class="text-primary ms-1 d-inline-block text-body-1"
-                  href="javascript:void(0)"
-                >
+                <a class="text-primary ms-1 d-inline-block text-body-1" href="javascript:void(0)">
                   Create an account
                 </a>
               </VCol>
 
-              <VCol
-                cols="12"
-                class="d-flex align-center"
-              >
+              <VCol cols="12" class="d-flex align-center">
                 <VDivider />
                 <span class="mx-4">or</span>
                 <VDivider />
               </VCol>
 
               <!-- auth providers -->
-              <VCol
-                cols="12"
-                class="text-center"
-              >
+              <VCol cols="12" class="text-center">
                 <AuthProvider />
               </VCol>
             </VRow>

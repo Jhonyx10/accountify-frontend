@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { useRoute } from 'vue-router'
+import { useRoute, useRouter } from 'vue-router'
+import { useApi } from '@/composables/useApi'
+import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
 
 definePage({
   meta: {
@@ -10,10 +12,13 @@ definePage({
   },
 })
 
+const router = useRouter()
 const route = useRoute()
 const contractId = route.params.id
 
 const loading = ref(true)
+const isDeleting = ref(false)
+const isConfirmDialogVisible = ref(false)
 
 const contract = ref({
   subject: '',
@@ -28,23 +33,25 @@ const contract = ref({
   created_at: '',
 })
 
-onMounted(async () => {
+const fetchContract = async () => {
   loading.value = true
   try {
-    // Simulate API
-    await new Promise(resolve => setTimeout(resolve, 800))
+    const { data, error } = await useApi(`/api/contracts/${contractId}`).get().json()
 
-    contract.value = {
-      subject: 'Annual Maintenance Contract 2024',
-      customer_name: 'Acme Corp',
-      type_name: 'Maintenance',
-      value: 12000.00,
-      start_date: '2024-01-01',
-      end_date: '2024-12-31',
-      edit_status: 'accepted',
-      description: 'This contract covers all routine maintenance for server infrastructure.',
-      notes: 'Client requested quarterly check-in meetings.',
-      created_at: '2023-12-15T10:00:00Z',
+    if (!error.value && data.value) {
+      const item = data.value.data
+      contract.value = {
+        subject: item.subject,
+        customer_name: item.customer_data?.name || 'N/A',
+        type_name: item.type_data?.name || 'N/A',
+        value: item.value,
+        start_date: item.start_date,
+        end_date: item.end_date,
+        edit_status: item.edit_status,
+        description: item.description,
+        notes: item.notes,
+        created_at: item.created_at,
+      }
     }
   }
   catch (e) {
@@ -53,7 +60,29 @@ onMounted(async () => {
   finally {
     loading.value = false
   }
+}
+
+onMounted(() => {
+  fetchContract()
 })
+
+const handleDelete = async (confirmed: boolean) => {
+  if (!confirmed) return
+
+  isDeleting.value = true
+  try {
+    const { error } = await useApi(`/api/contracts/${contractId}`).delete().json()
+    if (!error.value) {
+      router.push('/contracts')
+    }
+  }
+  catch (e) {
+    console.error('Delete error:', e)
+  }
+  finally {
+    isDeleting.value = false
+  }
+}
 
 const getStatusColor = (status: string) => {
   const map: Record<string, string> = {
@@ -74,10 +103,7 @@ const getStatusColor = (status: string) => {
           {{ contract.subject || 'View Contract' }}
         </h2>
         <div class="d-flex align-center gap-2">
-          <RouterLink
-            to="/contracts"
-            class="text-primary text-decoration-none font-weight-medium"
-          >
+          <RouterLink to="/contracts" class="text-primary text-decoration-none font-weight-medium">
             Contracts
           </RouterLink>
           <span class="text-medium-emphasis">/</span>
@@ -85,58 +111,55 @@ const getStatusColor = (status: string) => {
         </div>
       </div>
       <div class="d-flex gap-3">
-        <VBtn
-          variant="tonal"
-          color="secondary"
-          prepend-icon="tabler-arrow-left"
-          to="/contracts"
-        >
+        <VBtn variant="tonal" color="secondary" prepend-icon="tabler-arrow-left" to="/contracts">
           Back
         </VBtn>
-        <VBtn
-          color="warning"
-          prepend-icon="tabler-edit"
-          :to="`/contracts/${contractId}/edit`"
-        >
-          Edit Contract
+
+        <VBtn color="primary" append-icon="tabler-chevron-down">
+          Action
+          <VMenu activator="parent">
+            <VList>
+              <VListItem :to="`/contracts/${contractId}/edit`">
+                <template #prepend>
+                  <VIcon icon="tabler-edit" />
+                </template>
+                <VListItemTitle>Edit</VListItemTitle>
+              </VListItem>
+              <VListItem color="error" @click="isConfirmDialogVisible = true">
+                <template #prepend>
+                  <VIcon icon="tabler-trash" />
+                </template>
+                <VListItemTitle>Delete</VListItemTitle>
+              </VListItem>
+            </VList>
+          </VMenu>
         </VBtn>
       </div>
     </div>
 
-    <VRow
-      v-if="loading"
-      justify="center"
-      class="mt-10"
-    >
-      <VProgressCircular
-        indeterminate
-        color="primary"
-      />
+    <!-- Confirm Dialog -->
+    <ConfirmDialog v-model:is-dialog-visible="isConfirmDialogVisible"
+      confirmation-question="Are you sure you want to delete this contract?" confirm-title="Deleted!"
+      confirm-msg="Contract has been deleted successfully." cancel-title="Cancelled"
+      cancel-msg="Contract deletion cancelled." @confirm="handleDelete" />
+
+    <VRow v-if="loading" justify="center" class="mt-10">
+      <VProgressCircular indeterminate color="primary" />
     </VRow>
 
     <VRow v-else>
-      <VCol
-        cols="12"
-        md="8"
-      >
+      <VCol cols="12" md="8">
         <!-- Main Details -->
         <VCard class="mb-6">
           <VCardTitle class="px-6 py-4 border-b d-flex justify-space-between align-center">
             Contract Details
-            <VChip
-              :color="getStatusColor(contract.edit_status)"
-              size="small"
-              class="text-capitalize font-weight-bold"
-            >
+            <VChip :color="getStatusColor(contract.edit_status)" size="small" class="text-capitalize font-weight-bold">
               {{ contract.edit_status }}
             </VChip>
           </VCardTitle>
           <VCardText class="pa-6">
             <VRow>
-              <VCol
-                cols="12"
-                sm="6"
-              >
+              <VCol cols="12" sm="6">
                 <div class="text-caption text-medium-emphasis mb-1">
                   Customer
                 </div>
@@ -144,10 +167,7 @@ const getStatusColor = (status: string) => {
                   {{ contract.customer_name }}
                 </div>
               </VCol>
-              <VCol
-                cols="12"
-                sm="6"
-              >
+              <VCol cols="12" sm="6">
                 <div class="text-caption text-medium-emphasis mb-1">
                   Contract Type
                 </div>
@@ -155,10 +175,7 @@ const getStatusColor = (status: string) => {
                   {{ contract.type_name }}
                 </div>
               </VCol>
-              <VCol
-                cols="12"
-                sm="6"
-              >
+              <VCol cols="12" sm="6">
                 <div class="text-caption text-medium-emphasis mb-1">
                   Value
                 </div>
@@ -167,10 +184,7 @@ const getStatusColor = (status: string) => {
                     Number(contract.value).toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
                 </div>
               </VCol>
-              <VCol
-                cols="12"
-                sm="6"
-              >
+              <VCol cols="12" sm="6">
                 <div class="text-caption text-medium-emphasis mb-1">
                   Duration
                 </div>
@@ -195,10 +209,7 @@ const getStatusColor = (status: string) => {
         </VCard>
       </VCol>
 
-      <VCol
-        cols="12"
-        md="4"
-      >
+      <VCol cols="12" md="4">
         <!-- Meta Info -->
         <VCard class="mb-6">
           <VCardTitle class="px-6 py-4 border-b">

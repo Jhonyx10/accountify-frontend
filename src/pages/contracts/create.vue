@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { useApi } from '@/composables/useApi'
 
 definePage({
   meta: {
@@ -25,36 +26,58 @@ const form = ref({
   notes: '',
 })
 
-// Mock Data
-const customers = [
-  { title: 'Acme Corp', value: 1 },
-  { title: 'TechNova', value: 2 },
-  { title: 'Global Industries', value: 3 },
-]
+interface Customer {
+  value: number
+  title: string
+}
 
-const contractTypes = ref<any[]>([])
+interface ContractType {
+  value: number
+  title: string
+}
 
-const fetchContractTypes = async () => {
-  try {
-    const res = await $api('/contract-types')
-    contractTypes.value = (res.data || res).map((c: any) => ({
-      title: c.name,
-      value: c.id
+const customers = ref<Customer[]>([])
+const contractTypes = ref<ContractType[]>([])
+
+const customerSearch = ref('')
+const filteredCustomers = computed(() => {
+  if (!customerSearch.value) return customers.value
+
+  return customers.value.filter(customer =>
+    customer.title.toLowerCase().includes(customerSearch.value.toLowerCase())
+  )
+})
+
+const fetchCustomers = async () => {
+  const { data, error } = await useApi('/api/customers?per_page=100').get().json()
+  if (!error.value && data.value) {
+    customers.value = data.value.data.map((item: any) => ({
+      title: item.name,
+      value: item.id,
     }))
-  } catch (err) {
-    console.error('Failed to fetch contract types', err)
   }
 }
 
-onMounted(() => {
-  fetchContractTypes()
-})
+const fetchContractTypes = async () => {
+  const { data, error } = await useApi('/api/contract-types?per_page=100').get().json()
+  if (!error.value && data.value) {
+    contractTypes.value = data.value.data.map((item: any) => ({
+      title: item.name,
+      value: item.id,
+    }))
+  }
+}
 
 const statuses = [
   { title: 'Pending', value: 'pending' },
   { title: 'Accepted', value: 'accepted' },
   { title: 'Declined', value: 'declined' },
 ]
+
+onMounted(() => {
+  fetchCustomers()
+  fetchContractTypes()
+})
 
 const rules = {
   required: (v: any) => !!v || 'Required',
@@ -68,12 +91,10 @@ const submitForm = async () => {
   if (valid) {
     isSubmitting.value = true
     try {
-      console.log('Submit Contract:', form.value)
+      const { data, error } = await useApi('/api/contracts').post(form.value).json()
 
-      // Simulate API
-      await new Promise(resolve => setTimeout(resolve, 800))
-
-      router.push('/contracts')
+      if (!error.value && data.value)
+        router.push('/contracts')
     }
     catch (error) {
       console.error('Submission error', error)
@@ -93,10 +114,7 @@ const submitForm = async () => {
           Create Contract
         </h2>
         <div class="d-flex align-center gap-2">
-          <RouterLink
-            to="/contracts"
-            class="text-primary text-decoration-none font-weight-medium"
-          >
+          <RouterLink to="/contracts" class="text-primary text-decoration-none font-weight-medium">
             Contracts
           </RouterLink>
           <span class="text-medium-emphasis">/</span>
@@ -104,134 +122,71 @@ const submitForm = async () => {
         </div>
       </div>
       <div class="d-flex gap-3">
-        <VBtn
-          variant="tonal"
-          color="secondary"
-          to="/contracts"
-        >
+        <VBtn variant="tonal" color="secondary" to="/contracts">
           Cancel
         </VBtn>
-        <VBtn
-          color="primary"
-          :loading="isSubmitting"
-          @click="submitForm"
-        >
+        <VBtn color="primary" :loading="isSubmitting" @click="submitForm">
           Save Contract
         </VBtn>
       </div>
     </div>
 
     <VRow>
-      <VCol
-        cols="12"
-        md="8"
-      >
+      <VCol cols="12" md="8">
         <VCard class="mb-6">
           <VCardTitle class="pa-6 border-b">
             Contract Details
           </VCardTitle>
           <VCardText class="pa-6">
-            <VForm
-              ref="formRef"
-              @submit.prevent="submitForm"
-            >
+            <VForm ref="formRef" @submit.prevent="submitForm">
               <VRow>
                 <VCol cols="12">
-                  <VTextField
-                    v-model="form.subject"
-                    label="Subject"
-                    placeholder="e.g. Website Maintenance 2024"
-                    :rules="[rules.required]"
-                    required
-                  />
+                  <VTextField v-model="form.subject" label="Subject" placeholder="e.g. Website Maintenance 2024"
+                    :rules="[rules.required]" required />
                 </VCol>
 
-                <VCol
-                  cols="12"
-                  md="6"
-                >
-                  <VSelect
-                    v-model="form.customer"
-                    :items="customers"
-                    label="Customer"
-                    :rules="[rules.required]"
-                    required
-                  />
+                <VCol cols="12" md="6">
+                  <VSelect v-model="form.customer" :items="filteredCustomers" label="Customer" :rules="[rules.required]"
+                    required :menu-props="{ closeOnContentClick: false }">
+                    <template #prepend-item>
+                      <div class="pa-2">
+                        <VTextField v-model="customerSearch" placeholder="Search customer..."
+                          prepend-inner-icon="tabler-search" clearable density="compact" hide-details @click.stop
+                          @keydown.stop @mousedown.stop />
+                      </div>
+                      <VDivider class="mt-2" />
+                    </template>
+                  </VSelect>
                 </VCol>
 
-                <VCol
-                  cols="12"
-                  md="6"
-                >
-                  <VSelect
-                    v-model="form.type"
-                    :items="contractTypes"
-                    label="Contract Type"
-                    :rules="[rules.required]"
-                    required
-                  />
+                <VCol cols="12" md="6">
+                  <VSelect v-model="form.type" :items="contractTypes" label="Contract Type" :rules="[rules.required]"
+                    required />
                 </VCol>
 
-                <VCol
-                  cols="12"
-                  md="6"
-                >
-                  <VTextField
-                    v-model="form.value"
-                    label="Contract Value"
-                    type="number"
-                    prefix="₱"
-                    :rules="[rules.required]"
-                    required
-                  />
+                <VCol cols="12" md="6">
+                  <VTextField v-model="form.value" label="Contract Value" type="number" prefix="₱"
+                    :rules="[rules.required]" required />
                 </VCol>
 
-                <VCol
-                  cols="12"
-                  md="6"
-                >
-                  <VSelect
-                    v-model="form.edit_status"
-                    :items="statuses"
-                    label="Status"
-                    :rules="[rules.required]"
-                    required
-                  />
+                <VCol cols="12" md="6">
+                  <VSelect v-model="form.edit_status" :items="statuses" label="Status" :rules="[rules.required]"
+                    required />
                 </VCol>
 
-                <VCol
-                  cols="12"
-                  md="6"
-                >
-                  <AppDateTimePicker
-                    v-model="form.start_date"
-                    label="Start Date"
-                    :config="{ enableTime: false, dateFormat: 'Y-m-d' }"
-                    :rules="[rules.required]"
-                    required
-                  />
+                <VCol cols="12" md="6">
+                  <AppDateTimePicker v-model="form.start_date" label="Start Date"
+                    :config="{ enableTime: false, dateFormat: 'Y-m-d' }" :rules="[rules.required]" required />
                 </VCol>
 
-                <VCol
-                  cols="12"
-                  md="6"
-                >
-                  <AppDateTimePicker
-                    v-model="form.end_date"
-                    label="End Date"
-                    :config="{ enableTime: false, dateFormat: 'Y-m-d' }"
-                    :rules="[rules.required]"
-                    required
-                  />
+                <VCol cols="12" md="6">
+                  <AppDateTimePicker v-model="form.end_date" label="End Date"
+                    :config="{ enableTime: false, dateFormat: 'Y-m-d' }" :rules="[rules.required]" required />
                 </VCol>
 
                 <VCol cols="12">
-                  <VTextarea
-                    v-model="form.description"
-                    label="Description"
-                    rows="4"
-                    placeholder="Contract terms and description..."
-                  />
+                  <VTextarea v-model="form.description" label="Description" rows="4"
+                    placeholder="Contract terms and description..." />
                 </VCol>
               </VRow>
             </VForm>
@@ -239,10 +194,7 @@ const submitForm = async () => {
         </VCard>
       </VCol>
 
-      <VCol
-        cols="12"
-        md="4"
-      >
+      <VCol cols="12" md="4">
         <VCard class="mb-6">
           <VCardTitle class="pa-6 border-b">
             Additional Info
@@ -250,12 +202,8 @@ const submitForm = async () => {
           <VCardText class="pa-6">
             <VRow>
               <VCol cols="12">
-                <VTextarea
-                  v-model="form.notes"
-                  label="Private Notes"
-                  rows="5"
-                  placeholder="Internal notes not visible to customer..."
-                />
+                <VTextarea v-model="form.notes" label="Private Notes" rows="5"
+                  placeholder="Internal notes not visible to customer..." />
               </VCol>
             </VRow>
           </VCardText>
