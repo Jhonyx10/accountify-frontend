@@ -1,244 +1,134 @@
 <script setup lang="ts">
+import { $api } from '@/utils/api'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useApi } from '@/composables/useApi'
 
 definePage({
-  meta: {
-    layout: 'default',
-    title: 'Create Invoice',
-  },
+    meta: {
+        layout: 'default',
+        title: 'Create Invoice',
+    },
 })
 
 const router = useRouter()
 
 const form = ref({
-  customer_id: null as number | null,
-  issue_date: '',
-  due_date: '',
-  category_id: null as number | null,
-  status: 0,
-  notes: '',
+    customer_id: null as number | null,
+    issue_date: '',
+    due_date: '',
+    notes: '',
+    status: 'draft',
 })
 
-interface LineItem {
-  id: number
-  product_id: number | null
-  description: string
-  quantity: number
-  price: number
-  tax_rate: number
-}
-
-const items = ref<LineItem[]>([
-  { id: Date.now(), product_id: null, description: '', quantity: 1, price: 0, tax_rate: 0 },
+// Invoice items
+const items = ref([
+    { id: 1, product_id: null as number | null, description: '', quantity: 1, price: 0, tax_rate: 0, total: 0 },
 ])
 
-const loading = ref(false)
-const loadingData = ref(true)
-const formRef = ref()
-const snackbar = ref(false)
-const snackbarText = ref('')
-const snackbarColor = ref('success')
+const customers = ref<{ value: number; title: string }[]>([])
+const products = ref<{ value: number; title: string; price: number }[]>([])
 
-const rules = {
-  required: (value: any) => !!value || value === 0 || 'Required.',
-}
-
-// Data from API
-const customers = ref<Array<{ title: string; value: number }>>([])
-const products = ref<Array<{ title: string; value: number; price: number }>>([])
-const categories = ref<Array<{ title: string; value: number }>>([])
-const taxes = ref<Array<{ title: string; value: number; rate: number }>>([])
-
-const statuses = [
-  { title: 'Draft', value: 0 },
-  { title: 'Sent', value: 1 },
-  { title: 'Paid', value: 2 },
-]
-
-// Fetch reference data
-const fetchReferenceData = async () => {
-  loadingData.value = true
-
-  try {
-    // Fetch customers
-    const { data: customerData } = await useApi('/customers?per_page=999').json()
-    if (customerData.value?.data) {
-      customers.value = customerData.value.data.map((c: any) => ({
-        title: c.name,
-        value: c.id,
-      }))
-    }
-
-    // Fetch products
-    const { data: productData } = await useApi('/products?per_page=999').json()
-    if (productData.value?.data) {
-      products.value = productData.value.data.map((p: any) => ({
-        title: p.name,
-        value: p.id,
-        price: parseFloat(p.sale_price || p.price || 0),
-      }))
-    }
-
-    // Fetch categories
-    const { data: categoryData } = await useApi('/product-categories?per_page=999').json()
-    if (categoryData.value?.data) {
-      categories.value = categoryData.value.data.map((c: any) => ({
-        title: c.name,
-        value: c.id,
-      }))
-    }
-
-    // Fetch taxes
-    const { data: taxData } = await useApi('/taxes?per_page=999').json()
-    if (taxData.value?.data) {
-      taxes.value = [
-        { title: 'No Tax (0%)', value: 0, rate: 0 },
-        ...taxData.value.data.map((t: any) => ({
-          title: `${t.name} (${t.rate}%)`,
-          value: t.id,
-          rate: parseFloat(t.rate),
-        })),
-      ]
-    }
-    else {
-      taxes.value = [
-        { title: 'No Tax (0%)', value: 0, rate: 0 },
-      ]
-    }
-  }
-  catch (err) {
-    console.error('Error fetching reference data:', err)
-  }
-  finally {
-    loadingData.value = false
-  }
-}
-
-onMounted(() => {
-  fetchReferenceData()
-})
-
-// Add/Remove Item
-const addItem = () => {
-  items.value.push({
-    id: Date.now(),
-    product_id: null,
-    description: '',
-    quantity: 1,
-    price: 0,
-    tax_rate: 0,
-  })
-}
-
-const removeItem = (index: number) => {
-  if (items.value.length > 1)
-    items.value.splice(index, 1)
-}
-
-// Auto-populate price when product changes
-const onProductChange = (item: LineItem) => {
-  const product = products.value.find(p => p.value === item.product_id)
-  if (product) {
-    item.price = product.price
-    item.description = product.title
-  }
-}
-
-// Handle tax selection
-const onTaxChange = (item: LineItem, taxValue: number) => {
-  const tax = taxes.value.find(t => t.value === taxValue)
-  if (tax) {
-    item.tax_rate = tax.rate
-  }
-  else {
-    item.tax_rate = 0
-  }
-}
-
-// Calculations
-const subtotal = computed(() => {
-  return items.value.reduce((acc, item) => acc + (item.quantity * item.price), 0)
+// Computed Subtotal & Total
+const subTotal = computed(() => {
+    return items.value.reduce((acc, item) => acc + (item.quantity * item.price), 0)
 })
 
 const totalTax = computed(() => {
-  return items.value.reduce((acc, item) => {
-    const itemTotal = item.quantity * item.price
-
-    return acc + (itemTotal * (item.tax_rate / 100))
-  }, 0)
+    return items.value.reduce((acc, item) => acc + ((item.quantity * item.price) * (item.tax_rate / 100)), 0)
 })
 
 const grandTotal = computed(() => {
-  return subtotal.value + totalTax.value
+    return subTotal.value + totalTax.value
 })
 
-const showSnackbar = (text: string, color: string = 'success') => {
-  snackbarText.value = text
-  snackbarColor.value = color
-  snackbar.value = true
+const updateItemPrice = (index: number) => {
+    const selectedProduct = products.value.find(p => p.value === items.value[index].product_id)
+    if (selectedProduct) {
+        items.value[index].price = selectedProduct.price
+        updateItemTotal(index)
+    }
 }
 
-const submitForm = async () => {
-  const { valid } = await formRef.value.validate()
+const updateItemTotal = (index: number) => {
+    const item = items.value[index]
 
-  if (valid) {
-    // Validate line items
-    if (items.value.some(i => !i.product_id || i.quantity <= 0)) {
-      showSnackbar('Please ensure all line items have a product and valid quantity selected.', 'error')
+    item.total = item.quantity * item.price
+}
 
-      return
-    }
+const addLineItem = () => {
+    items.value.push({
+        id: Date.now(),
+        product_id: null,
+        description: '',
+        quantity: 1,
+        price: 0,
+        tax_rate: 0,
+        total: 0,
+    })
+}
 
-    loading.value = true
+const removeLineItem = (index: number) => {
+    if (items.value.length > 1)
+        items.value.splice(index, 1)
+}
+
+
+const fetchData = async () => {
     try {
-      const payload = {
-        customer_id: form.value.customer_id,
-        issue_date: form.value.issue_date,
-        due_date: form.value.due_date,
-        category_id: form.value.category_id,
-        status: form.value.status,
-        notes: form.value.notes,
-        items: items.value.map(item => ({
-          product_id: item.product_id,
-          quantity: item.quantity,
-          price: item.price,
-          tax_rate: item.tax_rate,
-          description: item.description,
-        })),
-      }
+        const [customersData, productsData] = await Promise.all([
+            $api('/customers'),
+            $api('/product-services'),
+        ])
 
-      const { data, error } = await useApi('/invoices', {
-        method: 'POST',
-        body: JSON.stringify(payload),
-        headers: { 'Content-Type': 'application/json' },
-      }).json()
+        customers.value = (customersData.data || []).map((c: any) => ({
+            value: c.id,
+            title: c.name,
+        }))
 
-      if (error.value) {
-        const errData = data.value
-        if (errData?.errors) {
-          const firstError = Object.values(errData.errors)[0]
-          showSnackbar(Array.isArray(firstError) ? firstError[0] as string : String(firstError), 'error')
-        }
-        else {
-          showSnackbar(errData?.message || 'Failed to create invoice', 'error')
-        }
-
-        return
-      }
-
-      showSnackbar('Invoice created successfully!', 'success')
-      router.push('/invoices')
+        products.value = (productsData.data || []).map((p: any) => ({
+            value: p.id,
+            title: p.name,
+            price: p.sale_price || 0,
+        }))
     }
     catch (error) {
-      console.error('Error creating invoice:', error)
-      showSnackbar('An error occurred while creating the invoice', 'error')
+        console.error('Error fetching data:', error)
     }
-    finally {
-      loading.value = false
+}
+
+onMounted(() => {
+    fetchData()
+})
+
+const saveInvoice = async () => {
+    try {
+        const payload = {
+            customer_id: form.value.customer_id,
+            issue_date: form.value.issue_date,
+            due_date: form.value.due_date,
+            category_id: 1, // Default category
+            status: form.value.status,
+            items: items.value.map(i => ({
+                item: i.product_id,
+                quantity: i.quantity,
+                price: i.price,
+                discount: 0,
+                tax: i.tax_rate,
+                description: i.description || '',
+            })),
+        }
+
+        await $api('/invoices', {
+            method: 'POST',
+            body: payload,
+        })
+
+        router.push('/invoices')
     }
-  }
+    catch (error) {
+        console.error('Error saving invoice:', error)
+    }
 }
 </script>
 

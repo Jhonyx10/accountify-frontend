@@ -38,61 +38,63 @@ const headers = [
   { title: 'Actions', key: 'actions', sortable: false },
 ]
 
+import { $api } from '@/utils/api'
+
 // Fetch data
 const fetchCreditNotes = async () => {
-  try {
-    loading.value = true
+    try {
+        loading.value = true
 
-    const queryParams = new URLSearchParams({
-      page: page.value.toString(),
-      per_page: itemsPerPage.value.toString(),
-      search: search.value,
-    })
+        const response = await $api('/credit-notes', {
+            params: {
+                page: page.value,
+                per_page: itemsPerPage.value,
+                search: search.value || undefined,
+                status: selectedStatus.value && selectedStatus.value !== 'All' ? selectedStatus.value : undefined,
+            },
+        })
 
-    if (selectedStatus.value && selectedStatus.value !== 'All') {
-      queryParams.append('status', selectedStatus.value)
+        const data = response.data || []
+
+        creditNotes.value = data.map((c: any) => ({
+            id: c.id,
+            date: c.date,
+            reference: c.custom_id || c.credit_note_id || `#CN${String(c.id).padStart(5, '0')}`,
+            customer: c.customer?.name || 'N/A',
+            amount: c.amount || 0,
+            status: c.status || 'Draft',
+            description: c.description || '',
+        }))
+
+        totalItems.value = response.meta?.total ?? creditNotes.value.length
     }
-
-    const { data, error } = await useApi(`/credit-notes?${queryParams.toString()}`).json()
-
-    if (error.value) {
-      console.error('Error fetching credit notes:', error.value)
-      return
+    catch (error) {
+        console.error('Error fetching credit notes:', error)
     }
-
-    if (data.value) {
-      creditNotes.value = data.value.data
-      totalItems.value = data.value.meta?.total || data.value.data.length
+    finally {
+        loading.value = false
     }
-  }
-  catch (error) {
-    console.error('Error fetching credit notes:', error)
-  }
-  finally {
-    loading.value = false
-  }
 }
 
 onMounted(() => {
-  fetchCreditNotes()
+    fetchCreditNotes()
 })
 
 const handleSearch = () => {
-  page.value = 1
-  fetchCreditNotes()
+    page.value = 1
+    fetchCreditNotes()
 }
 
 const handleDelete = async (id: number) => {
-  if (confirm('Are you sure you want to delete this credit note?')) {
-    try {
-      const { error } = await useApi(`/credit-notes/${id}`, { method: 'DELETE' }).json()
-      if (!error.value) {
-        fetchCreditNotes()
-      }
-    } catch (err) {
-      console.error('Error deleting credit note:', err)
+    if (confirm('Are you sure you want to delete this credit note?')) {
+        try {
+            await $api(`/credit-notes/${id}`, { method: 'DELETE' })
+            fetchCreditNotes()
+        }
+        catch (error) {
+            console.error('Error deleting credit note:', error)
+        }
     }
-  }
 }
 
 const getStatusColor = (status: string) => {

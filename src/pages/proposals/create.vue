@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-import { useApi } from '@/composables/useApi'
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -46,20 +46,14 @@ const rules = {
   required: (value: any) => !!value || value === 0 || 'Required.',
 }
 
-// Data from API
-const customers = ref<Array<{ title: string; value: number }>>([])
-const products = ref<Array<{ title: string; value: number; price: number }>>([])
-const categories = ref<Array<{ title: string; value: number }>>([])
-const taxes = ref<Array<{ title: string; value: number; rate: number }>>([])
-
-const statuses = [
-  { title: 'Draft', value: 0 },
-  { title: 'Sent', value: 1 },
-]
-
-// Fetch reference data
-const fetchReferenceData = async () => {
-  loadingData.value = true
+// API Data Refs
+const customers = ref<{ title: string; value: number }[]>([])
+const products = ref<{ title: string; value: number; price: number }[]>([])
+const taxes = ref([
+    { title: 'No Tax (0%)', value: 0 },
+    { title: 'VAT (20%)', value: 20 },
+    { title: 'Sales Tax (5%)', value: 5 },
+])
 
   try {
     // Fetch customers
@@ -177,72 +171,75 @@ const grandTotal = computed(() => {
   return subtotal.value + totalTax.value
 })
 
-const showSnackbar = (text: string, color: string = 'success') => {
-  snackbarText.value = text
-  snackbarColor.value = color
-  snackbar.value = true
-}
-
-const submitForm = async () => {
-  const { valid } = await formRef.value.validate()
-
-  if (valid) {
-    // Validate line items
-    if (items.value.some(i => !i.product_id || i.quantity <= 0)) {
-      showSnackbar('Please ensure all line items have a product and valid quantity selected.', 'error')
-
-      return
-    }
-
-    loading.value = true
+const fetchData = async () => {
     try {
-      const payload = {
-        customer_id: form.value.customer_id,
-        issue_date: form.value.issue_date,
-        due_date: form.value.due_date,
-        category_id: form.value.category_id,
-        status: form.value.status,
-        notes: form.value.notes,
-        items: items.value.map(item => ({
-          product_id: item.product_id,
-          quantity: item.quantity,
-          price: item.price,
-          tax: item.tax,
-          discount: 0,
-          description: item.description,
-        })),
-      }
+        const [customersData, productsData] = await Promise.all([
+            $api('/customers'),
+            $api('/product-services'),
+        ])
 
-      const { data, error } = await useApi('/proposals', {
-        method: 'POST',
-        body: JSON.stringify(payload),
-        headers: { 'Content-Type': 'application/json' },
-      }).json()
+        customers.value = (customersData.data || []).map((c: any) => ({
+            title: c.name,
+            value: c.id,
+        }))
 
-      if (error.value) {
-        const errData = data.value
-        if (errData?.errors) {
-          const firstError = Object.values(errData.errors)[0]
-          showSnackbar(Array.isArray(firstError) ? firstError[0] as string : String(firstError), 'error')
-        }
-        else {
-          showSnackbar(errData?.message || 'Failed to create proposal', 'error')
-        }
-
-        return
-      }
-
-      showSnackbar('Proposal created successfully!', 'success')
-      router.push('/proposals')
+        products.value = (productsData.data || []).map((p: any) => ({
+            title: p.name,
+            value: p.id,
+            price: p.sale_price || 0,
+        }))
     }
     catch (error) {
-      console.error('Error creating proposal:', error)
-      showSnackbar('An error occurred while creating the proposal', 'error')
+        console.error('Error fetching data:', error)
     }
-    finally {
-      loading.value = false
+}
+
+onMounted(() => {
+    fetchData()
+})
+
+const submitForm = async () => {
+    const { valid } = await formRef.value.validate()
+
+    if (valid) {
+        if (items.value.some(i => !i.product_id || i.quantity <= 0)) {
+            alert('Please ensure all line items have a product and valid quantity selected.')
+
+            return
+        }
+
+        loading.value = true
+        try {
+            const payload = {
+                customer_id: form.value.customer_id,
+                issue_date: form.value.issue_date,
+                send_date: form.value.due_date, // Mapping 'due_date' (Valid Until) to 'send_date' if that's what backend uses
+                category_id: 1, // Default category
+                status: form.value.status,
+                items: items.value.map(i => ({
+                    item: i.product_id,
+                    quantity: i.quantity,
+                    price: i.price,
+                    discount: 0,
+                    tax: i.tax_rate,
+                    description: i.description || '',
+                })),
+            }
+
+            await $api('/proposals', {
+                method: 'POST',
+                body: payload,
+            })
+
+            router.push('/proposals')
+        }
+        catch (error) {
+            console.error('Error creating proposal:', error)
+        }
+        finally {
+            loading.value = false
+        }
     }
-  }
 }
 </script>
 

@@ -70,26 +70,40 @@ const paymentForm = ref({
   description: '',
 })
 
+import { $api } from '@/utils/api'
+
 const fetchInvoice = async (id: string) => {
-  loading.value = true
-  try {
-    const { data, error } = await useApi(`/invoices/${id}`).json()
+    loading.value = true
+    try {
+        const response = await $api(`/invoices/${id}`)
+        const data = response.data
 
-    if (error.value) {
-      showSnackbar('Failed to load invoice details', 'error')
-      return
+        invoice.value = {
+            id: data.id,
+            invoice_id: data.invoice_id,
+            customer_name: data.customer?.name || 'N/A',
+            issue_date: data.issue_date,
+            due_date: data.due_date,
+            status: data.status,
+            notes: data.notes || '',
+            items: (data.items || []).map((item: any) => ({
+                id: item.id,
+                description: item.product?.name || item.name || 'N/A',
+                quantity: item.quantity,
+                price: item.price,
+                total: item.price * item.quantity,
+            })),
+            subtotal: data.subtotal || 0,
+            tax_total: data.tax_total || 0,
+            grand_total: data.total_amount || 0,
+        }
     }
-
-    const resData = data.value.data || data.value
-    invoice.value = Array.isArray(resData) ? resData[0] : resData
-  }
-  catch (error) {
-    console.error('Error fetching invoice:', error)
-    showSnackbar('An error occurred', 'error')
-  }
-  finally {
-    loading.value = false
-  }
+    catch (error) {
+        console.error('Error fetching invoice:', error)
+    }
+    finally {
+        loading.value = false
+    }
 }
 
 const downloadPDF = async () => {

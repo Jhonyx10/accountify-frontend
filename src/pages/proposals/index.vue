@@ -64,85 +64,65 @@ const headers = [
   { title: 'Actions', key: 'actions', sortable: false, align: 'center' as const },
 ]
 
-// Fetch proposals from API
+import { $api } from '@/utils/api'
+
+// Fetch proposals
 const fetchProposals = async () => {
-  try {
-    loading.value = true
+    try {
+        loading.value = true
 
-    const params = new URLSearchParams()
-    params.append('page', page.value.toString())
-    params.append('per_page', itemsPerPage.value.toString())
+        const response = await $api('/proposals', {
+            params: {
+                page: page.value,
+                per_page: itemsPerPage.value,
+                search: search.value || undefined,
+                status: selectedStatus.value && selectedStatus.value !== 'All' ? selectedStatus.value : undefined,
+            },
+        })
 
-    if (search.value) {
-      params.append('search', search.value)
+        const data = response.data || []
+
+        proposals.value = data.map((p: any) => ({
+            id: p.id,
+            proposal_id: p.proposal_id || `#PROP${String(p.id).padStart(5, '0')}`,
+            customer_name: p.customer?.name || 'N/A',
+            issue_date: p.issue_date,
+            due_date: p.due_date || '',
+            amount: p.total_amount || 0,
+            status: p.status || 'Draft',
+        }))
+
+        totalItems.value = response.meta?.total ?? proposals.value.length
     }
-
-    if (selectedStatus.value !== null && selectedStatus.value !== '') {
-      params.append('status', selectedStatus.value)
+    catch (error) {
+        console.error('Error fetching proposals:', error)
     }
-
-    const { data, error } = await useApi(`/proposals?${params.toString()}`).json()
-
-    if (error.value) {
-      showSnackbar('Failed to load proposals', 'error')
-      return
+    finally {
+        loading.value = false
     }
-
-    const response = data.value
-    proposals.value = response.data || []
-    totalItems.value = response.meta?.total || response.data?.length || 0
-  }
-  catch (err) {
-    console.error('Error fetching proposals:', err)
-    showSnackbar('Failed to load proposals', 'error')
-  }
-  finally {
-    loading.value = false
-  }
 }
 
 onMounted(() => {
-  fetchProposals()
+    fetchProposals()
 })
 
 // Handle search
 const handleSearch = () => {
-  page.value = 1
-  fetchProposals()
+    page.value = 1
+    fetchProposals()
 }
 
 // Handle delete
-const confirmDelete = (id: number) => {
-  deleteTargetId.value = id
-  deleteDialog.value = true
-}
-
-const handleDelete = async () => {
-  if (!deleteTargetId.value) return
-
-  deleting.value = true
-  try {
-    const { error } = await useApi(`/proposals/${deleteTargetId.value}`, {
-      method: 'DELETE',
-    }).json()
-
-    if (error.value) {
-      showSnackbar('Failed to delete proposal', 'error')
-      return
+const handleDelete = async (id: number) => {
+    if (confirm('Are you sure you want to delete this proposal?')) {
+        try {
+            await $api(`/proposals/${id}`, { method: 'DELETE' })
+            fetchProposals()
+        }
+        catch (error) {
+            console.error('Error deleting proposal:', error)
+        }
     }
-
-    showSnackbar('Proposal deleted successfully', 'success')
-    fetchProposals()
-  }
-  catch (err) {
-    console.error('Error deleting proposal:', err)
-    showSnackbar('Failed to delete proposal', 'error')
-  }
-  finally {
-    deleting.value = false
-    deleteDialog.value = false
-    deleteTargetId.value = null
-  }
 }
 
 // Status Color Mapper

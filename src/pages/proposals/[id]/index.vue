@@ -59,27 +59,43 @@ interface Proposal {
 
 const proposal = ref<Proposal | null>(null)
 
+import { $api } from '@/utils/api'
+
 const fetchProposalDetails = async () => {
-  try {
-    loading.value = true
+    try {
+        loading.value = true
 
-    const proposalId = route.params.id
-    const { data, error } = await useApi(`/proposals/${proposalId}`).json()
+        const proposalId = route.params.id
+        const response = await $api(`/proposals/${proposalId}`)
+        const data = response.data
 
-    if (error.value || !data.value?.data) {
-      showSnackbar('Failed to load proposal', 'error')
-      return
+        proposal.value = {
+            id: data.id,
+            proposal_id: data.proposal_id || `#PROP${String(data.id).padStart(5, '0')}`,
+            customer_name: data.customer?.name || 'N/A',
+            issue_date: data.issue_date,
+            due_date: data.send_date || data.due_date || '', // Mapping to valid until
+            status: data.status,
+            subtotal: data.subtotal || 0,
+            total_tax: data.total_tax || 0,
+            grand_total: data.total_amount || 0,
+            notes: data.notes || '',
+            items: (data.items || []).map((item: any) => ({
+                id: item.id,
+                description: item.product?.name || item.name || 'N/A',
+                quantity: item.quantity,
+                price: item.price,
+                tax_amount: (item.price * item.quantity) * (item.tax / 100),
+                total: (item.price * item.quantity) * (1 + (item.tax / 100)),
+            })),
+        }
     }
-
-    proposal.value = data.value.data
-  }
-  catch (error) {
-    console.error('Error fetching proposal details:', error)
-    showSnackbar('Failed to load proposal', 'error')
-  }
-  finally {
-    loading.value = false
-  }
+    catch (error) {
+        console.error('Error fetching proposal details:', error)
+    }
+    finally {
+        loading.value = false
+    }
 }
 
 onMounted(() => {

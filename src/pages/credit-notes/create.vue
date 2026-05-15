@@ -1,25 +1,25 @@
 <script setup lang="ts">
-import { onMounted, ref, watch } from 'vue'
+import { $api } from '@/utils/api'
+import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { useApi } from '@/composables/useApi'
 
 definePage({
-  meta: {
-    layout: 'default',
-    title: 'Issue Credit Note',
-  },
+    meta: {
+        layout: 'default',
+        title: 'Issue Credit Note',
+    },
 })
 
 const router = useRouter()
 
 const form = ref({
-  customer_id: null as number | null,
-  invoice: null as number | null,
-  date: new Date().toISOString().split('T')[0],
-  reference: `CN-${Math.floor(1000 + Math.random() * 9000)}`,
-  amount: null as number | null,
-  status: 'Draft',
-  description: '',
+    customer_id: null as number | null,
+    date: new Date().toISOString().split('T')[0],
+    reference: `CN-${Math.floor(1000 + Math.random() * 9000)}`,
+    amount: null as number | null,
+    status: 'Draft',
+    description: '',
 })
 
 const customers = ref<any[]>([])
@@ -30,82 +30,53 @@ const loading = ref(false)
 const formRef = ref()
 
 const rules = {
-  required: (value: any) => !!value || 'Required.',
-  positiveNumber: (value: number) => value > 0 || 'Must be greater than zero.',
+    required: (value: any) => !!value || 'Required.',
+    positiveNumber: (value: number) => value > 0 || 'Must be greater than zero.',
 }
 
-const fetchCustomers = async () => {
-  try {
-    const { data } = await useApi('/customers?per_page=100').json()
-    if (data.value) {
-      customers.value = data.value.data.map((c: any) => ({
-        title: c.name,
-        value: c.id,
-      }))
-    }
-  } catch (err) {
-    console.error('Error fetching customers:', err)
-  }
-}
-
-const fetchInvoices = async (customerId: number) => {
-  loadingData.value = true
-  try {
-    const { data } = await useApi(`/invoices?customer_id=${customerId}&per_page=100`).json()
-    if (data.value) {
-      invoices.value = data.value.data.map((i: any) => ({
-        title: `Invoice #${i.invoice_id} (Total: ₱${i.grand_total})`,
-        value: i.id,
-        balance: i.balance_due,
-      }))
-    }
-  } catch (err) {
-    console.error('Error fetching invoices:', err)
-  } finally {
-    loadingData.value = false
-  }
-}
-
-watch(() => form.value.customer_id, (newVal) => {
-  form.value.invoice = null
-  if (newVal) {
-    fetchInvoices(newVal)
-  } else {
-    invoices.value = []
-  }
-})
-
-onMounted(() => {
-  fetchCustomers()
-})
-
+const customers = ref<{ title: string; value: number }[]>([])
 const statusOptions = ['Draft', 'Sent', 'Applied']
 
-const submitForm = async () => {
-  const { valid } = await formRef.value.validate()
-
-  if (valid) {
-    loading.value = true
+const fetchData = async () => {
     try {
-      const { error } = await useApi('/credit-notes', {
-        method: 'POST',
-        json: form.value
-      }).json()
-
-      if (error.value) {
-        console.error('API Error:', error.value)
-        return
-      }
-
-      router.push('/credit-notes')
+        const response = await $api('/customers')
+        customers.value = (response.data || []).map((c: any) => ({
+            title: c.name,
+            value: c.id,
+        }))
     }
     catch (error) {
-      console.error('Error creating credit note:', error)
+        console.error('Error fetching customers:', error)
     }
-    finally {
-      loading.value = false
+}
+
+onMounted(() => {
+    fetchData()
+})
+
+const submitForm = async () => {
+    const { valid } = await formRef.value.validate()
+
+    if (valid) {
+        loading.value = true
+        try {
+            await $api('/credit-notes', {
+                method: 'POST',
+                body: {
+                    ...form.value,
+                    credit_note_id: form.value.reference, // Mapping to backend field
+                },
+            })
+
+            router.push('/credit-notes')
+        }
+        catch (error) {
+            console.error('Error creating credit note:', error)
+        }
+        finally {
+            loading.value = false
+        }
     }
-  }
 }
 </script>
 
