@@ -10,6 +10,7 @@ import authV2MaskDark from '@images/pages/misc-mask-dark.png'
 import authV2MaskLight from '@images/pages/misc-mask-light.png'
 import { VNodeRenderer } from '@layouts/components/VNodeRenderer'
 import { themeConfig } from '@themeConfig'
+import { $api } from '@/utils/api'
 
 import { $api } from '@/utils/api'
 
@@ -20,6 +21,8 @@ definePage({
   },
 })
 
+const router = useRouter()
+
 const form = ref({
   email: '',
   password: '',
@@ -27,6 +30,8 @@ const form = ref({
 })
 
 const isPasswordVisible = ref(false)
+const loading = ref(false)
+const errorMsg = ref('')
 
 const authThemeImg = useGenerateImageVariant(
   authV2LoginIllustrationLight,
@@ -170,6 +175,18 @@ const onSubmit = async () => {
                   :append-inner-icon="isPasswordVisible ? 'tabler-eye-off' : 'tabler-eye'"
                   @click:append-inner="isPasswordVisible = !isPasswordVisible"
                 />
+
+                <!-- Error Message -->
+                <VAlert
+                  v-if="errorMsg"
+                  type="error"
+                  variant="tonal"
+                  class="mt-4"
+                  closable
+                  @click:close="errorMsg = ''"
+                >
+                  {{ errorMsg }}
+                </VAlert>
 
                 <div class="d-flex align-center flex-wrap justify-space-between my-6">
                   <VCheckbox

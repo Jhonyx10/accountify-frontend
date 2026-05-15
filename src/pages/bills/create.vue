@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -14,11 +15,12 @@ const router = useRouter()
 // Header level info
 const form = ref({
   vendor_id: null as number | null,
-  bill_number: `BILL-${Math.floor(1000 + Math.random() * 9000)}`,
+  bill_number: '',
   order_number: '',
   bill_date: new Date().toISOString().split('T')[0],
   due_date: '',
-  status: 'Draft',
+  category_id: 1, // Default, required by backend
+  status: 0,
   notes: '',
 })
 
@@ -45,21 +47,37 @@ const rules = {
   quantity: (value: number) => value > 0 || 'Must be > 0.',
 }
 
-// Mocks
-const vendors = [
-  { title: 'Acme Cloud Hosting', value: 101 },
-  { title: 'LexCorp Logistics', value: 102 },
-  { title: 'Central City Supplies', value: 103 },
-]
+import { $api } from '@/utils/api'
 
-const products = [
-  { title: 'Server Rack 42U', value: 1, price: 1200.00 },
-  { title: 'Freight Shipping (Intl)', value: 2, price: 450.00 },
-  { title: 'Office Paper (Ream)', value: 3, price: 5.50 },
-  { title: 'Consulting Retainer (Tier 1)', value: 4, price: 5000.00 },
-]
+// Mocks remain only for status
+const vendors = ref<{ title: string, value: number }[]>([])
+const products = ref<{ title: string, value: number, price: number }[]>([])
 
-const statusOptions = ['Draft', 'Open', 'Paid']
+    const productRes = await $api('/product-services', { params: { per_page: 100 } })
+    products.value = productRes.data.map((p: any) => ({ title: p.name, value: p.id, price: p.sale_price }))
+  }
+  catch (error) {
+    console.error('Error fetching dropdown data:', error)
+  }
+})
+
+const fetchData = async () => {
+  try {
+    const [vendorsRes, productsRes] = await Promise.all([
+      $api('/venders?per_page=100'),
+      $api('/products?per_page=100'),
+    ])
+
+    vendors.value = (vendorsRes.data || []).map((v: any) => ({ title: v.name, value: v.id }))
+    products.value = (productsRes.data || []).map((p: any) => ({ title: p.name, value: p.id, price: Number(p.purchase_price) || 0 }))
+  } catch (error) {
+    console.error('Error fetching data:', error)
+  }
+}
+
+onMounted(() => {
+  fetchData()
+})
 
 // Line Item Logic
 const addItem = () => {
@@ -80,7 +98,7 @@ const removeItem = (index: number) => {
 
 // When a product is selected, auto-fill price/desc using mock data
 const onProductChange = (item: LineItem) => {
-  const prod = products.find(p => p.value === item.product_id)
+  const prod = products.value.find(p => p.value === item.product_id)
   if (prod) {
     if (!item.description)
       item.description = prod.title
@@ -110,17 +128,26 @@ const submitForm = async () => {
     loading.value = true
     try {
       const payload = {
-        ...form.value,
-        items: items.value,
-        subtotal: subtotal.value,
-        tax: totalTax.value,
-        total: grandTotal.value,
+        vender_id: form.value.vendor_id,
+        order_number: form.value.order_number,
+        bill_date: form.value.bill_date,
+        due_date: form.value.due_date,
+        category_id: form.value.category_id,
+        status: form.value.status,
+        items: items.value.map(i => ({
+          product_id: i.product_id,
+          description: i.description,
+          quantity: i.quantity,
+          price: i.price,
+          tax: i.tax_rate > 0 ? i.tax_rate : null,
+          discount: 0,
+        })),
       }
 
-      console.log('Submitting bill:', payload)
-
-      // Simulate API delay
-      await new Promise(resolve => setTimeout(resolve, 800))
+      await $api('/bills', {
+        method: 'POST',
+        body: payload,
+      })
 
       router.push('/bills')
     }
@@ -444,6 +471,8 @@ const submitForm = async () => {
                   v-model="form.status"
                   :items="statusOptions"
                   label="Initial Save Status"
+                  item-title="title"
+                  item-value="value"
                   variant="outlined"
                   class="mb-6"
                 />

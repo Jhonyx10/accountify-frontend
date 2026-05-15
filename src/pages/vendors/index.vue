@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { $api } from '@/utils/api'
 
 // Define route meta
 definePage({
@@ -14,7 +15,7 @@ interface Vendor {
   name: string
   email: string
   contact: string
-  billing_address: string
+  billing: { address: string; city: string; state: string }
   created_at: string
 }
 
@@ -40,33 +41,16 @@ const fetchVendors = async () => {
   try {
     loading.value = true
 
-    // TODO: Replace with actual API call
-
-    // Simulate API delay
-    await new Promise(resolve => setTimeout(resolve, 500))
-
-    // Mock data for now
-    vendors.value = [
-      {
-        id: 1,
-        vender_id: '#VEND00001',
-        name: 'ABC Supplies',
-        email: 'contact@abcsupplies.com',
-        contact: '+1 555-0100',
-        billing_address: '100 Warehouse Way, NY',
-        created_at: '2024-01-10',
+    const response = await $api('/venders', {
+      params: {
+        page: page.value,
+        per_page: itemsPerPage.value,
+        search: search.value,
       },
-      {
-        id: 2,
-        vender_id: '#VEND00002',
-        name: 'Tech Hardware Co',
-        email: 'sales@techhrdw.com',
-        contact: '+1 555-0200',
-        billing_address: '200 Silicon Ave, CA',
-        created_at: '2024-02-15',
-      },
-    ]
-    totalItems.value = 2
+    })
+
+    vendors.value = response.data
+    totalItems.value = response.meta.total
   }
   catch (error) {
     console.error('Error fetching vendors:', error)
@@ -87,11 +71,25 @@ const handleSearch = () => {
 }
 
 // Handle delete
-const handleDelete = (id: number) => {
+const handleDelete = async (id: number) => {
   if (confirm('Are you sure you want to delete this vendor?')) {
-    // TODO: Implement delete API call
-    console.log('Delete vendor:', id)
+    try {
+      await $api(`/venders/${id}`, { method: 'DELETE' })
+      fetchVendors()
+    }
+    catch (error) {
+      console.error('Error deleting vendor:', error)
+    }
   }
+}
+
+// Format date
+const formatDate = (dateString: string) => {
+  if (!dateString) return ''
+  // Convert standard SQL datetime 'YYYY-MM-DD HH:MM:SS' strings to UTC ISO format for proper local time zone conversion
+  const parsedStr = dateString.includes('T') ? dateString : dateString.replace(' ', 'T') + 'Z'
+  const date = new Date(parsedStr)
+  return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')} ${date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}`
 }
 </script>
 
@@ -161,6 +159,14 @@ const handleDelete = (id: number) => {
         @update:page="page = $event; fetchVendors()"
         @update:items-per-page="itemsPerPage = $event; fetchVendors()"
       >
+        <template #item.vender_id="{ item }">
+          <span class="font-weight-medium">VEND-{{ String(item.vender_id).padStart(4, '0') }}</span>
+        </template>
+
+        <template #item.created_at="{ item }">
+          {{ formatDate(item.created_at) }}
+        </template>
+
         <template #item.actions="{ item }">
           <VBtn
             icon="tabler-eye"

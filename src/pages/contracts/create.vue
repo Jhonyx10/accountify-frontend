@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 
 definePage({
@@ -32,11 +32,23 @@ const customers = [
   { title: 'Global Industries', value: 3 },
 ]
 
-const contractTypes = [
-  { title: 'Maintenance', value: 1 },
-  { title: 'Development', value: 2 },
-  { title: 'Consulting', value: 3 },
-]
+const contractTypes = ref<any[]>([])
+
+const fetchContractTypes = async () => {
+  try {
+    const res = await $api('/contract-types')
+    contractTypes.value = (res.data || res).map((c: any) => ({
+      title: c.name,
+      value: c.id
+    }))
+  } catch (err) {
+    console.error('Failed to fetch contract types', err)
+  }
+}
+
+onMounted(() => {
+  fetchContractTypes()
+})
 
 const statuses = [
   { title: 'Pending', value: 'pending' },

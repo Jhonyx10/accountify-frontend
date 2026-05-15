@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { $api } from '@/utils/api'
 
 const route = useRoute()
 const router = useRouter()
@@ -14,28 +15,20 @@ definePage({
 
 const customer = ref<any>(null)
 const loading = ref(true)
+const error = ref(false)
 
 const fetchCustomer = async (id: string) => {
   loading.value = true
+  error.value = false
   try {
-    // Mock data
-    setTimeout(() => {
-      customer.value = {
-        id: Number(id),
-        name: 'Wayne Enterprises',
-        email: 'billing@wayne.com',
-        phone: '+1 555-0100',
-        website: 'https://wayneenterprises.com',
-        billing_address: '1007 Mountain Drive, Gotham City',
-        currency: 'PHP',
-        status: 'active',
-        created_at: '2024-01-15',
-      }
-      loading.value = false
-    }, 500)
+    const response = await $api<any>(`/customers/${id}`)
+    customer.value = response.data ?? response
   }
-  catch (error) {
-    console.error('Error fetching customer:', error)
+  catch (err) {
+    console.error('Error fetching customer:', err)
+    error.value = true
+  }
+  finally {
     loading.value = false
   }
 }
@@ -104,11 +97,11 @@ onMounted(() => {
               {{ customer.name }}
             </h6>
             <VChip
-              :color="customer.status === 'active' ? 'success' : 'secondary'"
+              :color="customer.is_active ? 'success' : 'secondary'"
               size="small"
               class="mt-2 text-capitalize"
             >
-              {{ customer.status }}
+              {{ customer.is_active ? 'Active' : 'Inactive' }}
             </VChip>
           </VCardText>
           <VDivider />
@@ -126,7 +119,7 @@ onMounted(() => {
                 Phone
               </div>
               <div class="text-body-1">
-                {{ customer.phone || 'N/A' }}
+                {{ customer.contact || 'N/A' }}
               </div>
             </div>
             <div class="mb-4">
@@ -167,7 +160,7 @@ onMounted(() => {
                   Billing Address
                 </div>
                 <div class="text-body-1">
-                  {{ customer.billing_address || 'No billing address provided' }}
+                  {{ customer.billing?.address || 'No billing address provided' }}
                 </div>
               </VCol>
               <VCol
@@ -178,7 +171,7 @@ onMounted(() => {
                   Shipping Address
                 </div>
                 <div class="text-body-1">
-                  {{ customer.shipping_address || 'Same as billing address' }}
+                  {{ customer.shipping?.address || 'Same as billing address' }}
                 </div>
               </VCol>
             </VRow>

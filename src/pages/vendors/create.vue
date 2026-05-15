@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -52,11 +53,10 @@ const submitForm = async () => {
   if (valid) {
     loading.value = true
     try {
-      // TODO: Replace with actual API call
-      console.log('Submitting vendor:', form.value)
-
-      // Simulate API delay
-      await new Promise(resolve => setTimeout(resolve, 500))
+      await $api('/venders', {
+        method: 'POST',
+        body: form.value,
+      })
 
       // Navigate back to vendors list
       router.push('/vendors')

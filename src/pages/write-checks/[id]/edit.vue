@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -46,42 +47,17 @@ const rules = {
   positiveNumber: (value: number) => value > 0 || 'Must be greater than zero.',
 }
 
-// Mock Options
-const bankAccounts = [
-  { title: 'Chase Business (**** 1234)', value: 1, balance: 45250.00 },
-  { title: 'Bank of America (**** 5678)', value: 2, balance: 12400.50 },
-]
+const bankAccounts = ref<{ title: string; value: number; balance: number }[]>([])
+const payees = ref<{ title: string; value: number }[]>([])
+const expenseAccounts = ref<{ title: string; value: number }[]>([])
 
-const payees = [
-  { title: 'Acme Cloud Hosting', value: 101, defaultAddress: '123 Cloud Way\nSuite 4B\nSan Francisco, CA 94107' },
-  { title: 'LexCorp Logistics', value: 102, defaultAddress: '400 Lex Blvd\nMetropolis, NY 10001' },
-  { title: 'Central City Supplies', value: 103, defaultAddress: '800 Flash Ln\nCentral City, MO 64000' },
-]
-
-const expenseAccounts = [
-  { title: '60000 - Operating Expense', value: 1 },
-  { title: '61000 - Cost of Goods', value: 2 },
-  { title: '62000 - Payroll', value: 3 },
-  { title: '63000 - Marketing', value: 4 },
-  { title: '69000 - Other', value: 5 },
-]
-
-// Smart UI hints
 const selectedBankAccountInfo = computed(() => {
   if (!form.value.bank_account_id)
     return null
-
-  return bankAccounts.find(a => a.value === form.value.bank_account_id)
+  return bankAccounts.value.find((a: any) => a.value === form.value.bank_account_id)
 })
 
-// Auto pull address logic
-const handlePayeeChange = () => {
-  if (form.value.payee_id) {
-    const payee = payees.find(p => p.value === form.value.payee_id)
-    if (payee && !form.value.address)
-      form.value.address = payee.defaultAddress
-  }
-}
+const handlePayeeChange = () => { /* future: auto-fill address if needed */ }
 
 // Splits Math
 const totalSplitAmount = computed(() => {
@@ -111,31 +87,40 @@ const removeSplitRow = (index: number) => {
 const fetchCheckData = async () => {
   try {
     loadingForm.value = true
+    const [bankRes, vendorRes, coaRes, checkRes] = await Promise.all([
+      $api('/bank-accounts', { params: { per_page: 200 } }),
+      $api('/venders', { params: { per_page: 200 } }),
+      $api('/chart-of-accounts', { params: { per_page: 200 } }),
+      $api(`/write-checks/${route.params.id}`),
+    ])
+    bankAccounts.value = (bankRes.data || []).map((b: any) => ({
+      title: `${b.bank_name} (**** ${String(b.account_number).slice(-4)})`,
+      value: b.id,
+      balance: parseFloat(b.opening_balance) || 0,
+    }))
+    payees.value = (vendorRes.data || []).map((v: any) => ({ title: v.name, value: v.id }))
+    expenseAccounts.value = (coaRes.data || []).map((c: any) => ({ title: `${c.code} - ${c.name}`, value: c.id }))
 
-    const checkId = route.params.id
-
-    // TODO: Replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 500))
-
-    // Mock data population
+    const data = checkRes.data ?? checkRes
     form.value = {
-      bank_account_id: 1,
-      payee_id: 101, // Acme Cloud
-      transaction_date: '2024-03-24',
-      check_date: '2024-03-25',
-      terms: 'Net 30',
-      amount: 1500.00,
-      amount_in_words: 'One thousand five hundred dollars and zero cents',
-      address: '123 Cloud Way\nSuite 4B\nSan Francisco, CA 94107',
-      check_number: '10045',
-      description: 'Q1 server infrastructure payments',
-
-      // Mocked splits matching amount
-      splits: [
-        { account_id: 1, amount: 1000.00, description: 'Core Hosting' },
-        { account_id: 1, amount: 500.00, description: 'CDN Allocation' },
-      ],
+      bank_account_id: data.bank_account_id,
+      payee_id: data.payee_id,
+      transaction_date: data.transaction_date,
+      check_date: data.check_date,
+      terms: data.terms ?? 'Net 30',
+      amount: data.amount,
+      amount_in_words: data.amount_in_words ?? '',
+      address: data.address ?? '',
+      check_number: data.check_number,
+      description: data.description ?? '',
+      splits: (data.items || []).map((i: any) => ({
+        account_id: i.chart_of_account_id,
+        amount: i.amount,
+        description: i.description ?? '',
+      })),
     }
+    if (form.value.splits.length === 0)
+      form.value.splits.push({ account_id: null, amount: null, description: '' })
   }
   catch (error) {
     console.error('Error fetching check data:', error)
@@ -157,16 +142,28 @@ const submitForm = async () => {
   if (valid) {
     loadingSubmit.value = true
     try {
-      // TODO: Replace with actual API call
-      console.log('Submitting updated written check:', form.value)
-
-      // Simulate API delay
-      await new Promise(resolve => setTimeout(resolve, 500))
-
+      await $api(`/write-checks/${route.params.id}`, {
+        method: 'PUT',
+        body: {
+          bank_account_id: form.value.bank_account_id,
+          payee_id: form.value.payee_id,
+          payee_type: 1,
+          date: form.value.check_date,
+          reference: form.value.check_number,
+          amount: form.value.amount,
+          description: form.value.description,
+          items: form.value.splits.map(s => ({
+            chart_of_account_id: s.account_id,
+            amount: s.amount,
+            description: s.description || '',
+          })),
+        },
+      })
       router.push(`/write-checks/${route.params.id}`)
     }
     catch (error) {
       console.error('Error updating check:', error)
+      alert('Failed to update check.')
     }
     finally {
       loadingSubmit.value = false
