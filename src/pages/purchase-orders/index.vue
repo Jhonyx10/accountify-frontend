@@ -46,15 +46,14 @@ const fetchPOs = async () => {
     loading.value = true
 
     const response = await $api('/purchase-orders', {
-      query: {
+      params: {
         page: page.value,
         per_page: itemsPerPage.value,
-        search: search.value,
+        search: search.value || undefined,
         status: selectedStatus.value && selectedStatus.value !== 'All' ? selectedStatus.value : undefined,
       },
     })
 
-    // Depending on Laravel resource formatting
     purchaseOrders.value = response.data || []
     totalItems.value = response.meta?.total || response.data?.length || 0
   }
@@ -75,10 +74,15 @@ const handleSearch = () => {
   fetchPOs()
 }
 
-const handleDelete = (id: number) => {
+const handleDelete = async (id: number) => {
   if (confirm('Are you sure you want to delete this purchase order?')) {
-    // TODO: Implement delete API call
-    console.log('Delete PO:', id)
+    try {
+      await $api(`/purchase-orders/${id}`, { method: 'DELETE' })
+      fetchPOs()
+    }
+    catch (error) {
+      console.error('Error deleting PO:', error)
+    }
   }
 }
 
@@ -184,7 +188,7 @@ const getStatusColor = (status: string) => {
         </template>
 
         <template #item.amount="{ item }">
-          <strong>₱{{ item.amount.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}</strong>
+          <strong>₱{{ (item.amount || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}</strong>
         </template>
 
         <template #item.status="{ item }">

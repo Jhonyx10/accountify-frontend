@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -19,7 +20,8 @@ const form = ref({
   order_number: '',
   bill_date: '',
   due_date: '',
-  status: 'Draft',
+  category_id: 1, // Default, assuming backend requires it
+  status: 0,
   notes: '',
 })
 
@@ -50,11 +52,18 @@ import { $api } from '@/utils/api'
 const vendors = ref<{ title: string, value: number }[]>([])
 const products = ref<{ title: string, value: number, price: number }[]>([])
 
-const statusOptions = ['Draft', 'Open', 'Paid', 'Cancelled']
-
 const fetchBillData = async () => {
   try {
     loadingForm.value = true
+
+    // Load dependencies parallel
+    const [venderRes, productRes] = await Promise.all([
+      $api('/venders', { params: { per_page: 100 } }),
+      $api('/products', { params: { per_page: 100 } }),
+    ])
+
+    vendors.value = venderRes.data.map((v: any) => ({ title: v.name, value: v.id }))
+    products.value = productRes.data.map((p: any) => ({ title: p.name, value: p.id, price: p.sale_price }))
 
     const billId = route.params.id
 
@@ -152,16 +161,26 @@ const submitForm = async () => {
     loadingSubmit.value = true
     try {
       const payload = {
-        ...form.value,
-        items: items.value,
-        subtotal: subtotal.value,
-        tax: totalTax.value,
-        total: grandTotal.value,
+        vender_id: form.value.vendor_id,
+        order_number: form.value.order_number,
+        bill_date: form.value.bill_date,
+        due_date: form.value.due_date,
+        category_id: form.value.category_id,
+        status: form.value.status,
+        items: items.value.map(i => ({
+          product_id: i.product_id,
+          description: i.description,
+          quantity: i.quantity,
+          price: i.price,
+          tax: i.tax_rate > 0 ? i.tax_rate : null,
+          discount: 0,
+        })),
       }
 
-      console.log('Submitting updated bill:', payload)
-
-      await new Promise(resolve => setTimeout(resolve, 800))
+      await $api(`/bills/${route.params.id}`, {
+        method: 'PUT',
+        body: payload,
+      })
 
       router.push(`/bills/${route.params.id}`)
     }
@@ -503,6 +522,8 @@ onMounted(() => {
                   v-model="form.status"
                   :items="statusOptions"
                   label="Update Status"
+                  item-title="title"
+                  item-value="value"
                   variant="outlined"
                   class="mb-6"
                 />

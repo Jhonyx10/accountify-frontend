@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { $api } from '@/utils/api'
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 
@@ -24,33 +25,32 @@ interface JournalLine {
 
 const loading = ref(true)
 
-const entry = ref({
-  journal_id: 'JE-0001',
-  date: '2024-03-24',
-  reference: 'INV-2024-001',
-  description: 'Manual adjustment for end of month closing entries and deferrals.',
-  status: 'Posted',
-  lines: [
-    { id: 1, account: '1000 - Cash', description: 'Adjustment to cash', debit: 500.00, credit: null },
-    { id: 2, account: '4000 - Sales Revenue', description: 'Reverse revenue', debit: null, credit: 500.00 },
-  ] as JournalLine[],
-})
+const entry = ref<any>(null)
+
+const totalDebit = ref(0)
+const totalCredit = ref(0)
 
 onMounted(async () => {
-  // Simulate API fetch
-  loading.value = true
-  await new Promise(resolve => setTimeout(resolve, 500))
-  loading.value = false
+  try {
+      loading.value = true
+      const response: any = await $api(`/journal-entries/${journalId}`)
+      entry.value = response.data || response;
+      if(entry.value && entry.value.items) {
+          totalDebit.value = entry.value.items.reduce((sum: number, line: any) => sum + (Number(line.debit) || 0), 0)
+          totalCredit.value = entry.value.items.reduce((sum: number, line: any) => sum + (Number(line.credit) || 0), 0)
+      }
+  } catch(e) {
+      console.error('Error fetching journal entry:', e)
+  } finally {
+      loading.value = false
+  }
 })
-
-const totalDebit = ref(500.00)
-const totalCredit = ref(500.00)
 </script>
 
 <template>
   <div>
     <div class="d-flex justify-space-between align-end mb-6">
-      <div>
+      <div v-if="entry">
         <h2 class="text-h4 font-weight-bold mb-1">
           Journal Entry: {{ entry.journal_id }}
         </h2>
@@ -135,7 +135,7 @@ const totalCredit = ref(500.00)
                 color="success"
                 size="small"
               >
-                {{ entry.status }}
+                Posted
               </VChip>
             </VCol>
             <VCol
@@ -192,24 +192,24 @@ const totalCredit = ref(500.00)
             </thead>
             <tbody>
               <tr
-                v-for="line in entry.lines"
+                v-for="line in entry.items"
                 :key="line.id"
               >
                 <td class="py-3 px-4 font-weight-medium">
-                  {{ line.account }}
+                  {{ line.chart_of_account ? (line.chart_of_account.code + ' - ' + line.chart_of_account.name) : 'Unknown' }}
                 </td>
                 <td class="py-3 px-4 text-medium-emphasis">
                   {{ line.description || '—' }}
                 </td>
                 <td class="py-3 px-4 text-right">
-                  <span v-if="line.debit">₱{{ line.debit.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}</span>
+                  <span v-if="Number(line.debit) > 0">₱{{ Number(line.debit).toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}</span>
                   <span
                     v-else
                     class="text-medium-emphasis"
                   >—</span>
                 </td>
                 <td class="py-3 px-4 text-right">
-                  <span v-if="line.credit">₱{{ line.credit.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}</span>
+                  <span v-if="Number(line.credit) > 0">₱{{ Number(line.credit).toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}</span>
                   <span
                     v-else
                     class="text-medium-emphasis"

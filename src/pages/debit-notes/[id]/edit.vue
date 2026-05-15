@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -30,32 +31,25 @@ const rules = {
   positiveNumber: (value: number) => value > 0 || 'Must be greater than zero.',
 }
 
-// Mock Options
-const vendors = [
-  { title: 'Acme Cloud Hosting', value: 101 },
-  { title: 'LexCorp Logistics', value: 102 },
-  { title: 'Central City Supplies', value: 103 },
-]
-
+const vendors = ref<{ title: string; value: number }[]>([])
 const statusOptions = ['Draft', 'Sent', 'Applied']
 
 const fetchDebitNoteData = async () => {
   try {
     loadingForm.value = true
-
-    const debitNoteId = route.params.id
-
-    // TODO: Replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 500))
-
-    // Mock data population
+    const [vendorRes, noteRes] = await Promise.all([
+      $api('/venders', { params: { per_page: 200 } }),
+      $api(`/debit-notes/${route.params.id}`),
+    ])
+    vendors.value = (vendorRes.data || []).map((v: any) => ({ title: v.name, value: v.id }))
+    const data = noteRes.data ?? noteRes
     form.value = {
-      vendor_id: 101, // Acme
-      date: '2024-03-24',
-      reference: 'DN-0001',
-      amount: 150.00,
-      status: 'Applied',
-      description: 'SLA downtime compensation. Deducted from next month invoice.',
+      vendor_id: data.vendor,
+      date: data.date,
+      reference: data.reference,
+      amount: data.amount,
+      status: data.status ?? 'Applied',
+      description: data.description ?? '',
     }
   }
   catch (error) {
@@ -72,16 +66,20 @@ const submitForm = async () => {
   if (valid) {
     loadingSubmit.value = true
     try {
-      // TODO: Replace with actual API call
-      console.log('Submitting updated debit note:', form.value)
-
-      // Simulate API delay
-      await new Promise(resolve => setTimeout(resolve, 500))
-
+      await $api(`/debit-notes/${route.params.id}`, {
+        method: 'PUT',
+        body: {
+          vendor: form.value.vendor_id,
+          date: form.value.date,
+          amount: form.value.amount,
+          description: form.value.description,
+        },
+      })
       router.push(`/debit-notes/${route.params.id}`)
     }
     catch (error) {
       console.error('Error updating debit note:', error)
+      alert('Failed to update debit note.')
     }
     finally {
       loadingSubmit.value = false
@@ -164,11 +162,13 @@ onMounted(() => {
                   cols="12"
                   md="6"
                 >
-                  <AppDateTimePicker
+                  <VTextField
                     v-model="form.reference"
                     label="Debit Note Number"
                     :rules="[rules.required]"
                     required
+                    prepend-inner-icon="tabler-hash"
+                    readonly
                   />
                 </VCol>
 

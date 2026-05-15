@@ -1,11 +1,11 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-
 import { $api } from '@/utils/api'
 
 definePage({
   meta: {
     title: 'Write Checks',
+    layout: 'default',
   },
 })
 
@@ -27,14 +27,9 @@ const search = ref('')
 const page = ref(1)
 const itemsPerPage = ref(10)
 const totalItems = ref(0)
-const selectedStatus = ref<string | null>(null)
 
-const statusOptions = ['All', 'Draft', 'Printed', 'Cleared', 'Voided']
-
-// Table headers
 const headers = [
-  { title: 'Transaction Date', key: 'transaction_date', sortable: true },
-  { title: 'Check Date', key: 'check_date', sortable: true },
+  { title: 'Date', key: 'check_date', sortable: true },
   { title: 'Check #', key: 'check_number', sortable: true },
   { title: 'Payee', key: 'payee', sortable: true },
   { title: 'Category', key: 'category', sortable: true },
@@ -44,22 +39,18 @@ const headers = [
   { title: 'Actions', key: 'actions', sortable: false },
 ]
 
-// Fetch checks
 const fetchWriteChecks = async () => {
   try {
     loading.value = true
-
     const response = await $api('/write-checks', {
-      query: {
+      params: {
         page: page.value,
         per_page: itemsPerPage.value,
-        search: search.value,
-        status: selectedStatus.value && selectedStatus.value !== 'All' ? selectedStatus.value : undefined,
+        search: search.value || undefined,
       },
     })
-
     writeChecks.value = response.data || []
-    totalItems.value = response.meta?.total || response.data?.length || 0
+    totalItems.value = response.meta?.total ?? writeChecks.value.length
   }
   catch (error) {
     console.error('Error fetching write checks:', error)
@@ -69,18 +60,24 @@ const fetchWriteChecks = async () => {
   }
 }
 
-onMounted(() => {
-  fetchWriteChecks()
-})
+onMounted(() => fetchWriteChecks())
 
 const handleSearch = () => {
   page.value = 1
   fetchWriteChecks()
 }
 
-const handleDelete = (id: number) => {
-  if (confirm('Are you sure you want to delete this check record?'))
-    console.log('Delete check:', id)
+const handleDelete = async (id: number) => {
+  if (!confirm('Are you sure you want to delete this check record?'))
+    return
+  try {
+    await $api(`/write-checks/${id}`, { method: 'DELETE' })
+    await fetchWriteChecks()
+  }
+  catch (error) {
+    console.error('Delete failed:', error)
+    alert('Failed to delete check record.')
+  }
 }
 
 const getStatusColor = (status: string) => {
@@ -90,7 +87,6 @@ const getStatusColor = (status: string) => {
     Voided: 'error',
     Draft: 'warning',
   }
-
   return map[status] || 'secondary'
 }
 </script>
@@ -122,28 +118,16 @@ const getStatusColor = (status: string) => {
         <VRow>
           <VCol
             cols="12"
-            md="4"
+            md="5"
           >
             <VTextField
               v-model="search"
               placeholder="Search check number or payee..."
               prepend-inner-icon="tabler-search"
               clearable
+              hide-details
               @keyup.enter="handleSearch"
               @click:clear="handleSearch"
-            />
-          </VCol>
-          <VCol
-            cols="12"
-            md="3"
-          >
-            <VSelect
-              v-model="selectedStatus"
-              :items="statusOptions"
-              label="Status"
-              placeholder="All Statuses"
-              clearable
-              @update:model-value="handleSearch"
             />
           </VCol>
           <VCol
@@ -153,7 +137,6 @@ const getStatusColor = (status: string) => {
             <VBtn
               color="primary"
               block
-              class="mt-1"
               @click="handleSearch"
             >
               Search
@@ -184,8 +167,12 @@ const getStatusColor = (status: string) => {
           </RouterLink>
         </template>
 
+        <template #item.payee="{ item }">
+          {{ item.payee || '—' }}
+        </template>
+
         <template #item.amount="{ item }">
-          <strong>₱{{ item.amount.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}</strong>
+          <strong>₱{{ Number(item.amount).toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}</strong>
         </template>
 
         <template #item.status="{ item }">
@@ -220,6 +207,14 @@ const getStatusColor = (status: string) => {
             color="error"
             @click="handleDelete(item.id)"
           />
+        </template>
+
+        <template #no-data>
+          <div class="text-center py-8 text-medium-emphasis">
+            No write checks found. <RouterLink to="/write-checks/create">
+              Write your first check.
+            </RouterLink>
+          </div>
         </template>
       </VDataTable>
     </VCard>

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -54,29 +55,27 @@ const fetchVendorData = async () => {
 
     const vendorId = route.params.id
 
-    // TODO: Replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 500))
+    const data = await $api(`/venders/${vendorId}`).then(res => res.data)
 
-    // Mock data population
     form.value = {
-      name: 'ABC Supplies',
-      contact: '+1 555-0100',
-      email: 'contact@abcsupplies.com',
-      tax_number: 'TAX-00123',
-      billing_name: 'ABC Supplies HQ',
-      billing_phone: '+1 555-0100',
-      billing_zip: '10001',
-      billing_address: '100 Warehouse Way',
-      billing_country: 'USA',
-      billing_state: 'NY',
-      billing_city: 'New York',
-      shipping_name: 'ABC Supplies Depot',
-      shipping_phone: '+1 555-0100',
-      shipping_zip: '07101',
-      shipping_address: '200 Supply Chain Rd',
-      shipping_country: 'USA',
-      shipping_state: 'NJ',
-      shipping_city: 'Newark',
+      name: data.name || '',
+      contact: data.contact || '',
+      email: data.email || '',
+      tax_number: data.tax_number || '',
+      billing_name: data.billing?.name || '',
+      billing_phone: data.billing?.phone || '',
+      billing_zip: data.billing?.zip || '',
+      billing_address: data.billing?.address || '',
+      billing_country: data.billing?.country || '',
+      billing_state: data.billing?.state || '',
+      billing_city: data.billing?.city || '',
+      shipping_name: data.shipping?.name || '',
+      shipping_phone: data.shipping?.phone || '',
+      shipping_zip: data.shipping?.zip || '',
+      shipping_address: data.shipping?.address || '',
+      shipping_country: data.shipping?.country || '',
+      shipping_state: data.shipping?.state || '',
+      shipping_city: data.shipping?.city || '',
     }
   }
   catch (error) {
@@ -93,11 +92,10 @@ const submitForm = async () => {
   if (valid) {
     loadingSubmit.value = true
     try {
-      // TODO: Replace with actual API call
-      console.log('Submitting updated vendor:', form.value, 'Vendor ID:', route.params.id)
-
-      // Simulate API delay
-      await new Promise(resolve => setTimeout(resolve, 500))
+      await $api(`/venders/${route.params.id}`, {
+        method: 'PUT',
+        body: form.value,
+      })
 
       // Navigate back to vendor details or list
       router.push(`/vendors/${route.params.id}`)

@@ -9,6 +9,7 @@ import authV2MaskDark from '@images/pages/misc-mask-dark.png'
 import authV2MaskLight from '@images/pages/misc-mask-light.png'
 import { VNodeRenderer } from '@layouts/components/VNodeRenderer'
 import { themeConfig } from '@themeConfig'
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -17,6 +18,8 @@ definePage({
   },
 })
 
+const router = useRouter()
+
 const form = ref({
   email: '',
   password: '',
@@ -24,6 +27,8 @@ const form = ref({
 })
 
 const isPasswordVisible = ref(false)
+const loading = ref(false)
+const errorMsg = ref('')
 
 const authThemeImg = useGenerateImageVariant(
   authV2LoginIllustrationLight,
@@ -33,6 +38,40 @@ const authThemeImg = useGenerateImageVariant(
   true)
 
 const authThemeMask = useGenerateImageVariant(authV2MaskLight, authV2MaskDark)
+
+const router = useRouter()
+const route = useRoute()
+const error = ref('')
+const isLoading = ref(false)
+
+const login = async () => {
+  try {
+    error.value = ''
+    isLoading.value = true
+    const res = await $api('/login', {
+      method: 'POST',
+      body: {
+        email: form.value.email,
+        password: form.value.password,
+      },
+    })
+    
+    if (res.token || res.access_token) {
+      useCookie('accessToken').value = res.token || res.access_token
+      useCookie('userData').value = res.user
+      
+      const to = route.query.to ? String(route.query.to) : '/'
+      router.push(to)
+    } else {
+      error.value = 'Failed to authenticate.'
+    }
+  } catch (err: any) {
+    console.error(err)
+    error.value = err.data?.message || err.message || 'Invalid email or password'
+  } finally {
+    isLoading.value = false
+  }
+}
 </script>
 
 <template>
@@ -94,7 +133,14 @@ const authThemeMask = useGenerateImageVariant(authV2MaskLight, authV2MaskDark)
           </p>
         </VCardText>
         <VCardText>
-          <VForm @submit.prevent="() => {}">
+          <VAlert
+            v-if="error"
+            type="error"
+            class="mb-4"
+          >
+            {{ error }}
+          </VAlert>
+          <VForm @submit.prevent="login">
             <VRow>
               <!-- email -->
               <VCol cols="12">
@@ -119,6 +165,18 @@ const authThemeMask = useGenerateImageVariant(authV2MaskLight, authV2MaskDark)
                   @click:append-inner="isPasswordVisible = !isPasswordVisible"
                 />
 
+                <!-- Error Message -->
+                <VAlert
+                  v-if="errorMsg"
+                  type="error"
+                  variant="tonal"
+                  class="mt-4"
+                  closable
+                  @click:close="errorMsg = ''"
+                >
+                  {{ errorMsg }}
+                </VAlert>
+
                 <div class="d-flex align-center flex-wrap justify-space-between my-6">
                   <VCheckbox
                     v-model="form.remember"
@@ -135,6 +193,8 @@ const authThemeMask = useGenerateImageVariant(authV2MaskLight, authV2MaskDark)
                 <VBtn
                   block
                   type="submit"
+                  :loading="isLoading"
+                  :disabled="isLoading"
                 >
                   Login
                 </VBtn>
