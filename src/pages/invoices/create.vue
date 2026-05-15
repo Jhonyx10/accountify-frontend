@@ -2,8 +2,7 @@
 import { $api } from '@/utils/api'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-
-const router = useRouter()
+import { useApi } from '@/composables/useApi'
 
 definePage({
     meta: {
@@ -12,7 +11,8 @@ definePage({
     },
 })
 
-// Form data state
+const router = useRouter()
+
 const form = ref({
     customer_id: null as number | null,
     issue_date: '',
@@ -133,7 +133,8 @@ const saveInvoice = async () => {
 </script>
 
 <template>
-  <VForm @submit.prevent="saveInvoice">
+  <div>
+    <!-- Page Header -->
     <div class="d-flex align-center justify-space-between mb-6">
       <div>
         <h2 class="text-h4 font-weight-bold mb-1">
@@ -143,206 +144,291 @@ const saveInvoice = async () => {
           Generate an invoice and choose a customer
         </p>
       </div>
-      <div class="d-flex gap-4">
-        <VBtn
-          variant="tonal"
-          color="secondary"
-          to="/invoices"
-        >
-          Cancel
-        </VBtn>
-        <VBtn
-          color="primary"
-          type="submit"
-        >
-          Save & Send
-        </VBtn>
-      </div>
+      <VBtn
+        color="secondary"
+        variant="tonal"
+        prepend-icon="tabler-arrow-left"
+        to="/invoices"
+      >
+        Back
+      </VBtn>
     </div>
 
-    <VRow>
+    <!-- Loading State -->
+    <VRow v-if="loadingData">
       <VCol
         cols="12"
-        md="8"
+        class="text-center py-12"
       >
-        <!-- Billing Details -->
-        <VCard
-          title="Billing Details"
-          class="mb-6"
-        >
-          <VCardText>
-            <VRow>
-              <VCol
-                cols="12"
-                md="6"
-              >
-                <VSelect
-                  v-model="form.customer_id"
-                  :items="customers"
-                  label="Customer"
-                  placeholder="Select a customer"
-                  required
-                />
-              </VCol>
+        <VProgressCircular
+          indeterminate
+          color="primary"
+        />
+        <p class="mt-4 text-medium-emphasis">
+          Loading form data...
+        </p>
+      </VCol>
+    </VRow>
 
-              <VCol
-                cols="12"
-                md="6"
-              >
-                <VSelect
-                  v-model="form.status"
-                  :items="['draft', 'sent', 'paid']"
-                  label="Status"
-                  required
-                />
-              </VCol>
-
-              <VCol
-                cols="12"
-                md="6"
-              >
-                <AppDateTimePicker
-                  v-model="form.issue_date"
-                  label="Issue Date"
-                  required
-                />
-              </VCol>
-              <VCol
-                cols="12"
-                md="6"
-              >
-                <AppDateTimePicker
-                  v-model="form.due_date"
-                  label="Due Date"
-                  required
-                />
-              </VCol>
-            </VRow>
-          </VCardText>
-        </VCard>
-
-        <!-- Product Details -->
-        <VCard title="Product Details">
-          <VCardText>
-            <div
-              v-for="(item, index) in items"
-              :key="item.id"
-              class="d-flex gap-4 align-start mb-4 bg-var-theme-background pa-4 rounded"
-            >
+    <VForm
+      v-else
+      ref="formRef"
+      @submit.prevent="submitForm"
+    >
+      <VRow>
+        <!-- Top Section: Customer & Dates -->
+        <VCol cols="12">
+          <VCard title="Invoice Details">
+            <VCardText>
               <VRow>
+                <VCol
+                  cols="12"
+                  md="6"
+                >
+                  <VSelect
+                    v-model="form.customer_id"
+                    :items="customers"
+                    label="Customer"
+                    placeholder="Select Customer"
+                    :rules="[rules.required]"
+                    required
+                  />
+                </VCol>
+                <VCol
+                  cols="12"
+                  md="6"
+                >
+                  <VSelect
+                    v-model="form.category_id"
+                    :items="categories"
+                    label="Category (Optional)"
+                    placeholder="Select Category"
+                  />
+                </VCol>
+
+                <VCol
+                  cols="12"
+                  md="4"
+                >
+                  <AppDateTimePicker
+                    v-model="form.issue_date"
+                    label="Issue Date"
+                    :rules="[rules.required]"
+                    required
+                  />
+                </VCol>
+                <VCol
+                  cols="12"
+                  md="4"
+                >
+                  <AppDateTimePicker
+                    v-model="form.due_date"
+                    label="Due Date"
+                    :rules="[rules.required]"
+                    required
+                  />
+                </VCol>
                 <VCol
                   cols="12"
                   md="4"
                 >
                   <VSelect
-                    v-model="item.product_id"
-                    :items="products"
-                    label="Item"
-                    placeholder="Select a product"
-                    @update:model-value="updateItemPrice(index)"
+                    v-model="form.status"
+                    :items="statuses"
+                    item-title="title"
+                    item-value="value"
+                    label="Status"
+                    :rules="[rules.required]"
+                    required
                   />
-                </VCol>
-                <VCol
-                  cols="12"
-                  md="2"
-                >
-                  <VTextField
-                    v-model.number="item.quantity"
-                    type="number"
-                    label="Qty"
-                    min="1"
-                    @input="updateItemTotal(index)"
-                  />
-                </VCol>
-                <VCol
-                  cols="12"
-                  md="3"
-                >
-                  <VTextField
-                    v-model.number="item.price"
-                    type="number"
-                    label="Price"
-                    prefix="₱"
-                    @input="updateItemTotal(index)"
-                  />
-                </VCol>
-                <VCol
-                  cols="12"
-                  md="2"
-                >
-                  <div class="text-caption mt-2">
-                    Total Amount
-                  </div>
-                  <div class="text-body-1 font-weight-bold">
-                    ₱{{ item.total.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
-                  </div>
-                </VCol>
-                <VCol
-                  cols="12"
-                  md="1"
-                  class="d-flex justify-end pt-4"
-                >
-                  <IconBtn
-                    color="error"
-                    :disabled="items.length === 1"
-                    @click="removeLineItem(index)"
-                  >
-                    <VIcon icon="tabler-trash" />
-                  </IconBtn>
                 </VCol>
               </VRow>
-            </div>
-            <VBtn
-              color="primary"
-              variant="tonal"
-              prepend-icon="tabler-plus"
-              class="mt-4"
-              @click="addLineItem"
-            >
-              Add Item
-            </VBtn>
-          </VCardText>
-        </VCard>
-      </VCol>
+            </VCardText>
+          </VCard>
+        </VCol>
 
-      <VCol
-        cols="12"
-        md="4"
-      >
-        <!-- Summary Box -->
-        <VCard title="Summary">
-          <VCardText>
-            <div class="d-flex justify-space-between mb-2">
-              <span class="text-medium-emphasis">Subtotal</span>
-              <span class="font-weight-medium">₱{{ subTotal.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}</span>
-            </div>
-            <div class="d-flex justify-space-between mb-4">
-              <span class="text-medium-emphasis">Tax</span>
-              <span class="font-weight-medium">₱{{ totalTax.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}</span>
-            </div>
-            <VDivider class="mb-4" />
-            <div class="d-flex justify-space-between align-center mb-6">
-              <span class="text-h6 font-weight-bold">Total</span>
-              <span class="text-h6 font-weight-bold text-primary">₱{{ grandTotal.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}</span>
-            </div>
-          </VCardText>
-        </VCard>
+        <!-- Line Items Section -->
+        <VCol cols="12">
+          <VCard title="Products & Services">
+            <VCardText>
+              <div
+                v-for="(item, index) in items"
+                :key="item.id"
+                class="d-flex flex-column mb-4 border rounded pa-4 bg-var-theme-background"
+              >
+                <div class="d-flex justify-space-between align-center mb-3">
+                  <span class="text-subtitle-1 font-weight-bold">Item #{{ index + 1 }}</span>
+                  <VBtn
+                    icon="tabler-trash"
+                    variant="text"
+                    color="error"
+                    size="small"
+                    :disabled="items.length === 1"
+                    @click="removeItem(index)"
+                  />
+                </div>
 
-        <!-- Internal Notes -->
-        <VCard
-          title="Internal Notes"
-          class="mt-6"
+                <VRow>
+                  <VCol
+                    cols="12"
+                    md="4"
+                  >
+                    <VSelect
+                      v-model="item.product_id"
+                      :items="products"
+                      label="Product/Service"
+                      @update:model-value="onProductChange(item)"
+                    />
+                  </VCol>
+
+                  <VCol
+                    cols="12"
+                    md="4"
+                  >
+                    <VTextField
+                      v-model="item.description"
+                      label="Description"
+                    />
+                  </VCol>
+
+                  <VCol
+                    cols="12"
+                    md="2"
+                  >
+                    <VTextField
+                      v-model.number="item.quantity"
+                      label="Qty"
+                      type="number"
+                      min="1"
+                    />
+                  </VCol>
+
+                  <VCol
+                    cols="12"
+                    md="2"
+                  >
+                    <VTextField
+                      v-model.number="item.price"
+                      label="Price"
+                      type="number"
+                      prefix="₱"
+                    />
+                  </VCol>
+
+                  <VCol
+                    cols="12"
+                    md="4"
+                  >
+                    <VSelect
+                      :model-value="item.tax_rate"
+                      :items="taxes"
+                      item-title="title"
+                      item-value="rate"
+                      label="Tax"
+                      @update:model-value="onTaxChange(item, $event)"
+                    />
+                  </VCol>
+
+                  <VCol
+                    cols="12"
+                    md="8"
+                    class="d-flex align-center justify-end"
+                  >
+                    <span class="text-h6 font-weight-bold">
+                      Line Total: ₱{{ ((item.quantity * item.price) * (1 + (item.tax_rate / 100))).toFixed(2) }}
+                    </span>
+                  </VCol>
+                </VRow>
+              </div>
+
+              <VBtn
+                color="primary"
+                variant="tonal"
+                prepend-icon="tabler-plus"
+                class="mt-2"
+                @click="addItem"
+              >
+                Add Another Item
+              </VBtn>
+            </VCardText>
+          </VCard>
+        </VCol>
+
+        <!-- Calculations & Notes -->
+        <VCol
+          cols="12"
+          md="6"
         >
-          <VCardText>
-            <VTextarea
-              v-model="form.notes"
-              label="Additional Notes (Optional)"
-              placeholder="These won't be shown to the customer"
-              rows="3"
-            />
-          </VCardText>
-        </VCard>
-      </VCol>
-    </VRow>
-  </VForm>
+          <VCard
+            title="Additional Notes"
+            class="h-100"
+          >
+            <VCardText>
+              <VTextarea
+                v-model="form.notes"
+                placeholder="Notes or terms and conditions for this invoice..."
+                rows="5"
+                hide-details
+              />
+            </VCardText>
+          </VCard>
+        </VCol>
+
+        <VCol
+          cols="12"
+          md="6"
+        >
+          <VCard class="h-100">
+            <VCardText class="pa-6">
+              <div class="d-flex justify-space-between mb-4">
+                <span class="text-body-1 font-weight-medium">Subtotal</span>
+                <span class="text-body-1 font-weight-bold">₱{{ subtotal.toFixed(2) }}</span>
+              </div>
+              <div class="d-flex justify-space-between mb-4 text-medium-emphasis">
+                <span class="text-body-2">Estimated Tax</span>
+                <span class="text-body-2">₱{{ totalTax.toFixed(2) }}</span>
+              </div>
+              <VDivider class="my-4" />
+              <div class="d-flex justify-space-between align-center">
+                <span class="text-h6 font-weight-bold">Grand Total</span>
+                <span class="text-h4 font-weight-bold text-primary">₱{{ grandTotal.toFixed(2) }}</span>
+              </div>
+            </VCardText>
+          </VCard>
+        </VCol>
+
+        <!-- Submit Button -->
+        <VCol
+          cols="12"
+          class="d-flex gap-4 mt-6"
+        >
+          <VBtn
+            type="submit"
+            color="primary"
+            size="large"
+            :loading="loading"
+          >
+            Save Invoice
+          </VBtn>
+          <VBtn
+            color="secondary"
+            variant="tonal"
+            size="large"
+            to="/invoices"
+          >
+            Cancel
+          </VBtn>
+        </VCol>
+      </VRow>
+    </VForm>
+
+    <!-- Snackbar -->
+    <VSnackbar
+      v-model="snackbar"
+      :color="snackbarColor"
+      :timeout="3000"
+    >
+      {{ snackbarText }}
+    </VSnackbar>
+  </div>
 </template>

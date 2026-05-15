@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useApi } from '@/composables/useApi'
 
 definePage({
   meta: {
@@ -11,7 +12,7 @@ interface CreditNote {
   id: number
   date: string
   reference: string
-  customer: string
+  customer_data?: { name: string }
   amount: number
   status: string
   description: string
@@ -196,8 +197,12 @@ const getStatusColor = (status: string) => {
           </RouterLink>
         </template>
 
+        <template #item.customer="{ item }">
+          {{ item.customer_data?.name || 'N/A' }}
+        </template>
+
         <template #item.amount="{ item }">
-          <strong>₱{{ item.amount.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}</strong>
+          <strong class="text-error">₱{{ Number(item.amount).toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}</strong>
         </template>
 
         <template #item.status="{ item }">

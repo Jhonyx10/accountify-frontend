@@ -13,10 +13,11 @@ definePage({
 const router = useRouter()
 
 const form = ref({
-  customer_id: null,
+  customer_id: null as number | null,
   issue_date: '',
   due_date: '',
-  status: 'Draft',
+  category_id: null as number | null,
+  status: 0,
   notes: '',
 })
 
@@ -26,19 +27,23 @@ interface LineItem {
   description: string
   quantity: number
   price: number
+  tax: string
   tax_rate: number
 }
 
 const items = ref<LineItem[]>([
-  { id: Date.now(), product_id: null, description: '', quantity: 1, price: 0, tax_rate: 0 },
+  { id: Date.now(), product_id: null, description: '', quantity: 1, price: 0, tax: '0', tax_rate: 0 },
 ])
 
 const loading = ref(false)
+const loadingData = ref(true)
 const formRef = ref()
+const snackbar = ref(false)
+const snackbarText = ref('')
+const snackbarColor = ref('success')
 
 const rules = {
-  required: (value: any) => !!value || 'Required.',
-  minQuantity: (value: number) => value > 0 || 'Must be greater than 0.',
+  required: (value: any) => !!value || value === 0 || 'Required.',
 }
 
 // API Data Refs
@@ -50,7 +55,64 @@ const taxes = ref([
     { title: 'Sales Tax (5%)', value: 5 },
 ])
 
-const statuses = ['Draft', 'Sent', 'Accepted', 'Declined']
+  try {
+    // Fetch customers
+    const { data: customerData } = await useApi('/customers?per_page=999').json()
+    if (customerData.value?.data) {
+      customers.value = customerData.value.data.map((c: any) => ({
+        title: c.name,
+        value: c.id,
+      }))
+    }
+
+    // Fetch products
+    const { data: productData } = await useApi('/products?per_page=999').json()
+    if (productData.value?.data) {
+      products.value = productData.value.data.map((p: any) => ({
+        title: p.name,
+        value: p.id,
+        price: parseFloat(p.sale_price || p.price || 0),
+      }))
+    }
+
+    // Fetch categories
+    const { data: categoryData } = await useApi('/product-categories?per_page=999').json()
+    if (categoryData.value?.data) {
+      categories.value = categoryData.value.data.map((c: any) => ({
+        title: c.name,
+        value: c.id,
+      }))
+    }
+
+    // Fetch taxes
+    const { data: taxData } = await useApi('/taxes?per_page=999').json()
+    if (taxData.value?.data) {
+      taxes.value = [
+        { title: 'No Tax (0%)', value: 0, rate: 0 },
+        ...taxData.value.data.map((t: any) => ({
+          title: `${t.name} (${t.rate}%)`,
+          value: t.id,
+          rate: parseFloat(t.rate),
+        })),
+      ]
+    }
+    else {
+      taxes.value = [
+        { title: 'No Tax (0%)', value: 0, rate: 0 },
+      ]
+    }
+  }
+  catch (err) {
+    console.error('Error fetching reference data:', err)
+  }
+  finally {
+    loadingData.value = false
+  }
+}
+
+onMounted(() => {
+  fetchReferenceData()
+})
 
 // Add/Remove Item
 const addItem = () => {
@@ -60,6 +122,7 @@ const addItem = () => {
     description: '',
     quantity: 1,
     price: 0,
+    tax: '0',
     tax_rate: 0,
   })
 }
@@ -75,6 +138,19 @@ const onProductChange = (item: LineItem) => {
   if (product) {
     item.price = product.price
     item.description = product.title
+  }
+}
+
+// Handle tax selection
+const onTaxChange = (item: LineItem, taxValue: number) => {
+  const tax = taxes.value.find(t => t.value === taxValue)
+  if (tax) {
+    item.tax = String(tax.rate)
+    item.tax_rate = tax.rate
+  }
+  else {
+    item.tax = '0'
+    item.tax_rate = 0
   }
 }
 
@@ -189,7 +265,24 @@ const submitForm = async () => {
       </VBtn>
     </div>
 
+    <!-- Loading State -->
+    <VRow v-if="loadingData">
+      <VCol
+        cols="12"
+        class="text-center py-12"
+      >
+        <VProgressCircular
+          indeterminate
+          color="primary"
+        />
+        <p class="mt-4 text-medium-emphasis">
+          Loading form data...
+        </p>
+      </VCol>
+    </VRow>
+
     <VForm
+      v-else
       ref="formRef"
       @submit.prevent="submitForm"
     >
@@ -217,9 +310,10 @@ const submitForm = async () => {
                   md="6"
                 >
                   <VSelect
-                    v-model="form.status"
-                    :items="statuses"
-                    label="Status"
+                    v-model="form.category_id"
+                    :items="categories"
+                    label="Category"
+                    placeholder="Select Category"
                     :rules="[rules.required]"
                     required
                   />
@@ -227,24 +321,36 @@ const submitForm = async () => {
 
                 <VCol
                   cols="12"
-                  md="6"
+                  md="4"
                 >
                   <AppDateTimePicker
                     v-model="form.issue_date"
                     label="Issue Date"
-
                     :rules="[rules.required]"
                     required
                   />
                 </VCol>
                 <VCol
                   cols="12"
-                  md="6"
+                  md="4"
                 >
                   <AppDateTimePicker
                     v-model="form.due_date"
                     label="Valid Until"
-
+                    :rules="[rules.required]"
+                    required
+                  />
+                </VCol>
+                <VCol
+                  cols="12"
+                  md="4"
+                >
+                  <VSelect
+                    v-model="form.status"
+                    :items="statuses"
+                    item-title="title"
+                    item-value="value"
+                    label="Status"
                     :rules="[rules.required]"
                     required
                   />
@@ -327,9 +433,12 @@ const submitForm = async () => {
                     md="4"
                   >
                     <VSelect
-                      v-model="item.tax_rate"
+                      :model-value="item.tax_rate"
                       :items="taxes"
+                      item-title="title"
+                      item-value="rate"
                       label="Tax"
+                      @update:model-value="onTaxChange(item, $event)"
                     />
                   </VCol>
 
@@ -425,5 +534,14 @@ const submitForm = async () => {
         </VCol>
       </VRow>
     </VForm>
+
+    <!-- Snackbar -->
+    <VSnackbar
+      v-model="snackbar"
+      :color="snackbarColor"
+      :timeout="3000"
+    >
+      {{ snackbarText }}
+    </VSnackbar>
   </div>
 </template>

@@ -2,6 +2,7 @@
 import { $api } from '@/utils/api'
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { useApi } from '@/composables/useApi'
 
 definePage({
     meta: {
@@ -20,6 +21,10 @@ const form = ref({
     status: 'Draft',
     description: '',
 })
+
+const customers = ref<any[]>([])
+const invoices = ref<any[]>([])
+const loadingData = ref(false)
 
 const loading = ref(false)
 const formRef = ref()
@@ -129,7 +134,23 @@ const submitForm = async () => {
                   cols="12"
                   md="6"
                 >
-                  <AppDateTimePicker
+                  <VSelect
+                    v-model="form.invoice"
+                    :items="invoices"
+                    label="Apply to Invoice"
+                    :rules="[rules.required]"
+                    :loading="loadingData"
+                    :disabled="!form.customer_id"
+                    required
+                    prepend-inner-icon="tabler-file-invoice"
+                  />
+                </VCol>
+
+                <VCol
+                  cols="12"
+                  md="6"
+                >
+                  <VTextField
                     v-model="form.reference"
                     label="Credit Note Number"
                     :rules="[rules.required]"
