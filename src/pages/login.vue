@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { useRouter } from 'vue-router'
+import { loginApi } from '@/utils/auth'
 import AuthProvider from '@/views/pages/authentication/AuthProvider.vue'
 import { useGenerateImageVariant } from '@core/composable/useGenerateImageVariant'
 import authV2LoginIllustrationBorderedDark from '@images/pages/auth-v2-login-illustration-bordered-dark.png'
@@ -22,6 +22,8 @@ definePage({
 })
 
 const router = useRouter()
+const userData = useCookie('userData')
+const accessToken = useCookie('accessToken')
 
 const form = ref({
   email: '',
@@ -30,8 +32,49 @@ const form = ref({
 })
 
 const isPasswordVisible = ref(false)
+const errors = ref<any>({})
 const loading = ref(false)
-const errorMsg = ref('')
+
+const login = async () => {
+  loading.value = true
+  errors.value = {}
+
+  try {
+    const response = await loginApi({
+      email: form.value.email,
+      password: form.value.password,
+    })
+
+    if (response.success) {
+      // Store token and user data
+      accessToken.value = response.access_token
+      userData.value = response.user
+
+      // Redirect based on backend-provided guard
+      if (response.guard === 'customer') {
+        await router.push('/dashboard')
+      } else {
+        await router.push('/dashboard')
+      }
+    }
+  }
+  catch (error: any) {
+    if (error.status === 422) {
+      errors.value = error._data.errors
+      console.log(error)
+    }
+    else if (error.status === 401 || error.status === 403) {
+      errors.value = { email: [error._data.message] }
+      console.log(error)
+    }
+    else {
+      errors.value = { email: ['An unexpected error occurred. Please try again.'] }
+    }
+  }
+  finally {
+    loading.value = false
+  }
+}
 
 const authThemeImg = useGenerateImageVariant(
   authV2LoginIllustrationLight,
@@ -122,37 +165,20 @@ const onLogin = async () => {
           </p>
         </VCardText>
         <VCardText>
-          <VAlert v-if="errorMessage" type="error" variant="tonal" closable class="mb-4"
-            @click:close="errorMessage = ''">
-            {{ errorMessage }}
-          </VAlert>
-
-          <VForm @submit.prevent="onLogin">
+          <VForm @submit.prevent="login">
             <VRow>
               <!-- email -->
               <VCol cols="12">
                 <VTextField v-model="form.email" autofocus label="Email or Username" type="email"
-                  placeholder="johndoe@email.com" />
+                  placeholder="johndoe@email.com" :error-messages="errors.email" />
               </VCol>
 
               <!-- password -->
               <VCol cols="12">
                 <VTextField v-model="form.password" label="Password" placeholder="············"
-                  :type="isPasswordVisible ? 'text' : 'password'" autocomplete="password"
+                  :type="isPasswordVisible ? 'text' : 'password'" autocomplete="current-password"
                   :append-inner-icon="isPasswordVisible ? 'tabler-eye-off' : 'tabler-eye'"
-                  @click:append-inner="isPasswordVisible = !isPasswordVisible" />
-
-                <!-- Error Message -->
-                <VAlert
-                  v-if="errorMsg"
-                  type="error"
-                  variant="tonal"
-                  class="mt-4"
-                  closable
-                  @click:close="errorMsg = ''"
-                >
-                  {{ errorMsg }}
-                </VAlert>
+                  @click:append-inner="isPasswordVisible = !isPasswordVisible" :error-messages="errors.password" />
 
                 <div class="d-flex align-center flex-wrap justify-space-between my-6">
                   <VCheckbox v-model="form.remember" label="Remember me" />
@@ -161,7 +187,7 @@ const onLogin = async () => {
                   </a>
                 </div>
 
-                <VBtn block type="submit" :loading="isLoading">
+                <VBtn block type="submit" :loading="loading">
                   Login
                 </VBtn>
 
@@ -183,9 +209,9 @@ const onLogin = async () => {
                 <span class="d-inline-block">
                   New on our platform?
                 </span>
-                <a class="text-primary ms-1 d-inline-block text-body-1" href="javascript:void(0)">
+                <router-link class="text-primary ms-1 d-inline-block text-body-1" to="/register">
                   Create an account
-                </a>
+                </router-link>
               </VCol>
 
               <VCol cols="12" class="d-flex align-center">

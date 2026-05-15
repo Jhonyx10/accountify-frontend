@@ -48,24 +48,20 @@ const headers = [
 const fetchCustomers = async () => {
   try {
     loading.value = true
-
-    const response = await $api('/customers', {
-      params: {
+    const response = await $api('/api/customers', {
+      query: {
         page: page.value,
         per_page: itemsPerPage.value,
         search: search.value,
       },
     })
 
-    // Handle different response structures (standard pagination or direct array)
-    if (response.data && Array.isArray(response.data)) {
-      customers.value = response.data
-      totalItems.value = response.total || response.data.length
-    }
-    else {
-      customers.value = response
-      totalItems.value = response.length
-    }
+    // Process addresses directly if provided by the resource inside nested objects
+    customers.value = response.data.map((c: any) => ({
+      ...c,
+      billing_address: c.billing?.address || ''
+    }))
+    totalItems.value = response.meta.total
   }
   catch (error) {
     console.error('Error fetching customers:', error)
@@ -89,35 +85,14 @@ const handleSearch = () => {
 }
 
 // Handle delete
-const deleteDialog = ref(false)
-const deletingId = ref<number | null>(null)
-const deleteLoading = ref(false)
-
-const confirmDelete = (id: number) => {
-  deletingId.value = id
-  deleteDialog.value = true
-}
-
-const handleDelete = async () => {
-  if (!deletingId.value) return
-  try {
-    deleteLoading.value = true
-    await $api(`/customers/${deletingId.value}`, { method: 'DELETE' })
-    snackbarText.value = 'Customer deleted successfully.'
-    snackbarColor.value = 'success'
-    snackbar.value = true
-    fetchCustomers()
-  }
-  catch (error) {
-    console.error('Error deleting customer:', error)
-    snackbarText.value = 'Failed to delete customer.'
-    snackbarColor.value = 'error'
-    snackbar.value = true
-  }
-  finally {
-    deleteLoading.value = false
-    deleteDialog.value = false
-    deletingId.value = null
+const handleDelete = async (id: number) => {
+  if (confirm('Are you sure you want to delete this customer?')) {
+    try {
+      await $api(`/api/customers/${id}`, { method: 'DELETE' })
+      fetchCustomers()
+    } catch (error) {
+      console.error('Delete customer error:', error)
+    }
   }
 }
 </script>
@@ -134,11 +109,7 @@ const handleDelete = async () => {
           Manage your customers
         </p>
       </div>
-      <VBtn
-        color="primary"
-        prepend-icon="tabler-plus"
-        to="/customers/create"
-      >
+      <VBtn color="primary" prepend-icon="tabler-plus" to="/customers/create">
         Add Customer
       </VBtn>
     </div>
@@ -147,28 +118,12 @@ const handleDelete = async () => {
     <VCard class="mb-6">
       <VCardText>
         <VRow>
-          <VCol
-            cols="12"
-            md="4"
-          >
-            <VTextField
-              v-model="search"
-              placeholder="Search customers..."
-              prepend-inner-icon="tabler-search"
-              clearable
-              @keyup.enter="handleSearch"
-              @click:clear="handleSearch"
-            />
+          <VCol cols="12" md="4">
+            <VTextField v-model="search" placeholder="Search customers..." prepend-inner-icon="tabler-search" clearable
+              @keyup.enter="handleSearch" @click:clear="handleSearch" />
           </VCol>
-          <VCol
-            cols="12"
-            md="2"
-          >
-            <VBtn
-              color="primary"
-              block
-              @click="handleSearch"
-            >
+          <VCol cols="12" md="2">
+            <VBtn color="primary" block @click="handleSearch">
               Search
             </VBtn>
           </VCol>
@@ -178,55 +133,13 @@ const handleDelete = async () => {
 
     <!-- Data Table -->
     <VCard>
-      <VDataTable
-        :headers="headers"
-        :items="customers"
-        :loading="loading"
-        :items-per-page="itemsPerPage"
-        :page="page"
-        :items-length="totalItems"
-        @update:page="page = $event; fetchCustomers()"
-        @update:items-per-page="itemsPerPage = $event; fetchCustomers()"
-      >
-        <!-- Status chip -->
-        <template #item.is_active="{ item }">
-          <VChip
-            :color="item.is_active ? 'success' : 'error'"
-            size="small"
-            label
-          >
-            {{ item.is_active ? 'Active' : 'Inactive' }}
-          </VChip>
-        </template>
-
-        <!-- Customer ID formatted -->
-        <template #item.customer_id="{ item }">
-          <span class="font-weight-medium">CUST-{{ String(item.customer_id).padStart(4, '0') }}</span>
-        </template>
-
-        <!-- Actions -->
+      <VDataTable :headers="headers" :items="customers" :loading="loading" :items-per-page="itemsPerPage" :page="page"
+        :items-length="totalItems" @update:page="page = $event; fetchCustomers()"
+        @update:items-per-page="itemsPerPage = $event; fetchCustomers()">
         <template #item.actions="{ item }">
-          <VBtn
-            icon="tabler-eye"
-            variant="text"
-            size="small"
-            color="info"
-            :to="`/customers/${item.id}`"
-          />
-          <VBtn
-            icon="tabler-edit"
-            variant="text"
-            size="small"
-            color="warning"
-            :to="`/customers/${item.id}/edit`"
-          />
-          <VBtn
-            icon="tabler-trash"
-            variant="text"
-            size="small"
-            color="error"
-            @click="confirmDelete(item.id)"
-          />
+          <VBtn icon="tabler-eye" variant="text" size="small" color="info" :to="`/customers/${item.id}`" />
+          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/customers/${item.id}/edit`" />
+          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="handleDelete(item.id)" />
         </template>
       </VDataTable>
     </VCard>

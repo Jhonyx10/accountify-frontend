@@ -91,6 +91,7 @@ declare module 'vue-router/auto-routes' {
     'purchase-orders-id-edit': RouteRecordInfo<'purchase-orders-id-edit', '/purchase-orders/:id/edit', { id: ParamValue<true> }, { id: ParamValue<false> }>,
     'purchase-orders-create': RouteRecordInfo<'purchase-orders-create', '/purchase-orders/create', Record<never, never>, Record<never, never>>,
     'referral-program': RouteRecordInfo<'referral-program', '/referral-program', Record<never, never>, Record<never, never>>,
+    'register': RouteRecordInfo<'register', '/register', Record<never, never>, Record<never, never>>,
     'reports-balance-sheet': RouteRecordInfo<'reports-balance-sheet', '/reports/balance-sheet', Record<never, never>, Record<never, never>>,
     'reports-customer-account-statement': RouteRecordInfo<'reports-customer-account-statement', '/reports/customer/account-statement', Record<never, never>, Record<never, never>>,
     'reports-customer-accounts-receivable': RouteRecordInfo<'reports-customer-accounts-receivable', '/reports/customer/accounts-receivable', Record<never, never>, Record<never, never>>,
