@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { $api } from '@/utils/api'
 
 const route = useRoute()
 const router = useRouter()
@@ -40,13 +41,19 @@ const form = ref({
 const loading = ref(true)
 const saving = ref(false)
 const formRef = ref()
+const serverErrors = ref<Record<string, string>>({})
+
+// Snackbar
+const snackbar = ref(false)
+const snackbarText = ref('')
+const snackbarColor = ref('success')
 
 const rules = {
   required: (value: any) => !!value || 'Required.',
   email: (value: string) => {
     if (!value)
       return true
-    const pattern = /^(([^<>()[\]\\.,;:\s@"]+(\.[^<>()[\]\\.,;:\s@"]+)*)|(".+"))@((\[\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\])|(([a-z\-0-9]+\.)+[a-z]{2,}))$/i
+    const pattern = /^(([^<>()[\]\\.,;:\s@"]+(\.[ ^<>()[\]\\.,;:\s@"]+)*)|(".+"))@((\[\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\])|(([a-z\-0-9]+\.)+[a-z]{2,}))$/i
 
     return pattern.test(value) || 'Invalid e-mail.'
   },
@@ -55,36 +62,43 @@ const rules = {
 const fetchCustomer = async (id: string) => {
   loading.value = true
   try {
-    setTimeout(() => {
-      form.value = {
-        name: 'Wayne Enterprises',
-        email: 'billing@wayne.com',
-        contact: '+1 555-0100',
-        tax_number: 'TAX-998877',
-        website: 'https://wayneenterprises.com',
-        currency: 'USD',
-        status: 'active',
-        billing_name: 'Wayne Enterprises Billing',
-        billing_phone: '+1 555-0100',
-        billing_zip: '10007',
-        billing_address: '1007 Mountain Drive',
-        billing_country: 'USA',
-        billing_state: 'NY',
-        billing_city: 'Gotham City',
-        shipping_name: 'Wayne Enterprises HQ',
-        shipping_phone: '+1 555-0100',
-        shipping_zip: '10007',
-        shipping_address: '1007 Mountain Drive',
-        shipping_country: 'USA',
-        shipping_state: 'NY',
-        shipping_city: 'Gotham City',
-        notes: 'Priority customer.',
-      }
-      loading.value = false
-    }, 500)
+    const response = await $api<any>(`/customers/${id}`)
+    const data = response.data ?? response
+    const billing = data.billing ?? {}
+    const shipping = data.shipping ?? {}
+
+    form.value = {
+      name: data.name ?? '',
+      email: data.email ?? '',
+      contact: data.contact ?? '',
+      tax_number: data.tax_number ?? '',
+      website: data.website ?? '',
+      currency: data.currency ?? 'PHP',
+      status: data.is_active ? 'active' : 'inactive',
+      billing_name: billing.name ?? '',
+      billing_phone: billing.phone ?? '',
+      billing_zip: billing.zip ?? '',
+      billing_address: billing.address ?? '',
+      billing_country: billing.country ?? '',
+      billing_state: billing.state ?? '',
+      billing_city: billing.city ?? '',
+      shipping_name: shipping.name ?? '',
+      shipping_phone: shipping.phone ?? '',
+      shipping_zip: shipping.zip ?? '',
+      shipping_address: shipping.address ?? '',
+      shipping_country: shipping.country ?? '',
+      shipping_state: shipping.state ?? '',
+      shipping_city: shipping.city ?? '',
+      notes: data.notes ?? '',
+    }
   }
   catch (error) {
     console.error('Error fetching customer:', error)
+    snackbarText.value = 'Failed to load customer data.'
+    snackbarColor.value = 'error'
+    snackbar.value = true
+  }
+  finally {
     loading.value = false
   }
 }
@@ -96,20 +110,56 @@ onMounted(() => {
 
 const submitForm = async () => {
   const { valid } = await formRef.value.validate()
+  if (!valid)
+    return
 
-  if (valid) {
-    saving.value = true
-    try {
-      console.log('Updating customer:', form.value)
-      await new Promise(resolve => setTimeout(resolve, 500))
-      router.push(`/customers/${route.params.id}`)
+  saving.value = true
+  serverErrors.value = {}
+  try {
+    await $api(`/customers/${route.params.id}`, {
+      method: 'PUT',
+      body: {
+        name: form.value.name,
+        email: form.value.email,
+        contact: form.value.contact,
+        tax_number: form.value.tax_number,
+        is_active: form.value.status === 'active' ? 1 : 0,
+        billing_name: form.value.billing_name,
+        billing_phone: form.value.billing_phone,
+        billing_zip: form.value.billing_zip,
+        billing_address: form.value.billing_address,
+        billing_country: form.value.billing_country,
+        billing_state: form.value.billing_state,
+        billing_city: form.value.billing_city,
+        shipping_name: form.value.shipping_name,
+        shipping_phone: form.value.shipping_phone,
+        shipping_zip: form.value.shipping_zip,
+        shipping_address: form.value.shipping_address,
+        shipping_country: form.value.shipping_country,
+        shipping_state: form.value.shipping_state,
+        shipping_city: form.value.shipping_city,
+      },
+    })
+    snackbarText.value = 'Customer updated successfully!'
+    snackbarColor.value = 'success'
+    snackbar.value = true
+    setTimeout(() => router.push(`/customers/${route.params.id}`), 1000)
+  }
+  catch (error: any) {
+    if (error?.data?.errors) {
+      serverErrors.value = Object.fromEntries(
+        Object.entries(error.data.errors).map(([k, v]) => [k, (v as string[])[0]]),
+      )
+      snackbarText.value = 'Please fix the errors and try again.'
     }
-    catch (error) {
-      console.error('Error updating customer:', error)
+    else {
+      snackbarText.value = 'Failed to update customer. Please try again.'
     }
-    finally {
-      saving.value = false
-    }
+    snackbarColor.value = 'error'
+    snackbar.value = true
+  }
+  finally {
+    saving.value = false
   }
 }
 
@@ -178,6 +228,7 @@ const copyBillingToShipping = () => {
                     v-model="form.name"
                     label="Company / Name"
                     :rules="[rules.required]"
+                    :error-messages="serverErrors.name"
                     required
                   />
                 </VCol>
@@ -189,6 +240,7 @@ const copyBillingToShipping = () => {
                     v-model="form.contact"
                     label="Contact Number"
                     :rules="[rules.required]"
+                    :error-messages="serverErrors.contact"
                     required
                   />
                 </VCol>
@@ -201,6 +253,7 @@ const copyBillingToShipping = () => {
                     label="Email"
                     type="email"
                     :rules="[rules.email]"
+                    :error-messages="serverErrors.email"
                   />
                 </VCol>
                 <VCol
@@ -346,7 +399,7 @@ const copyBillingToShipping = () => {
           md="6"
         >
           <VCard>
-            <VCardHeader class="d-flex justify-space-between align-center">
+            <VCardItem class="d-flex justify-space-between align-center">
               <VCardTitle>Shipping Address</VCardTitle>
               <VBtn
                 size="small"
@@ -356,7 +409,7 @@ const copyBillingToShipping = () => {
               >
                 Copy Billing
               </VBtn>
-            </VCardHeader>
+            </VCardItem>
             <VCardText>
               <VRow>
                 <VCol
@@ -447,5 +500,15 @@ const copyBillingToShipping = () => {
         </VCol>
       </VRow>
     </VForm>
+
+    <!-- Snackbar -->
+    <VSnackbar
+      v-model="snackbar"
+      :color="snackbarColor"
+      :timeout="3000"
+    >
+      {{ snackbarText }}
+    </VSnackbar>
   </div>
 </template>
+

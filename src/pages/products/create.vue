@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { ref, onMounted } from 'vue'
 import { useRouter } from 'vue-router'
 import CustomFieldsForm from '@/components/CustomFieldsForm.vue'
 
@@ -15,12 +15,12 @@ const router = useRouter()
 const form = ref({
   name: '',
   sku: '',
-  type: 'Product', // Default to Product
+  type: 'product',
   sale_price: null as number | null,
   purchase_price: null as number | null,
-  tax_rate: 0,
-  category: '',
-  unit: '',
+  tax_id: null as number | null,
+  category_id: null as number | null,
+  unit_id: null as number | null,
   description: '',
   custom_fields: {},
 })
@@ -33,17 +33,33 @@ const rules = {
   positiveNumber: (value: number) => value >= 0 || 'Must be 0 or greater.',
 }
 
-// Mock Options
-const itemTypes = ['Product', 'Service']
-const categories = ['Hardware', 'Software', 'Service', 'Hosting', 'Furniture', 'Other']
-const units = ['Piece', 'Hour', 'Month', 'Year', 'Box', 'Kg']
-
-const taxes = [
-  { title: 'No Tax (0%)', value: 0 },
-  { title: 'Sales Tax (5%)', value: 5 },
-  { title: 'VAT (10%)', value: 10 },
-  { title: 'GST (15%)', value: 15 },
+const itemTypes = [
+  { title: 'Product', value: 'product' },
+  { title: 'Service', value: 'service' }
 ]
+const categories = ref<{ title: string, value: number }[]>([])
+const units = ref<{ title: string, value: number }[]>([])
+const taxes = ref<{ title: string, value: number }[]>([])
+
+onMounted(async () => {
+  const [catRes, unitRes, taxRes] = await Promise.all([
+    useApi('/product-categories?per_page=100').get().json(),
+    useApi('/product-units?per_page=100').get().json(),
+    useApi('/taxes?per_page=100').get().json()
+  ])
+  
+  if (catRes.data.value?.data) {
+    categories.value = catRes.data.value.data.map((c: any) => ({ title: c.name, value: c.id }))
+  }
+  
+  if (unitRes.data.value?.data) {
+    units.value = unitRes.data.value.data.map((u: any) => ({ title: u.name, value: u.id }))
+  }
+  
+  if (taxRes.data.value?.data) {
+    taxes.value = taxRes.data.value.data.map((t: any) => ({ title: `${t.name} (${t.rate}%)`, value: t.id }))
+  }
+})
 
 const submitForm = async () => {
   const { valid } = await formRef.value.validate()
@@ -53,19 +69,24 @@ const submitForm = async () => {
     try {
       const payload = { ...form.value }
 
-      // If it's a service, perhaps clear out purchase_price logic depending on business rules,
-      // but we will keep it simple and just send what's in the form.
+      if (payload.type === 'service') {
+        payload.purchase_price = 0
+        payload.quantity = 0
+      }
 
-      // TODO: Replace with actual API call
-      console.log('Submitting new item:', payload)
+      const { data, error } = await useApi('/products').post(payload).json()
 
-      // Simulate API delay
-      await new Promise(resolve => setTimeout(resolve, 500))
+      if (error.value) {
+        const firstErrorKey = Object.keys(data.value?.errors || {})[0]
+        const firstErrorMsg = firstErrorKey ? data.value.errors[firstErrorKey][0] : 'Failed to create item'
+        throw new Error(firstErrorMsg)
+      }
 
       router.push('/products')
     }
     catch (error) {
       console.error('Error creating product/service:', error)
+      alert(error)
     }
     finally {
       loading.value = false
@@ -140,6 +161,8 @@ const submitForm = async () => {
                   <VSelect
                     v-model="form.type"
                     :items="itemTypes"
+                    item-title="title"
+                    item-value="value"
                     label="Item Type"
                     :rules="[rules.required]"
                     required
@@ -188,16 +211,18 @@ const submitForm = async () => {
                     prefix="₱"
                     min="0"
                     step="0.01"
-                    :disabled="form.type === 'Service'"
-                    :hint="form.type === 'Service' ? 'Not applicable for services' : ''"
+                    :disabled="form.type === 'service'"
+                    :hint="form.type === 'service' ? 'Not applicable for services' : ''"
                     persistent-hint
                   />
                 </VCol>
 
                 <VCol cols="12">
                   <VSelect
-                    v-model="form.tax_rate"
+                    v-model="form.tax_id"
                     :items="taxes"
+                    item-title="title"
+                    item-value="value"
                     label="Applicable Tax Rate"
                     :rules="[rules.required]"
                     required
@@ -226,8 +251,10 @@ const submitForm = async () => {
               <VRow>
                 <VCol cols="12">
                   <VSelect
-                    v-model="form.category"
+                    v-model="form.category_id"
                     :items="categories"
+                    item-title="title"
+                    item-value="value"
                     label="Category"
                     :rules="[rules.required]"
                     required
@@ -236,8 +263,10 @@ const submitForm = async () => {
 
                 <VCol cols="12">
                   <VSelect
-                    v-model="form.unit"
+                    v-model="form.unit_id"
                     :items="units"
+                    item-title="title"
+                    item-value="value"
                     label="Unit of Measurement"
                     :rules="[rules.required]"
                     required

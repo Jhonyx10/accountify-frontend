@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -9,12 +10,12 @@ definePage({
 
 interface Bill {
   id: number
-  bill_number: string
-  vendor: string
+  bill_id: string
+  vender?: { id: number; name: string }
   bill_date: string
   due_date: string
   amount: number
-  status: string
+  status: number
 }
 
 const bills = ref<Bill[]>([])
@@ -29,8 +30,8 @@ const statusOptions = ['All', 'Draft', 'Open', 'Partially Paid', 'Paid', 'Overdu
 
 // Table headers
 const headers = [
-  { title: 'Bill Number', key: 'bill_number', sortable: true },
-  { title: 'Vendor', key: 'vendor', sortable: true },
+  { title: 'Bill Number', key: 'bill_id', sortable: true },
+  { title: 'Vendor', key: 'vender.name', sortable: true },
   { title: 'Billed Date', key: 'bill_date', sortable: true },
   { title: 'Due Date', key: 'due_date', sortable: true },
   { title: 'Status', key: 'status', sortable: true },
@@ -43,54 +44,19 @@ const fetchBills = async () => {
   try {
     loading.value = true
 
-    // TODO: Replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 500))
-
-    // Mock data
-    let data = [
-      {
-        id: 1,
-        bill_number: 'BILL-0042',
-        vendor: 'Acme Cloud Hosting',
-        bill_date: '2024-03-01',
-        due_date: '2024-03-31',
-        amount: 3450.00,
-        status: 'Open',
+    const response = await $api('/bills', {
+      params: {
+        page: page.value,
+        per_page: itemsPerPage.value,
+        search: search.value,
+        // Optional status filter mapping
+        status: selectedStatus.value && selectedStatus.value !== 'All'
+          ? statusOptions.indexOf(selectedStatus.value as string) - 1
+          : undefined, // Status mapping assuming Draft=0, Open=1 etc, but we'll re-map it below properly
       },
-      {
-        id: 2,
-        bill_number: 'BILL-0043',
-        vendor: 'LexCorp Logistics',
-        bill_date: '2024-02-15',
-        due_date: '2024-03-15',
-        amount: 8200.50,
-        status: 'Overdue',
-      },
-      {
-        id: 3,
-        bill_number: 'BILL-0044',
-        vendor: 'Central City Supplies',
-        bill_date: '2024-03-20',
-        due_date: '2024-04-20',
-        amount: 540.00,
-        status: 'Draft',
-      },
-    ]
-
-    if (selectedStatus.value && selectedStatus.value !== 'All')
-      data = data.filter(b => b.status === selectedStatus.value)
-
-    if (search.value) {
-      const q = search.value.toLowerCase()
-
-      data = data.filter(b =>
-        b.bill_number.toLowerCase().includes(q)
-                || b.vendor.toLowerCase().includes(q),
-      )
-    }
-
-    bills.value = data
-    totalItems.value = data.length
+    })
+    bills.value = response.data
+    totalItems.value = response.meta.total
   }
   catch (error) {
     console.error('Error fetching bills:', error)
@@ -109,24 +75,40 @@ const handleSearch = () => {
   fetchBills()
 }
 
-const handleDelete = (id: number) => {
+const handleDelete = async (id: number) => {
   if (confirm('Are you sure you want to delete this bill?')) {
-    // TODO: Implement delete API call
-    console.log('Delete bill:', id)
+    try {
+      await $api(`/bills/${id}`, { method: 'DELETE' })
+      fetchBills()
+    }
+    catch (error) {
+      console.error('Error deleting bill:', error)
+    }
   }
 }
 
-const getStatusColor = (status: string) => {
-  const map: Record<string, string> = {
-    'Paid': 'success',
-    'Open': 'info',
-    'Partially Paid': 'primary',
-    'Draft': 'secondary',
-    'Overdue': 'error',
-    'Cancelled': 'warning',
+const getStatusColor = (statusValue: number) => {
+  const map: Record<number, string> = {
+    0: 'secondary', // Draft
+    1: 'info', // Open (Sent?)
+    2: 'primary', // Partially Paid
+    3: 'success', // Paid
+    4: 'error', // Overdue
+    5: 'warning', // Cancelled
   }
+  return map[statusValue] || 'secondary'
+}
 
-  return map[status] || 'secondary'
+const getStatusLabel = (statusValue: number) => {
+  const map: Record<number, string> = {
+    0: 'Draft',
+    1: 'Open',
+    2: 'Partially Paid',
+    3: 'Paid',
+    4: 'Overdue',
+    5: 'Cancelled',
+  }
+  return map[statusValue] || 'Draft'
 }
 </script>
 
@@ -210,12 +192,12 @@ const getStatusColor = (status: string) => {
         @update:page="page = $event; fetchBills()"
         @update:items-per-page="itemsPerPage = $event; fetchBills()"
       >
-        <template #item.bill_number="{ item }">
+        <template #item.bill_id="{ item }">
           <RouterLink
             :to="`/bills/${item.id}`"
             class="text-primary font-weight-medium text-decoration-none"
           >
-            {{ item.bill_number }}
+            BILL-{{ String(item.bill_id).padStart(4, '0') }}
           </RouterLink>
         </template>
 
@@ -224,7 +206,7 @@ const getStatusColor = (status: string) => {
         </template>
 
         <template #item.due_date="{ item }">
-          <span :class="{ 'text-error font-weight-bold': item.status === 'Overdue' }">
+          <span :class="{ 'text-error font-weight-bold': getStatusLabel(item.status) === 'Overdue' }">
             {{ item.due_date }}
           </span>
         </template>
@@ -235,7 +217,7 @@ const getStatusColor = (status: string) => {
             size="small"
             class="text-uppercase"
           >
-            {{ item.status }}
+            {{ getStatusLabel(item.status) }}
           </VChip>
         </template>
 

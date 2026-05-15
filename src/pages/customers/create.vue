@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { $api } from '@/utils/api'
 
 const router = useRouter()
 
@@ -14,6 +15,7 @@ definePage({
 const form = ref({
   name: '',
   email: '',
+  password: '',
   contact: '',
   tax_number: '',
   website: '',
@@ -38,35 +40,78 @@ const form = ref({
 
 const loading = ref(false)
 const formRef = ref()
+const serverErrors = ref<Record<string, string>>({})
+
+// Snackbar
+const snackbar = ref(false)
+const snackbarText = ref('')
+const snackbarColor = ref('success')
 
 const rules = {
   required: (value: any) => !!value || 'Required.',
   email: (value: string) => {
     if (!value)
       return true
-    const pattern = /^(([^<>()[\]\\.,;:\s@"]+(\.[^<>()[\]\\.,;:\s@"]+)*)|(".+"))@((\[\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\])|(([a-z\-0-9]+\.)+[a-z]{2,}))$/i
+    const pattern = /^(([^<>()[\]\\.,;:\s@"]+(\.[ ^<>()[\]\\.,;:\s@"]+)*)|(".+"))@((\[\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\])|(([a-z\-0-9]+\.)+[a-z]{2,}))$/i
 
     return pattern.test(value) || 'Invalid e-mail.'
   },
+  minLength: (min: number) => (value: string) => (value && value.length >= min) || `Minimum ${min} characters.`,
 }
 
 const submitForm = async () => {
   const { valid } = await formRef.value.validate()
+  if (!valid)
+    return
 
-  if (valid) {
-    loading.value = true
-    try {
-      // Mock API call
-      console.log('Submitting customer:', form.value)
-      await new Promise(resolve => setTimeout(resolve, 500))
-      router.push('/customers')
+  loading.value = true
+  serverErrors.value = {}
+  try {
+    await $api('/customers', {
+      method: 'POST',
+      body: {
+        name: form.value.name,
+        email: form.value.email,
+        password: form.value.password,
+        contact: form.value.contact,
+        tax_number: form.value.tax_number,
+        is_active: form.value.status === 'active' ? 1 : 0,
+        billing_name: form.value.billing_name,
+        billing_phone: form.value.billing_phone,
+        billing_zip: form.value.billing_zip,
+        billing_address: form.value.billing_address,
+        billing_country: form.value.billing_country,
+        billing_state: form.value.billing_state,
+        billing_city: form.value.billing_city,
+        shipping_name: form.value.shipping_name,
+        shipping_phone: form.value.shipping_phone,
+        shipping_zip: form.value.shipping_zip,
+        shipping_address: form.value.shipping_address,
+        shipping_country: form.value.shipping_country,
+        shipping_state: form.value.shipping_state,
+        shipping_city: form.value.shipping_city,
+      },
+    })
+    snackbarText.value = 'Customer created successfully!'
+    snackbarColor.value = 'success'
+    snackbar.value = true
+    setTimeout(() => router.push('/customers'), 1000)
+  }
+  catch (error: any) {
+    if (error?.data?.errors) {
+      serverErrors.value = Object.fromEntries(
+        Object.entries(error.data.errors).map(([k, v]) => [k, (v as string[])[0]]),
+      )
+      snackbarText.value = 'Please fix the errors and try again.'
     }
-    catch (error) {
-      console.error('Error creating customer:', error)
+    else {
+      snackbarText.value = 'Failed to create customer. Please try again.'
     }
-    finally {
-      loading.value = false
-    }
+    snackbarColor.value = 'error'
+    snackbar.value = true
+  }
+  finally {
+    loading.value = false
   }
 }
 
@@ -123,6 +168,7 @@ const copyBillingToShipping = () => {
                     v-model="form.name"
                     label="Company / Name"
                     :rules="[rules.required]"
+                    :error-messages="serverErrors.name"
                     required
                   />
                 </VCol>
@@ -134,6 +180,7 @@ const copyBillingToShipping = () => {
                     v-model="form.contact"
                     label="Contact Number"
                     :rules="[rules.required]"
+                    :error-messages="serverErrors.contact"
                     required
                   />
                 </VCol>
@@ -145,7 +192,22 @@ const copyBillingToShipping = () => {
                     v-model="form.email"
                     label="Email"
                     type="email"
-                    :rules="[rules.email]"
+                    :rules="[rules.required, rules.email]"
+                    :error-messages="serverErrors.email"
+                    required
+                  />
+                </VCol>
+                <VCol
+                  cols="12"
+                  md="4"
+                >
+                  <VTextField
+                    v-model="form.password"
+                    label="Password"
+                    type="password"
+                    :rules="[rules.required, rules.minLength(6)]"
+                    :error-messages="serverErrors.password"
+                    required
                   />
                 </VCol>
                 <VCol

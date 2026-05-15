@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -19,7 +20,8 @@ const form = ref({
   order_number: '',
   bill_date: '',
   due_date: '',
-  status: 'Draft',
+  category_id: 1, // Default, assuming backend requires it
+  status: 0,
   notes: '',
 })
 
@@ -44,48 +46,67 @@ const rules = {
   quantity: (value: number) => value > 0 || 'Must be > 0.',
 }
 
-// Mocks
-const vendors = [
-  { title: 'Acme Cloud Hosting', value: 101 },
-  { title: 'LexCorp Logistics', value: 102 },
-  { title: 'Central City Supplies', value: 103 },
-]
+import { $api } from '@/utils/api'
 
-const products = [
-  { title: 'Server Rack 42U', value: 1, price: 1200.00 },
-  { title: 'Freight Shipping (Intl)', value: 2, price: 450.00 },
-  { title: 'Office Paper (Ream)', value: 3, price: 5.50 },
-  { title: 'Consulting Retainer (Tier 1)', value: 4, price: 5000.00 },
-]
-
-const statusOptions = ['Draft', 'Open', 'Paid', 'Cancelled']
+// Mocks remain only for status
+const vendors = ref<{ title: string, value: number }[]>([])
+const products = ref<{ title: string, value: number, price: number }[]>([])
 
 const fetchBillData = async () => {
   try {
     loadingForm.value = true
 
+    // Load dependencies parallel
+    const [venderRes, productRes] = await Promise.all([
+      $api('/venders', { params: { per_page: 100 } }),
+      $api('/products', { params: { per_page: 100 } }),
+    ])
+
+    vendors.value = venderRes.data.map((v: any) => ({ title: v.name, value: v.id }))
+    products.value = productRes.data.map((p: any) => ({ title: p.name, value: p.id, price: p.sale_price }))
+
     const billId = route.params.id
 
-    // Simulate API delay
-    await new Promise(resolve => setTimeout(resolve, 600))
+    const [vendorsRes, productsRes] = await Promise.all([
+      $api('/venders?per_page=100'),
+      $api('/products?per_page=100')
+    ])
 
-    form.value = {
-      vendor_id: 101,
-      bill_number: 'BILL-0042',
-      order_number: 'PO-99120',
-      bill_date: '2024-03-01',
-      due_date: '2024-03-31',
-      status: 'Open',
-      notes: 'Monthly enterprise tier hosting including dedicated database cluster.',
+    vendors.value = (vendorsRes.data || []).map((v: any) => ({ title: v.name, value: v.id }))
+    products.value = (productsRes.data || []).map((p: any) => ({ title: p.name, value: p.id, price: Number(p.purchase_price) || 0 }))
+
+    try {
+      const billRes = await $api(`/bills/${billId}`)
+      const bill = billRes.data
+      
+      form.value = {
+        vendor_id: bill.vender_id || null,
+        bill_number: bill.bill_number || '',
+        order_number: bill.order_number || '',
+        bill_date: bill.bill_date ? bill.bill_date.split('T')[0] : '',
+        due_date: bill.due_date ? bill.due_date.split('T')[0] : '',
+        status: ['Draft', 'Open', 'Paid', 'Cancelled'][bill.status || 0] || 'Draft',
+        notes: bill.notes || '',
+      }
+
+      if (bill.products && bill.products.length > 0) {
+        items.value = bill.products.map((p: any) => ({
+          id: p.id || Date.now() + Math.random(),
+          product_id: p.product_id,
+          description: p.description || '',
+          quantity: Number(p.quantity) || 1,
+          price: Number(p.price) || 0,
+          tax_rate: Number(p.tax) || 0,
+        }))
+      } else {
+        items.value = [ { id: Date.now(), product_id: null, description: '', quantity: 1, price: 0, tax_rate: 0 } ]
+      }
+    } catch(e) {
+      console.error('Failed to load bill, using defaults', e)
     }
-
-    items.value = [
-      { id: 1, product_id: null, description: 'Enterprise Server Plan', quantity: 1, price: 3000.00, tax_rate: 8.0 },
-      { id: 2, product_id: null, description: 'DDoS Protection Add-on', quantity: 1, price: 200.00, tax_rate: 5.0 },
-    ]
   }
   catch (error) {
-    console.error('Error fetching bill data:', error)
+    console.error('Error fetching data:', error)
   }
   finally {
     loadingForm.value = false
@@ -110,7 +131,7 @@ const removeItem = (index: number) => {
 }
 
 const onProductChange = (item: LineItem) => {
-  const prod = products.find(p => p.value === item.product_id)
+  const prod = products.value.find(p => p.value === item.product_id)
   if (prod) {
     if (!item.description)
       item.description = prod.title
@@ -140,16 +161,26 @@ const submitForm = async () => {
     loadingSubmit.value = true
     try {
       const payload = {
-        ...form.value,
-        items: items.value,
-        subtotal: subtotal.value,
-        tax: totalTax.value,
-        total: grandTotal.value,
+        vender_id: form.value.vendor_id,
+        order_number: form.value.order_number,
+        bill_date: form.value.bill_date,
+        due_date: form.value.due_date,
+        category_id: form.value.category_id,
+        status: form.value.status,
+        items: items.value.map(i => ({
+          product_id: i.product_id,
+          description: i.description,
+          quantity: i.quantity,
+          price: i.price,
+          tax: i.tax_rate > 0 ? i.tax_rate : null,
+          discount: 0,
+        })),
       }
 
-      console.log('Submitting updated bill:', payload)
-
-      await new Promise(resolve => setTimeout(resolve, 800))
+      await $api(`/bills/${route.params.id}`, {
+        method: 'PUT',
+        body: payload,
+      })
 
       router.push(`/bills/${route.params.id}`)
     }
@@ -491,6 +522,8 @@ onMounted(() => {
                   v-model="form.status"
                   :items="statusOptions"
                   label="Update Status"
+                  item-title="title"
+                  item-value="value"
                   variant="outlined"
                   class="mb-6"
                 />

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { $api } from '@/utils/api'
 import { onMounted, ref } from 'vue'
 
 definePage({
@@ -12,21 +13,29 @@ interface Account {
   id: number
   code: string
   name: string
-  type: string
-  sub_type: string
+  type: number | string
+  sub_type: number | string
+  parent: number | null
   description: string
   is_enabled: boolean
   balance: number
+  account_type?: any
+  account_sub_type?: any
+  parent_account?: any
 }
 
 // State
 const accounts = ref<Account[]>([])
+const allAccounts = ref<Account[]>([]) // for parent dropdown
 const loading = ref(true)
 const search = ref('')
 const page = ref(1)
 const itemsPerPage = ref(10)
 const totalItems = ref(0)
-const selectedType = ref<string | null>(null)
+const selectedType = ref<number | null>(null)
+
+const accountTypes = ref<any[]>([])
+const typeSubTypes = ref<Record<number, any[]>>({})
 
 // Dialog State
 const isDialogVisible = ref(false)
@@ -38,24 +47,14 @@ const defaultForm = {
   id: null as number | null,
   code: '',
   name: '',
-  type: 'Asset',
-  sub_type: '',
+  type: null as number | null,
+  sub_type: null as number | null,
+  parent: null as number | null,
   description: '',
   is_enabled: true,
 }
 
 const form = ref({ ...defaultForm })
-
-// Constants
-const accountTypes = ['Asset', 'Liability', 'Equity', 'Income', 'Expense']
-
-const typeSubTypes: Record<string, string[]> = {
-  Asset: ['Current Asset', 'Fixed Asset', 'Non-Current Asset', 'Bank', 'Cash', 'Inventory'],
-  Liability: ['Current Liability', 'Non-Current Liability', 'Credit Card'],
-  Equity: ['Owner\'s Equity', 'Retained Earnings'],
-  Income: ['Operating Income', 'Non-Operating Income'],
-  Expense: ['Operating Expense', 'Cost of Goods Sold', 'Non-Operating Expense'],
-}
 
 const headers = [
   { title: 'Code', key: 'code', sortable: true },
@@ -71,38 +70,47 @@ const rules = {
   required: (value: any) => !!value || 'Required.',
 }
 
-// Fetch Logic
+const fetchTypes = async () => {
+    try {
+        const response: any = await $api('/chart-of-account-types', { params: { per_page: -1 } })
+        let data = response.data || response;
+        accountTypes.value = data;
+        let subTypesMap: any = {};
+        data.forEach((t: any) => {
+            subTypesMap[t.id] = t.sub_types || [];
+        });
+        typeSubTypes.value = subTypesMap;
+    } catch(e) {
+        console.error('Error fetching types:', e)
+    }
+}
+
+const fetchAllAccounts = async () => {
+    try {
+        const response: any = await $api('/chart-of-accounts', { params: { per_page: -1 } })
+        allAccounts.value = response.data || response;
+    } catch(e) {}
+}
+
 const fetchAccounts = async () => {
   try {
     loading.value = true
 
-    // TODO: Replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 500))
-
-    let data: Account[] = [
-      { id: 1, code: '1000', name: 'Cash', type: 'Asset', sub_type: 'Bank', description: 'Main cash account', is_enabled: true, balance: 14500.00 },
-      { id: 2, code: '1200', name: 'Accounts Receivable', type: 'Asset', sub_type: 'Current Asset', description: 'Unpaid customer invoices', is_enabled: true, balance: 5200.50 },
-      { id: 3, code: '2000', name: 'Accounts Payable', type: 'Liability', sub_type: 'Current Liability', description: 'Unpaid vendor bills', is_enabled: true, balance: 1250.00 },
-      { id: 4, code: '3000', name: 'Owner\'s Equity', type: 'Equity', sub_type: 'Owner\'s Equity', description: 'Initial investment', is_enabled: true, balance: 10000.00 },
-      { id: 5, code: '4000', name: 'Sales Revenue', type: 'Income', sub_type: 'Operating Income', description: 'Revenue from main services', is_enabled: true, balance: 8450.50 },
-      { id: 6, code: '6000', name: 'Rent Expense', type: 'Expense', sub_type: 'Operating Expense', description: 'Office rent', is_enabled: true, balance: 0.00 },
-      { id: 7, code: '6010', name: 'Utilities', type: 'Expense', sub_type: 'Operating Expense', description: 'Electricity and internet', is_enabled: false, balance: 0.00 },
-    ]
-
-    if (selectedType.value && selectedType.value !== 'All')
-      data = data.filter(a => a.type === selectedType.value)
-
-    if (search.value) {
-      const q = search.value.toLowerCase()
-
-      data = data.filter(a =>
-        a.name.toLowerCase().includes(q)
-                || a.code.toLowerCase().includes(q),
-      )
+    const params: any = {
+        page: page.value,
+        per_page: itemsPerPage.value,
+        search: search.value,
+    }
+    
+    if (selectedType.value) {
+        params.type = selectedType.value;
     }
 
+    const response: any = await $api('/chart-of-accounts', { params })
+
+    let data = response.data || response;
     accounts.value = data
-    totalItems.value = data.length
+    totalItems.value = response.meta ? response.meta.total : data.length
   }
   catch (error) {
     console.error('Error fetching accounts:', error)
@@ -113,6 +121,8 @@ const fetchAccounts = async () => {
 }
 
 onMounted(() => {
+  fetchTypes()
+  fetchAllAccounts()
   fetchAccounts()
 })
 
@@ -129,10 +139,11 @@ const openDialog = (account?: Account) => {
       id: account.id,
       code: account.code,
       name: account.name,
-      type: account.type,
-      sub_type: account.sub_type,
+      type: account.type as number,
+      sub_type: account.sub_type as number,
+      parent: account.parent,
       description: account.description,
-      is_enabled: account.is_enabled,
+      is_enabled: !!account.is_enabled,
     }
   }
   else {
@@ -154,11 +165,19 @@ const submitForm = async () => {
   if (valid) {
     loadingSubmit.value = true
     try {
-      // TODO: Replace with actual API call
-      console.log(isEditing.value ? 'Updating account:' : 'Creating account:', form.value)
-      await new Promise(resolve => setTimeout(resolve, 500))
+      const payload = {
+          ...form.value,
+          is_enabled: form.value.is_enabled ? 1 : 0
+      };
+
+      if (isEditing.value) {
+          await $api(`/chart-of-accounts/${form.value.id}`, { method: 'PUT', body: payload });
+      } else {
+          await $api('/chart-of-accounts', { method: 'POST', body: payload });
+      }
 
       fetchAccounts()
+      fetchAllAccounts()
       closeDialog()
     }
     catch (error) {
@@ -170,26 +189,31 @@ const submitForm = async () => {
   }
 }
 
-const handleDelete = (id: number) => {
-  if (confirm('Are you sure you want to delete this account? It cannot be deleted if transactions are associated with it.'))
-    console.log('Delete account:', id)
+const handleDelete = async (id: number) => {
+  if (confirm('Are you sure you want to delete this account? It cannot be deleted if transactions are associated with it.')) {
+      try {
+        await $api(`/chart-of-accounts/${id}`, { method: 'DELETE' });
+        fetchAccounts()
+        fetchAllAccounts()
+      } catch (e: any) {
+          alert(e.response?.data?.message || 'Error deleting account');
+      }
+  }
 }
 
-const getTypeColor = (type: string) => {
-  const map: Record<string, string> = {
-    Asset: 'info',
-    Liability: 'warning',
-    Equity: 'primary',
-    Income: 'success',
-    Expense: 'error',
-  }
-
-  return map[type] || 'secondary'
+const getTypeColor = (typeName: string) => {
+  if(!typeName) return 'secondary';
+  const t = typeName.toLowerCase();
+  if (t.includes('asset')) return 'info';
+  if (t.includes('liabilit')) return 'warning';
+  if (t.includes('equity')) return 'primary';
+  if (t.includes('income') || t.includes('revenue')) return 'success';
+  if (t.includes('expense') || t.includes('cost')) return 'error';
+  return 'secondary';
 }
 
 const handleTypeChange = () => {
-  // Reset subtype when type changes
-  form.value.sub_type = ''
+  form.value.sub_type = null
 }
 </script>
 
@@ -237,7 +261,9 @@ const handleTypeChange = () => {
           >
             <VSelect
               v-model="selectedType"
-              :items="['All', ...accountTypes]"
+              :items="accountTypes"
+              item-title="name"
+              item-value="id"
               label="Account Type"
               placeholder="All Types"
               clearable
@@ -278,7 +304,10 @@ const handleTypeChange = () => {
         </template>
 
         <template #item.name="{ item }">
-          <span class="font-weight-medium">{{ item.name }}</span>
+          <span class="font-weight-medium">
+             <span v-if="item.parent_account" class="text-medium-emphasis mr-1">{{ item.parent_account.name }} &raquo;</span>
+             {{ item.name }}
+          </span>
           <div
             v-if="item.description"
             class="text-caption text-medium-emphasis"
@@ -289,16 +318,16 @@ const handleTypeChange = () => {
 
         <template #item.type="{ item }">
           <VChip
-            :color="getTypeColor(item.type)"
+            :color="getTypeColor(item.account_type?.name)"
             size="small"
             variant="tonal"
           >
-            {{ item.type }}
+            {{ item.account_type?.name || 'Unknown' }}
           </VChip>
         </template>
 
         <template #item.sub_type="{ item }">
-          <span class="text-caption">{{ item.sub_type }}</span>
+          <span class="text-caption">{{ item.account_sub_type?.name || 'Unknown' }}</span>
         </template>
 
         <template #item.balance="{ item }">
@@ -386,6 +415,8 @@ const handleTypeChange = () => {
                 <VSelect
                   v-model="form.type"
                   :items="accountTypes"
+                  item-title="name"
+                  item-value="id"
                   label="Account Type"
                   :rules="[rules.required]"
                   @update:model-value="handleTypeChange"
@@ -397,12 +428,33 @@ const handleTypeChange = () => {
               >
                 <VSelect
                   v-model="form.sub_type"
-                  :items="typeSubTypes[form.type] || []"
+                  :items="form.type ? typeSubTypes[form.type as number] || [] : []"
+                  item-title="name"
+                  item-value="id"
                   label="Sub Type"
                   :rules="[rules.required]"
                   :disabled="!form.type"
                   placeholder="Select Sub Type"
                 />
+              </VCol>
+
+              <VCol cols="12">
+                <VSelect
+                    v-model="form.parent"
+                    :items="allAccounts.filter(a => a.id !== form.id)"
+                    item-title="name"
+                    item-value="id"
+                    label="Parent Account"
+                    placeholder="Select Parent Account (Optional)"
+                    clearable
+                >
+                    <template #selection="{ item }">
+                        <span>{{ item.raw.code }} - {{ item.raw.name }}</span>
+                    </template>
+                    <template #item="{ props, item }">
+                        <VListItem v-bind="props" :title="`${item.raw.code} - ${item.raw.name}`" />
+                    </template>
+                </VSelect>
               </VCol>
 
               <VCol cols="12">
