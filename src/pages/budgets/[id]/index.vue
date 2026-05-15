@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -25,40 +26,36 @@ const budget = ref({
   expense_data: {} as Record<number, number[]>,
 })
 
-// Mock Categories
-const incomeCategories = [
-  { title: 'Sales Revenue', value: 1 },
-  { title: 'Service Revenue', value: 2 },
-  { title: 'Interest Income', value: 3 },
-]
+// Categories from API
+const apiCategories = ref<Record<number, any>>({})
 
-const expenseCategories = [
-  { title: 'Rent Expense', value: 4 },
-  { title: 'Utilities', value: 5 },
-  { title: 'Payroll', value: 6 },
-  { title: 'Marketing', value: 7 },
-]
+const incomeCategories = computed(() => {
+  return Object.values(apiCategories.value)
+    .filter((c: any) => c.type === 'Income')
+    .map((c: any) => ({ title: c.name, value: c.id }))
+})
+
+const expenseCategories = computed(() => {
+  return Object.values(apiCategories.value)
+    .filter((c: any) => c.type === 'Expense')
+    .map((c: any) => ({ title: c.name, value: c.id }))
+})
 
 onMounted(async () => {
   loading.value = true
   try {
-    // Simulate API
-    await new Promise(resolve => setTimeout(resolve, 800))
+    const res = await $api(`/api/budgets/${budgetId}`)
 
-    budget.value = {
-      name: 'FY 2024 Operating Budget',
-      period: 'quarterly',
-      from: '2024-01',
-      to: '2024-12',
-      income_data: {
-        1: [50000, 55000, 60000, 75000], // Sales Revenue
-        2: [10000, 10000, 10000, 15000], // Service
-      },
-      expense_data: {
-        4: [12000, 12000, 12000, 12000], // Rent
-        6: [30000, 30000, 32000, 35000], // Payroll
-        7: [5000, 8000, 4000, 15000], // Marketing
-      },
+    if (res.data) {
+      budget.value = {
+        name: res.data.name,
+        period: res.data.period,
+        from: res.data.from,
+        to: res.data.to || null,
+        income_data: res.data.income_data || {},
+        expense_data: res.data.expense_data || {},
+      }
+      apiCategories.value = res.categories || {}
     }
   }
   catch (e) {
@@ -86,8 +83,9 @@ const periodHeaders = computed(() => {
 })
 
 // Get Category Title
-const getCategoryTitle = (categories: { title: string; value: number }[], catIdStr: string | number) => {
-  return categories.find(c => c.value === Number(catIdStr))?.title || 'Unknown Category'
+const getCategoryTitle = (catIdStr: string | number) => {
+  const cat = apiCategories.value[Number(catIdStr)]
+  return cat ? cat.name : `Unknown (${catIdStr})`
 }
 
 // Calculate Totals per Category
@@ -135,10 +133,7 @@ const totalProfit = computed(() => totalIncome.value - totalExpense.value)
           {{ budget.name || 'View Budget' }}
         </h2>
         <div class="d-flex align-center gap-2">
-          <RouterLink
-            to="/budgets"
-            class="text-primary text-decoration-none font-weight-medium"
-          >
+          <RouterLink to="/budgets" class="text-primary text-decoration-none font-weight-medium">
             Budgets
           </RouterLink>
           <span class="text-medium-emphasis">/</span>
@@ -146,33 +141,17 @@ const totalProfit = computed(() => totalIncome.value - totalExpense.value)
         </div>
       </div>
       <div class="d-flex gap-3">
-        <VBtn
-          variant="tonal"
-          color="secondary"
-          prepend-icon="tabler-arrow-left"
-          to="/budgets"
-        >
+        <VBtn variant="tonal" color="secondary" prepend-icon="tabler-arrow-left" to="/budgets">
           Back
         </VBtn>
-        <VBtn
-          color="warning"
-          prepend-icon="tabler-edit"
-          :to="`/budgets/${budgetId}/edit`"
-        >
+        <VBtn color="warning" prepend-icon="tabler-edit" :to="`/budgets/${budgetId}/edit`">
           Edit Budget
         </VBtn>
       </div>
     </div>
 
-    <VRow
-      v-if="loading"
-      justify="center"
-      class="mt-10"
-    >
-      <VProgressCircular
-        indeterminate
-        color="primary"
-      />
+    <VRow v-if="loading" justify="center" class="mt-10">
+      <VProgressCircular indeterminate color="primary" />
     </VRow>
 
     <template v-else>
@@ -180,10 +159,7 @@ const totalProfit = computed(() => totalIncome.value - totalExpense.value)
       <VCard class="mb-6">
         <VCardText class="pa-6">
           <VRow>
-            <VCol
-              cols="12"
-              md="4"
-            >
+            <VCol cols="12" md="4">
               <div class="text-caption text-medium-emphasis mb-1">
                 Budget Name
               </div>
@@ -191,10 +167,7 @@ const totalProfit = computed(() => totalIncome.value - totalExpense.value)
                 {{ budget.name }}
               </div>
             </VCol>
-            <VCol
-              cols="12"
-              md="4"
-            >
+            <VCol cols="12" md="4">
               <div class="text-caption text-medium-emphasis mb-1">
                 Period Type
               </div>
@@ -202,10 +175,7 @@ const totalProfit = computed(() => totalIncome.value - totalExpense.value)
                 {{ budget.period }}
               </div>
             </VCol>
-            <VCol
-              cols="12"
-              md="4"
-            >
+            <VCol cols="12" md="4">
               <div class="text-caption text-medium-emphasis mb-1">
                 Timeframe
               </div>
@@ -230,53 +200,32 @@ const totalProfit = computed(() => totalIncome.value - totalExpense.value)
           <VTable class="text-no-wrap budget-table">
             <thead class="bg-var-theme-surface">
               <tr>
-                <th
-                  class="text-uppercase text-caption font-weight-bold"
-                  style="min-width: 200px; position: sticky; left: 0; z-index: 10; background: inherit;"
-                >
+                <th class="text-uppercase text-caption font-weight-bold"
+                  style="min-width: 200px; position: sticky; left: 0; z-index: 10; background: inherit;">
                   Category
                 </th>
-                <th
-                  v-for="(header, i) in periodHeaders"
-                  :key="i"
-                  class="text-uppercase text-caption font-weight-bold text-right"
-                  style="min-width: 120px;"
-                >
+                <th v-for="(header, i) in periodHeaders" :key="i"
+                  class="text-uppercase text-caption font-weight-bold text-right" style="min-width: 120px;">
                   {{ header }}
                 </th>
-                <th
-                  class="text-uppercase text-caption font-weight-bold text-right text-success"
-                  style="min-width: 120px;"
-                >
+                <th class="text-uppercase text-caption font-weight-bold text-right text-success"
+                  style="min-width: 120px;">
                   Category Total
                 </th>
               </tr>
             </thead>
             <tbody>
               <tr v-if="Object.keys(budget.income_data).length === 0">
-                <td
-                  :colspan="periodHeaders.length + 2"
-                  class="text-center pa-6 text-medium-emphasis"
-                >
+                <td :colspan="periodHeaders.length + 2" class="text-center pa-6 text-medium-emphasis">
                   No income budgeted.
                 </td>
               </tr>
-              <tr
-                v-for="catIdStr in Object.keys(budget.income_data)"
-                :key="catIdStr"
-              >
-                <td
-                  class="font-weight-medium bg-var-theme-surface"
-                  style="position: sticky; left: 0; z-index: 10;"
-                >
-                  {{ getCategoryTitle(incomeCategories, catIdStr) }}
+              <tr v-for="catIdStr in Object.keys(budget.income_data)" :key="catIdStr">
+                <td class="font-weight-medium bg-var-theme-surface" style="position: sticky; left: 0; z-index: 10;">
+                  {{ getCategoryTitle(catIdStr) }}
                 </td>
                 <!-- Dynamic Period Allocations -->
-                <td
-                  v-for="(_, index) in periodHeaders"
-                  :key="index"
-                  class="text-right pa-4"
-                >
+                <td v-for="(_, index) in periodHeaders" :key="index" class="text-right pa-4">
                   ₱{{ (Number(budget.income_data[Number(catIdStr)][index])
                     || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
                 </td>
@@ -289,17 +238,11 @@ const totalProfit = computed(() => totalIncome.value - totalExpense.value)
             </tbody>
             <tfoot class="bg-var-theme-surface border-t">
               <tr>
-                <td
-                  class="font-weight-bold text-uppercase"
-                  style="position: sticky; left: 0; z-index: 10; background: inherit;"
-                >
+                <td class="font-weight-bold text-uppercase"
+                  style="position: sticky; left: 0; z-index: 10; background: inherit;">
                   Period Totals
                 </td>
-                <td
-                  v-for="(_, index) in periodHeaders"
-                  :key="index"
-                  class="text-right font-weight-bold pa-4"
-                >
+                <td v-for="(_, index) in periodHeaders" :key="index" class="text-right font-weight-bold pa-4">
                   ₱{{ getPeriodTotal(budget.income_data, index).toLocaleString('en-PH', {
                     minimumFractionDigits: 2,
                   }) }}
@@ -326,75 +269,48 @@ const totalProfit = computed(() => totalIncome.value - totalExpense.value)
           <VTable class="text-no-wrap budget-table">
             <thead class="bg-var-theme-surface">
               <tr>
-                <th
-                  class="text-uppercase text-caption font-weight-bold"
-                  style="min-width: 200px; position: sticky; left: 0; z-index: 10; background: inherit;"
-                >
+                <th class="text-uppercase text-caption font-weight-bold"
+                  style="min-width: 200px; position: sticky; left: 0; z-index: 10; background: inherit;">
                   Category
                 </th>
-                <th
-                  v-for="(header, i) in periodHeaders"
-                  :key="i"
-                  class="text-uppercase text-caption font-weight-bold text-right"
-                  style="min-width: 120px;"
-                >
+                <th v-for="(header, i) in periodHeaders" :key="i"
+                  class="text-uppercase text-caption font-weight-bold text-right" style="min-width: 120px;">
                   {{ header }}
                 </th>
-                <th
-                  class="text-uppercase text-caption font-weight-bold text-right text-error"
-                  style="min-width: 120px;"
-                >
+                <th class="text-uppercase text-caption font-weight-bold text-right text-error"
+                  style="min-width: 120px;">
                   Category Total
                 </th>
               </tr>
             </thead>
             <tbody>
               <tr v-if="Object.keys(budget.expense_data).length === 0">
-                <td
-                  :colspan="periodHeaders.length + 2"
-                  class="text-center pa-6 text-medium-emphasis"
-                >
+                <td :colspan="periodHeaders.length + 2" class="text-center pa-6 text-medium-emphasis">
                   No expenses budgeted.
                 </td>
               </tr>
-              <tr
-                v-for="catIdStr in Object.keys(budget.expense_data)"
-                :key="catIdStr"
-              >
-                <td
-                  class="font-weight-medium bg-var-theme-surface"
-                  style="position: sticky; left: 0; z-index: 10;"
-                >
-                  {{ getCategoryTitle(expenseCategories, catIdStr) }}
+              <tr v-for="catIdStr in Object.keys(budget.expense_data)" :key="catIdStr">
+                <td class="font-weight-medium bg-var-theme-surface" style="position: sticky; left: 0; z-index: 10;">
+                  {{ getCategoryTitle(catIdStr) }}
                 </td>
                 <!-- Dynamic Period Allocations -->
-                <td
-                  v-for="(_, index) in periodHeaders"
-                  :key="index"
-                  class="text-right pa-4"
-                >
+                <td v-for="(_, index) in periodHeaders" :key="index" class="text-right pa-4">
                   ₱{{ (Number(budget.expense_data[Number(catIdStr)][index])
                     || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
                 </td>
                 <td class="text-right font-weight-bold pa-4 text-error">
                   ₱{{ getCategoryTotal(budget.expense_data, Number(catIdStr)).toLocaleString('en-PH',
-                                                                                             { minimumFractionDigits: 2 }) }}
+                    { minimumFractionDigits: 2 }) }}
                 </td>
               </tr>
             </tbody>
             <tfoot class="bg-var-theme-surface border-t">
               <tr>
-                <td
-                  class="font-weight-bold text-uppercase"
-                  style="position: sticky; left: 0; z-index: 10; background: inherit;"
-                >
+                <td class="font-weight-bold text-uppercase"
+                  style="position: sticky; left: 0; z-index: 10; background: inherit;">
                   Period Totals
                 </td>
-                <td
-                  v-for="(_, index) in periodHeaders"
-                  :key="index"
-                  class="text-right font-weight-bold pa-4"
-                >
+                <td v-for="(_, index) in periodHeaders" :key="index" class="text-right font-weight-bold pa-4">
                   ₱{{ getPeriodTotal(budget.expense_data, index).toLocaleString('en-PH', {
                     minimumFractionDigits: 2,
                   }) }}
@@ -412,11 +328,7 @@ const totalProfit = computed(() => totalIncome.value - totalExpense.value)
       <VCard class="bg-primary text-white mb-10 overflow-hidden">
         <VCardText class="pa-6">
           <VRow class="text-center align-center">
-            <VCol
-              cols="12"
-              md="4"
-              class="border-e border-white-50"
-            >
+            <VCol cols="12" md="4" class="border-e border-white-50">
               <div class="text-caption text-uppercase text-white-50 mb-1">
                 Total Budgeted Income
               </div>
@@ -426,11 +338,7 @@ const totalProfit = computed(() => totalIncome.value - totalExpense.value)
                 }) }}
               </div>
             </VCol>
-            <VCol
-              cols="12"
-              md="4"
-              class="border-e border-white-50"
-            >
+            <VCol cols="12" md="4" class="border-e border-white-50">
               <div class="text-caption text-uppercase text-white-50 mb-1">
                 Total Budgeted Expenses
               </div>
@@ -440,10 +348,7 @@ const totalProfit = computed(() => totalIncome.value - totalExpense.value)
                 }) }}
               </div>
             </VCol>
-            <VCol
-              cols="12"
-              md="4"
-            >
+            <VCol cols="12" md="4">
               <div class="text-caption text-uppercase text-white-50 mb-1">
                 Projected Net Profit/Loss
               </div>
@@ -463,10 +368,10 @@ const totalProfit = computed(() => totalIncome.value - totalExpense.value)
 <style scoped>
 .budget-table th,
 .budget-table td {
-    border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-bottom: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
 }
 
 .border-white-50 {
-    border-color: rgba(255, 255, 255, 0.2) !important;
+  border-color: rgba(255, 255, 255, 0.2) !important;
 }
 </style>
