@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { $api } from '@/utils/api'
+import { useModulePermission } from '@/plugins/casl/index'
+import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
 
 // Compute filtered items for search
 import { computed } from 'vue'
@@ -12,6 +14,8 @@ definePage({
   },
 })
 
+
+const { canManage } = useModulePermission()
 interface Role {
   id: number
   name: string
@@ -23,6 +27,8 @@ interface Role {
 const roles = ref<Role[]>([])
 const loading = ref(true)
 const search = ref('')
+const isDeleteDialogVisible = ref(false)
+const roleToDelete = ref<number | null>(null)
 
 // Table headers
 const headers = [
@@ -38,7 +44,7 @@ const fetchRoles = async () => {
   try {
     loading.value = true
 
-    const response = await $api('/api/roles')
+    const response = await $api('/roles')
 
     roles.value = response.data
   }
@@ -54,11 +60,15 @@ onMounted(() => {
   fetchRoles()
 })
 
-// Handle delete
-const handleDelete = async (id: number) => {
-  if (confirm('Are you sure you want to delete this role?')) {
+const confirmDelete = (id: number) => {
+  roleToDelete.value = id
+  isDeleteDialogVisible.value = true
+}
+
+const handleDelete = async (confirmed: boolean) => {
+  if (confirmed && roleToDelete.value) {
     try {
-      await $api(`/api/roles/${id}`, { method: 'DELETE' })
+      await $api(`/roles/${roleToDelete.value}`, { method: 'DELETE' })
       fetchRoles()
     }
     catch (error) {
@@ -88,7 +98,7 @@ const filteredRoles = computed(() => {
           Manage roles and permissions for your staff
         </p>
       </div>
-      <VBtn color="primary" prepend-icon="tabler-plus" to="/roles/create">
+      <VBtn color="primary" prepend-icon="tabler-plus" to="/roles/create" :disabled="!canManage('role')">
         Add Role
       </VBtn>
     </div>
@@ -116,10 +126,15 @@ const filteredRoles = computed(() => {
         </template>
 
         <template #item.actions="{ item }">
-          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/roles/${item.id}/edit`" />
-          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="handleDelete(item.id)" />
+          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/roles/${item.id}/edit`"
+            :disabled="!canManage('role')" />
+          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="confirmDelete(item.id)"
+            :disabled="!canManage('role')" />
         </template>
       </VDataTable>
     </VCard>
+
+    <ConfirmDialog v-model:isDialogVisible="isDeleteDialogVisible"
+      confirmation-question="Are you sure you want to delete this role?" @confirm="handleDelete" />
   </div>
 </template>

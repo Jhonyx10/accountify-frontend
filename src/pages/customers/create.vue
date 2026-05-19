@@ -68,20 +68,20 @@ const submitForm = async () => {
   if (valid) {
     loading.value = true
     try {
-      await $api('/api/customers', {
+      await $api('/customers', {
         method: 'POST',
         body: form.value,
       })
       router.push('/customers')
     }
-    else {
+    catch (error) {
       snackbarText.value = 'Failed to create customer. Please try again.'
+      snackbarColor.value = 'error'
+      snackbar.value = true
     }
-    snackbarColor.value = 'error'
-    snackbar.value = true
-  }
-  finally {
-    loading.value = false
+    finally {
+      loading.value = false
+    }
   }
 }
 

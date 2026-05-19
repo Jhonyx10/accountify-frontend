@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -21,7 +22,20 @@ const form = ref({
 })
 
 const loading = ref(false)
-const roles = ref(['Administrator', 'Manager', 'Staff']) // Mock roles
+const roles = ref<string[]>([])
+
+const fetchRoles = async () => {
+  try {
+    const res = await $api('/roles')
+    roles.value = res.data.map((r: any) => r.name)
+  } catch (error) {
+    console.error('Error fetching roles:', error)
+  }
+}
+
+onMounted(() => {
+  fetchRoles()
+})
 
 const rules = {
   required: (value: any) => !!value || 'Required.',
@@ -41,13 +55,11 @@ const submitForm = async () => {
   if (valid) {
     loading.value = true
     try {
-      // TODO: Replace with actual API call
-      console.log('Submitting:', form.value)
+      await $api('/users', {
+        method: 'POST',
+        body: form.value,
+      })
 
-      // Simulate API delay
-      await new Promise(resolve => setTimeout(resolve, 500))
-
-      // Navigate back to users list
       router.push('/users')
     }
     catch (error) {

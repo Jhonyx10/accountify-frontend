@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { $api } from '@/utils/api'
+import { useModulePermission } from '@/composables/useModulePermission'
 
 definePage({
   meta: {
@@ -10,6 +11,8 @@ definePage({
   },
 })
 
+
+const { canManage } = useModulePermission('debit note')
 const route = useRoute()
 const loading = ref(true)
 
@@ -73,19 +76,11 @@ const getStatusColor = (status: string) => {
         </p>
       </div>
       <div class="d-flex gap-4">
-        <VBtn
-          variant="tonal"
-          color="secondary"
-          to="/debit-notes"
-        >
+        <VBtn variant="tonal" color="secondary" to="/debit-notes">
           Back
         </VBtn>
-        <VBtn
-          v-if="debitNote"
-          color="primary"
-          prepend-icon="tabler-edit"
-          :to="`/debit-notes/${debitNote.id}/edit`"
-        >
+        <VBtn v-if="debitNote && canManage" color="primary" prepend-icon="tabler-edit"
+          :to="`/debit-notes/${debitNote.id}/edit`">
           Edit Note
         </VBtn>
       </div>
@@ -93,36 +88,19 @@ const getStatusColor = (status: string) => {
 
     <!-- Content Skeleton -->
     <VRow v-if="loading">
-      <VCol
-        cols="12"
-        class="text-center"
-      >
-        <VProgressCircular
-          indeterminate
-          color="primary"
-        />
+      <VCol cols="12" class="text-center">
+        <VProgressCircular indeterminate color="primary" />
       </VCol>
     </VRow>
 
     <div v-else-if="debitNote">
       <VRow>
         <!-- Identity and Status Column -->
-        <VCol
-          cols="12"
-          md="4"
-        >
+        <VCol cols="12" md="4">
           <VCard class="mb-6 border bg-var-theme-surface h-100">
             <VCardText class="pa-6 text-center">
-              <VAvatar
-                size="64"
-                color="info"
-                variant="tonal"
-                class="mb-4"
-              >
-                <VIcon
-                  icon="tabler-receipt-tax"
-                  size="32"
-                />
+              <VAvatar size="64" color="info" variant="tonal" class="mb-4">
+                <VIcon icon="tabler-receipt-tax" size="32" />
               </VAvatar>
 
               <div class="text-caption text-medium-emphasis text-uppercase font-weight-medium mb-1">
@@ -133,11 +111,7 @@ const getStatusColor = (status: string) => {
                 ₱{{ debitNote.amount.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
               </h3>
 
-              <VChip
-                :color="getStatusColor(debitNote.status)"
-                size="small"
-                class="text-uppercase mb-6"
-              >
+              <VChip :color="getStatusColor(debitNote.status)" size="small" class="text-uppercase mb-6">
                 {{ debitNote.status }}
               </VChip>
 
@@ -158,21 +132,11 @@ const getStatusColor = (status: string) => {
         </VCol>
 
         <!-- Descriptive Metadata -->
-        <VCol
-          cols="12"
-          md="8"
-        >
-          <VCard
-            title="Note Particulars"
-            class="mb-6"
-          >
+        <VCol cols="12" md="8">
+          <VCard title="Note Particulars" class="mb-6">
             <VCardText>
               <div class="d-flex align-center gap-3 mb-4">
-                <VAvatar
-                  color="secondary"
-                  variant="tonal"
-                  rounded
-                >
+                <VAvatar color="secondary" variant="tonal" rounded>
                   <VIcon icon="tabler-building-store" />
                 </VAvatar>
                 <div>
@@ -190,10 +154,7 @@ const getStatusColor = (status: string) => {
               <div class="text-subtitle-2 font-weight-bold mb-2">
                 Detailed Reason / Description
               </div>
-              <p
-                class="text-body-1 mb-0"
-                style="white-space: pre-wrap;"
-              >
+              <p class="text-body-1 mb-0" style="white-space: pre-wrap;">
                 {{ debitNote.description }}
               </p>
             </VCardText>
@@ -205,11 +166,7 @@ const getStatusColor = (status: string) => {
     <!-- Error State -->
     <VRow v-else>
       <VCol cols="12">
-        <VAlert
-          color="error"
-          variant="tonal"
-          icon="tabler-alert-circle"
-        >
+        <VAlert color="error" variant="tonal" icon="tabler-alert-circle">
           Debit note not found.
         </VAlert>
       </VCol>

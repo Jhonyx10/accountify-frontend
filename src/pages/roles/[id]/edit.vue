@@ -45,11 +45,11 @@ const fetchRoleData = async () => {
     const roleId = route.params.id
 
     // 1. Fetch all permissions first
-    const permissionsResponse = await $api('/api/permissions/all')
+    const permissionsResponse = await $api('/permissions/all')
     const allPermissions = permissionsResponse.data
 
     // 2. Fetch role data
-    const roleResponse = await $api(`/api/roles/${roleId}`)
+    const roleResponse = await $api(`/roles/${roleId}`)
     const roleData = roleResponse.data
 
     form.value.name = roleData.name
@@ -102,7 +102,7 @@ const submitForm = async () => {
         permissions: selectedPermissions,
       }
 
-      await $api(`/api/roles/${route.params.id}`, {
+      await $api(`/roles/${route.params.id}`, {
         method: 'PUT',
         body: payload,
       })

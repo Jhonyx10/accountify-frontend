@@ -11,6 +11,7 @@ definePage({
   },
 })
 
+
 const router = useRouter()
 const route = useRoute()
 const journalId = route.params.id
@@ -362,7 +363,7 @@ const submitForm = async () => {
                     :disabled="form.lines.length <= 2"
                     class="mt-1"
                     @click="removeLine(index)"
-                  />
+ />
                 </td>
               </tr>
             </tbody>
@@ -376,7 +377,7 @@ const submitForm = async () => {
               variant="tonal"
               prepend-icon="tabler-plus"
               @click="addLine"
-            >
+>
               Add Line
             </VBtn>
           </div>

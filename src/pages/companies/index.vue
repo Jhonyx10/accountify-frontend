@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { $api } from '@/utils/api'
+import { useModulePermission } from '@/plugins/casl/index'
+import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
 
 definePage({
   meta: {
@@ -8,6 +10,8 @@ definePage({
   },
 })
 
+
+const { canManage } = useModulePermission()
 interface Company {
   id: number
   name: string
@@ -26,17 +30,14 @@ const totalItems = ref(0)
 const selectedStatus = ref<string | null>(null)
 const selectedDates = ref<any[]>([])
 const isDateMenuOpen = ref(false)
-const isConfirmDialogOpen = ref(false)
-const confirmTitle = ref('')
-const confirmMessage = ref('')
-const confirmColor = ref('primary')
-const confirmAction = ref<(() => Promise<void>) | null>(null)
-
 const snackbar = ref({
   show: false,
   text: '',
   color: 'success',
 })
+
+const isDeleteDialogVisible = ref(false)
+const companyToDelete = ref<number | null>(null)
 
 // Formatting the button label for dates
 const dateRangeLabel = computed(() => {
@@ -53,19 +54,21 @@ function showSnackbar(text: string, color: string = 'success') {
   snackbar.value = { show: true, text, color }
 }
 
-const openConfirmDialog = (title: string, message: string, color: string, action: () => Promise<void>) => {
-  confirmTitle.value = title
-  confirmMessage.value = message
-  confirmColor.value = color
-  confirmAction.value = action
-  isConfirmDialogOpen.value = true
-}
-
-const handleConfirm = async () => {
-  if (confirmAction.value) {
-    await confirmAction.value()
+const handleConfirm = async (confirmed: boolean) => {
+  if (confirmed && companyToDelete.value) {
+    try {
+      await $api(`/companies/${companyToDelete.value}`, { method: 'DELETE' })
+      fetchCompanies()
+      showSnackbar('Company deleted successfully')
+    }
+    catch (error: any) {
+      console.error('Error deleting company:', error)
+      showSnackbar(error?.response?._data?.message || 'Failed to delete company', 'error')
+    }
+    finally {
+      companyToDelete.value = null
+    }
   }
-  isConfirmDialogOpen.value = false
 }
 
 const statusOptions = ['All', 'Active', 'Inactive', 'Suspended']
@@ -82,7 +85,7 @@ const headers = [
 const fetchCompanies = async () => {
   try {
     loading.value = true
-    const url = `/api/companies?page=${page.value}&per_page=${itemsPerPage.value}`
+    const url = `/companies?page=${page.value}&per_page=${itemsPerPage.value}`
     const response = await $api(url)
     companies.value = response?.data ?? []
     totalItems.value = response?.meta?.total ?? companies.value.length
@@ -133,22 +136,8 @@ const clearDates = () => {
 }
 
 const handleDelete = (id: number) => {
-  openConfirmDialog(
-    'Delete Company',
-    'Are you sure you want to delete this company? This action will soft-delete the record.',
-    'error',
-    async () => {
-      try {
-        await $api(`/api/companies/${id}`, { method: 'DELETE' })
-        fetchCompanies()
-        showSnackbar('Company deleted successfully')
-      }
-      catch (error: any) {
-        console.error('Error deleting company:', error)
-        showSnackbar(error?.response?._data?.message || 'Failed to delete company', 'error')
-      }
-    },
-  )
+  companyToDelete.value = id
+  isDeleteDialogVisible.value = true
 }
 
 const getStatusColor = (status: string) => {
@@ -168,7 +157,7 @@ const getStatusColor = (status: string) => {
         <h2 class="text-h4 font-weight-bold mb-1">Companies</h2>
         <p class="text-body-2 text-medium-emphasis">Manage system tenants and corporate profiles</p>
       </div>
-      <VBtn color="primary" prepend-icon="tabler-plus" to="/companies/create">
+      <VBtn color="primary" prepend-icon="tabler-plus" to="/companies/create" :disabled="!canManage('company')">
         Add Company
       </VBtn>
     </div>
@@ -239,13 +228,16 @@ const getStatusColor = (status: string) => {
         <template #item.actions="{ item }">
           <div class="d-flex gap-1">
             <VBtn icon="tabler-eye" variant="text" size="small" color="info" :to="`/companies/${item.id}`" />
-            <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/companies/${item.id}/edit`" />
+            <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/companies/${item.id}/edit`"
+              :disabled="!canManage('company')" />
             <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="handleDelete(item.id)"
-              title="Delete" />
+              title="Delete" :disabled="!canManage('company')" />
           </div>
         </template>
       </VDataTable>
     </VCard>
 
+    <ConfirmDialog v-model:isDialogVisible="isDeleteDialogVisible"
+      confirmation-question="Are you sure you want to delete this company?" @confirm="handleConfirm" />
   </div>
 </template>

@@ -12,6 +12,19 @@ initCore()
 initConfigStore()
 
 const configStore = useConfigStore()
+
+// Hydrate permissions to store and CASL on app load
+import { useAuthStore } from '@/stores/authStore'
+import { buildAbilityRules, useAppAbility } from '@/plugins/casl'
+
+const userData = useCookie<any>('userData')
+if (userData.value) {
+  const ability = useAppAbility()
+  ability.update(buildAbilityRules(userData.value))
+
+  const authStore = useAuthStore()
+  authStore.setAuth(userData.value)
+}
 </script>
 
 <template>

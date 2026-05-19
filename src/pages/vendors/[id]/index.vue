@@ -10,6 +10,8 @@ definePage({
   },
 })
 
+
+const { canManage } = useModulePermission()
 const route = useRoute()
 const loading = ref(true)
 
@@ -94,7 +96,7 @@ const formatDate = (dateString: string) => {
           Back
         </VBtn>
         <VBtn
-          v-if="vendor"
+          v-if="vendor && canManage"
           color="primary"
           prepend-icon="tabler-edit"
           :to="`/vendors/${vendor.id}/edit`"

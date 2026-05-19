@@ -1,4 +1,6 @@
-export default [
+import { applyNavAcl } from '@/navigation/applyNavAcl'
+
+const navItems = [
   // Dashboard
   {
     title: 'Dashboard',
@@ -323,3 +325,5 @@ export default [
     icon: { icon: 'tabler-settings' },
   },
 ]
+
+export default applyNavAcl(navItems)

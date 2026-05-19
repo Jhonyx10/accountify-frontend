@@ -2,6 +2,8 @@
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { $api } from '@/utils/api'
+import { useModulePermission } from '@/composables/useModulePermission'
+import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
 
 definePage({
   meta: {
@@ -10,6 +12,8 @@ definePage({
   },
 })
 
+
+const { canManage } = useModulePermission('company')
 const route = useRoute()
 const router = useRouter()
 const loading = ref(true)
@@ -55,35 +59,26 @@ const users = ref<any[]>([])
 const usage = ref<any>({})
 const billingHistory = ref<any[]>([])
 
-const isConfirmDialogOpen = ref(false)
-const confirmTitle = ref('')
-const confirmMessage = ref('')
-const confirmColor = ref('primary')
-const confirmAction = ref<(() => Promise<void>) | null>(null)
-
 const snackbar = ref({
   show: false,
   text: '',
   color: 'success',
 })
 
+const isConfirmDialogVisible = ref(false)
+const confirmMessage = ref('')
+const confirmCallback = ref<(() => Promise<void>) | null>(null)
+
 const showSnackbar = (text: string, color: string = 'success') => {
   snackbar.value = { show: true, text, color }
 }
 
-const openConfirmDialog = (title: string, message: string, color: string, action: () => Promise<void>) => {
-  confirmTitle.value = title
-  confirmMessage.value = message
-  confirmColor.value = color
-  confirmAction.value = action
-  isConfirmDialogOpen.value = true
-}
-
-const handleConfirm = async () => {
-  if (confirmAction.value) {
-    await confirmAction.value()
+const handleConfirm = async (confirmed: boolean) => {
+  if (confirmed && confirmCallback.value) {
+    await confirmCallback.value()
   }
-  isConfirmDialogOpen.value = false
+  confirmCallback.value = null
+  isConfirmDialogVisible.value = false
 }
 
 const fetchCompanyDetails = async () => {
@@ -92,7 +87,7 @@ const fetchCompanyDetails = async () => {
 
     const companyId = route.params.id
 
-    const response = await $api(`/api/companies/${companyId}`)
+    const response = await $api(`/companies/${companyId}`)
     company.value = response.data
     users.value = response.company_users || []
     usage.value = response.usage || {}
@@ -107,46 +102,40 @@ const fetchCompanyDetails = async () => {
 }
 
 const handleDelete = () => {
-  openConfirmDialog(
-    'Delete Company',
-    'Are you sure you want to delete this company? This action will soft-delete the record.',
-    'error',
-    async () => {
-      try {
-        await $api(`/api/companies/${company.value.id}`, { method: 'DELETE' })
-        router.push('/companies')
-        showSnackbar('Company deleted successfully')
-      }
-      catch (error: any) {
-        console.error('Error deleting company:', error)
-        showSnackbar(error?.response?._data?.message || 'Failed to delete company', 'error')
-      }
-    },
-  )
+  confirmMessage.value = 'Are you sure you want to delete this company? This action will soft-delete the record.'
+  confirmCallback.value = async () => {
+    try {
+      await $api(`/companies/${company.value.id}`, { method: 'DELETE' })
+      router.push('/companies')
+      showSnackbar('Company deleted successfully')
+    }
+    catch (error: any) {
+      console.error('Error deleting company:', error)
+      showSnackbar(error?.response?._data?.message || 'Failed to delete company', 'error')
+    }
+  }
+  isConfirmDialogVisible.value = true
 }
 
 const handleSuspend = () => {
-  openConfirmDialog(
-    'Suspend Company',
-    'Are you sure you want to suspend this company? Users will not be able to login.',
-    'warning',
-    async () => {
-      try {
-        await $api(`/api/companies/${company.value.id}/suspend`, { method: 'POST' })
-        fetchCompanyDetails()
-        showSnackbar('Company suspended successfully')
-      }
-      catch (error: any) {
-        console.error('Error suspending company:', error)
-        showSnackbar(error?.response?._data?.message || 'Failed to suspend company', 'error')
-      }
-    },
-  )
+  confirmMessage.value = 'Are you sure you want to suspend this company? Users will not be able to login.'
+  confirmCallback.value = async () => {
+    try {
+      await $api(`/companies/${company.value.id}/suspend`, { method: 'POST' })
+      fetchCompanyDetails()
+      showSnackbar('Company suspended successfully')
+    }
+    catch (error: any) {
+      console.error('Error suspending company:', error)
+      showSnackbar(error?.response?._data?.message || 'Failed to suspend company', 'error')
+    }
+  }
+  isConfirmDialogVisible.value = true
 }
 
 const handleActivate = async () => {
   try {
-    await $api(`/api/companies/${company.value.id}/activate`, { method: 'POST' })
+    await $api(`/companies/${company.value.id}/activate`, { method: 'POST' })
     fetchCompanyDetails()
     showSnackbar('Company activated successfully')
   }
@@ -157,27 +146,24 @@ const handleActivate = async () => {
 }
 
 const handleImpersonate = () => {
-  openConfirmDialog(
-    'Impersonate Admin',
-    'You are about to impersonate this company admin. Proceed?',
-    'primary',
-    async () => {
-      try {
-        const companyId = route.params.id
-        const response = await $api(`/api/companies/${companyId}/impersonate`, { method: 'POST' })
-        if (response.token) {
-          const accessToken = useCookie('accessToken')
-          accessToken.value = response.token
-          localStorage.setItem('accessToken', response.token)
-          window.location.href = '/'
-        }
+  confirmMessage.value = 'You are about to impersonate this company admin. Proceed?'
+  confirmCallback.value = async () => {
+    try {
+      const companyId = route.params.id
+      const response = await $api(`/companies/${companyId}/impersonate`, { method: 'POST' })
+      if (response.token) {
+        const accessToken = useCookie('accessToken')
+        accessToken.value = response.token
+        localStorage.setItem('accessToken', response.token)
+        window.location.href = '/'
       }
-      catch (error: any) {
-        console.error('Error impersonating company:', error)
-        showSnackbar(error?.response?._data?.message || 'Failed to impersonate company', 'error')
-      }
-    },
-  )
+    }
+    catch (error: any) {
+      console.error('Error impersonating company:', error)
+      showSnackbar(error?.response?._data?.message || 'Failed to impersonate company', 'error')
+    }
+  }
+  isConfirmDialogVisible.value = true
 }
 
 onMounted(() => {
@@ -241,7 +227,7 @@ const billingHeaders = [
           </template>
 
           <VList>
-            <VListItem :to="`/companies/${company.id}/edit`" prepend-icon="tabler-edit">
+            <VListItem v-if="canManage" :to="`/companies/${company.id}/edit`" prepend-icon="tabler-edit">
               <VListItemTitle>Edit Profile</VListItemTitle>
             </VListItem>
 
@@ -260,7 +246,7 @@ const billingHeaders = [
 
             <VDivider class="my-2" />
 
-            <VListItem @click="handleDelete" prepend-icon="tabler-trash" base-color="error">
+            <VListItem v-if="canManage" @click="handleDelete" prepend-icon="tabler-trash" base-color="error">
               <VListItemTitle>Delete</VListItemTitle>
             </VListItem>
           </VList>
@@ -325,46 +311,46 @@ const billingHeaders = [
 
         <!-- Company Data -->
         <VCol cols="12" md="8">
-        <VCard title="Headquarters Info" class="mb-6">
-   <VCardText class="pa-6">
-    <VRow no-gutters>
-      <VCol cols="12" sm="5" class="pe-sm-6 mb-6 mb-sm-0">
-        <div class="d-flex align-center mb-1">
-          <VIcon icon="tabler-id" size="18" class="me-2 text-medium-emphasis" />
-          <span class="text-overline text-medium-emphasis font-weight-bold">Identification</span>
-        </div>
-        
-        <div class="ps-7">
-          <div class="text-caption text-medium-emphasis">Tax/Registration Number</div>
-          <div class="text-h6 font-weight-bold text-high-emphasis mt-1">
-            {{ company.tax_number || 'N/A' }}
-          </div>
-        </div>
-      </VCol>
+          <VCard title="Headquarters Info" class="mb-6">
+            <VCardText class="pa-6">
+              <VRow no-gutters>
+                <VCol cols="12" sm="5" class="pe-sm-6 mb-6 mb-sm-0">
+                  <div class="d-flex align-center mb-1">
+                    <VIcon icon="tabler-id" size="18" class="me-2 text-medium-emphasis" />
+                    <span class="text-overline text-medium-emphasis font-weight-bold">Identification</span>
+                  </div>
 
-      <VDivider vertical class="d-none d-sm-block mx-2" />
+                  <div class="ps-7">
+                    <div class="text-caption text-medium-emphasis">Tax/Registration Number</div>
+                    <div class="text-h6 font-weight-bold text-high-emphasis mt-1">
+                      {{ company.tax_number || 'N/A' }}
+                    </div>
+                  </div>
+                </VCol>
 
-      <VCol cols="12" sm="6" class="ps-sm-8">
-        <div class="d-flex align-center mb-2">
-          <VIcon icon="tabler-map-pin" size="18" class="me-2 text-medium-emphasis" />
-          <span class="text-overline text-medium-emphasis font-weight-bold">Business Address</span>
-        </div>
+                <VDivider vertical class="d-none d-sm-block mx-2" />
 
-        <div class="ps-7">
-          <div class="text-body-1 font-weight-medium line-height-base">
-            {{ company.address }}
-          </div>
-          <div class="text-body-2 text-medium-emphasis mt-1">
-            {{ company.city }}, {{ company.state }} {{ company.zip }}
-          </div>
-          <div class="text-body-2 text-primary font-weight-bold mt-1">
-            {{ company.country }}
-          </div>
-        </div>
-      </VCol>
-    </VRow>
-  </VCardText>
-      </VCard>
+                <VCol cols="12" sm="6" class="ps-sm-8">
+                  <div class="d-flex align-center mb-2">
+                    <VIcon icon="tabler-map-pin" size="18" class="me-2 text-medium-emphasis" />
+                    <span class="text-overline text-medium-emphasis font-weight-bold">Business Address</span>
+                  </div>
+
+                  <div class="ps-7">
+                    <div class="text-body-1 font-weight-medium line-height-base">
+                      {{ company.address }}
+                    </div>
+                    <div class="text-body-2 text-medium-emphasis mt-1">
+                      {{ company.city }}, {{ company.state }} {{ company.zip }}
+                    </div>
+                    <div class="text-body-2 text-primary font-weight-bold mt-1">
+                      {{ company.country }}
+                    </div>
+                  </div>
+                </VCol>
+              </VRow>
+            </VCardText>
+          </VCard>
           <!-- Active Plan & Quotas -->
           <VCard title="Active Plan & Usage Quotas" class="mb-6 border border-success text-success bg-green-200"
             variant="tonal" v-if="company.current_plan">
@@ -433,7 +419,8 @@ const billingHeaders = [
                 </VCardText>
                 <VDivider />
                 <VCardText class="d-flex justify-end p-2">
-                  <VBtn variant="text" color="primary" size="small" prepend-icon="tabler-plus" to="/users/create">
+                  <VBtn variant="text" color="primary" size="small" prepend-icon="tabler-plus" to="/users/create"
+                    v-if="canManage">
                     Add User to Company
                   </VBtn>
                 </VCardText>
@@ -506,5 +493,8 @@ const billingHeaders = [
         </VBtn>
       </template>
     </VSnackbar>
+    <!-- Confirm Dialog -->
+    <ConfirmDialog v-model:isDialogVisible="isConfirmDialogVisible" :confirmation-question="confirmMessage"
+      @confirm="handleConfirm" />
   </div>
 </template>

@@ -46,8 +46,8 @@ const fetchUserData = async () => {
 
     // 1. Fetch both User and Roles
     const [userResponse, rolesResponse] = await Promise.all([
-      $api(`/api/users/${userId}`),
-      $api(`/api/roles`)
+      $api(`/users/${userId}`),
+      $api(`/roles`)
     ])
 
     // 2. Set the roles dropdown items
@@ -60,7 +60,7 @@ const fetchUserData = async () => {
     form.value = {
       name: userData.name,
       email: userData.email,
-      password: '', 
+      password: '',
       password_confirmation: '',
       // Fix: Use the role name from the user's roles array
       role: userData.roles && userData.roles.length > 0 ? userData.roles[0] : null,
@@ -83,10 +83,10 @@ const submitForm = async () => {
     loadingSubmit.value = true
     try {
       const userId = route.params.id
-      
+
       // Use PUT/PATCH for updates. 
       // Note: If sending roles, your backend should handle syncRoles()
-      await $api(`/api/users/${userId}`, {
+      await $api(`/users/${userId}`, {
         method: 'PUT',
         body: {
           ...form.value,

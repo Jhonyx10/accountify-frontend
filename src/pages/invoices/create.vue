@@ -13,12 +13,6 @@ definePage({
 
 const router = useRouter()
 
-definePage({
-    meta: {
-        layout: 'default',
-        title: 'Create Invoice',
-    },
-})
 
 // Form data state
 const form = ref({

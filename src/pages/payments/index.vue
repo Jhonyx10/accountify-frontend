@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { $api } from '@/utils/api'
+import { useModulePermission } from '@/plugins/casl/index'
+import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
 
 definePage({
   meta: {
@@ -8,6 +10,8 @@ definePage({
   },
 })
 
+
+const { canManage } = useModulePermission()
 interface Payment {
   id: number
   date: string
@@ -26,6 +30,8 @@ const page = ref(1)
 const itemsPerPage = ref(10)
 const totalItems = ref(0)
 const selectedCategory = ref<string | null>(null)
+const isDeleteDialogVisible = ref(false)
+const paymentToDelete = ref<number | null>(null)
 
 const categoryOptions = ['All', 'Operating Expense', 'Cost of Goods', 'Payroll', 'Other']
 
@@ -52,7 +58,7 @@ const fetchPayments = async () => {
         search: search.value,
       },
     })
-    
+
     // Process data to map relationships
     const data = response.data.map((item: any) => ({
       id: item.id,
@@ -85,10 +91,15 @@ const handleSearch = () => {
   fetchPayments()
 }
 
-const handleDelete = async (id: number) => {
-  if (confirm('Are you sure you want to delete this payment record?')) {
+const handleDelete = (id: number) => {
+  paymentToDelete.value = id
+  isDeleteDialogVisible.value = true
+}
+
+const confirmDelete = async (confirmed: boolean) => {
+  if (confirmed && paymentToDelete.value) {
     try {
-      await $api(`/payments/${id}`, { method: 'DELETE' })
+      await $api(`/payments/${paymentToDelete.value}`, { method: 'DELETE' })
       fetchPayments()
     }
     catch (error) {
@@ -110,11 +121,7 @@ const handleDelete = async (id: number) => {
           Track outgoing funds, expenses, and bill settlements
         </p>
       </div>
-      <VBtn
-        color="primary"
-        prepend-icon="tabler-plus"
-        to="/payments/create"
-      >
+      <VBtn color="primary" prepend-icon="tabler-plus" to="/payments/create" :disabled="!canManage('payment')">
         Record Payment
       </VBtn>
     </div>
@@ -123,42 +130,16 @@ const handleDelete = async (id: number) => {
     <VCard class="mb-6">
       <VCardText>
         <VRow>
-          <VCol
-            cols="12"
-            md="4"
-          >
-            <VTextField
-              v-model="search"
-              placeholder="Search reference, vendor or account..."
-              prepend-inner-icon="tabler-search"
-              clearable
-              @keyup.enter="handleSearch"
-              @click:clear="handleSearch"
-            />
+          <VCol cols="12" md="4">
+            <VTextField v-model="search" placeholder="Search reference, vendor or account..."
+              prepend-inner-icon="tabler-search" clearable @keyup.enter="handleSearch" @click:clear="handleSearch" />
           </VCol>
-          <VCol
-            cols="12"
-            md="3"
-          >
-            <VSelect
-              v-model="selectedCategory"
-              :items="categoryOptions"
-              label="Category"
-              placeholder="All Categories"
-              clearable
-              @update:model-value="handleSearch"
-            />
+          <VCol cols="12" md="3">
+            <VSelect v-model="selectedCategory" :items="categoryOptions" label="Category" placeholder="All Categories"
+              clearable @update:model-value="handleSearch" />
           </VCol>
-          <VCol
-            cols="12"
-            md="2"
-          >
-            <VBtn
-              color="primary"
-              block
-              class="mt-1"
-              @click="handleSearch"
-            >
+          <VCol cols="12" md="2">
+            <VBtn color="primary" block class="mt-1" @click="handleSearch">
               Search
             </VBtn>
           </VCol>
@@ -168,21 +149,11 @@ const handleDelete = async (id: number) => {
 
     <!-- Data Table -->
     <VCard>
-      <VDataTable
-        :headers="headers as any"
-        :items="payments"
-        :loading="loading"
-        :items-per-page="itemsPerPage"
-        :page="page"
-        :items-length="totalItems"
-        @update:page="page = $event; fetchPayments()"
-        @update:items-per-page="itemsPerPage = $event; fetchPayments()"
-      >
+      <VDataTable :headers="headers as any" :items="payments" :loading="loading" :items-per-page="itemsPerPage"
+        :page="page" :items-length="totalItems" @update:page="page = $event; fetchPayments()"
+        @update:items-per-page="itemsPerPage = $event; fetchPayments()">
         <template #item.reference="{ item }">
-          <RouterLink
-            :to="`/payments/${item.id}`"
-            class="text-primary font-weight-medium text-decoration-none"
-          >
+          <RouterLink :to="`/payments/${item.id}`" class="text-primary font-weight-medium text-decoration-none">
             {{ item.reference }}
           </RouterLink>
         </template>
@@ -194,46 +165,26 @@ const handleDelete = async (id: number) => {
 
         <template #item.bill_number="{ item }">
           <span v-if="item.bill_number">{{ item.bill_number }}</span>
-          <span
-            v-else
-            class="text-medium-emphasis text-caption font-italic"
-          >Direct Pay</span>
+          <span v-else class="text-medium-emphasis text-caption font-italic">Direct Pay</span>
         </template>
 
         <template #item.category="{ item }">
-          <VChip
-            size="small"
-            variant="tonal"
-            color="warning"
-          >
+          <VChip size="small" variant="tonal" color="warning">
             {{ item.category }}
           </VChip>
         </template>
 
         <template #item.actions="{ item }">
-          <VBtn
-            icon="tabler-eye"
-            variant="text"
-            size="small"
-            color="info"
-            :to="`/payments/${item.id}`"
-          />
-          <VBtn
-            icon="tabler-edit"
-            variant="text"
-            size="small"
-            color="warning"
-            :to="`/payments/${item.id}/edit`"
-          />
-          <VBtn
-            icon="tabler-trash"
-            variant="text"
-            size="small"
-            color="error"
-            @click="handleDelete(item.id)"
-          />
+          <VBtn icon="tabler-eye" variant="text" size="small" color="info" :to="`/payments/${item.id}`" />
+          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/payments/${item.id}/edit`"
+            :disabled="!canManage('payment')" />
+          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="handleDelete(item.id)"
+            :disabled="!canManage('payment')" />
         </template>
       </VDataTable>
     </VCard>
+
+    <ConfirmDialog v-model:isDialogVisible="isDeleteDialogVisible"
+      confirmation-question="Are you sure you want to delete this payment record?" @confirm="confirmDelete" />
   </div>
 </template>

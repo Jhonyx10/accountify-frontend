@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
 import { $api } from '@/utils/api'
+import { useModulePermission } from '@/plugins/casl/index'
+import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
 
 definePage({
   meta: {
@@ -8,6 +10,8 @@ definePage({
   },
 })
 
+
+const { canManage } = useModulePermission()
 interface BankAccountInfo {
   id: number
   bank_name: string
@@ -39,6 +43,8 @@ const itemsPerPage = ref(15)
 const totalItems = ref(0)
 const selectedStatus = ref<string | null>(null)
 const snackbar = ref({ show: false, text: '', color: 'success' })
+const isDeleteDialogVisible = ref(false)
+const transferToDelete = ref<number | null>(null)
 
 const statusOptions = ['All', 'Completed', 'Pending', 'Failed']
 
@@ -87,30 +93,27 @@ const handleSearch = () => {
   fetchTransfers()
 }
 
-const confirmDelete = ref<number | null>(null)
-
-const handleDelete = async (id: number) => {
-  if (confirmDelete.value !== id) {
-    confirmDelete.value = id
-    return
-  }
-  try {
-    deleting.value = id
-    await $api(`/transfers/${id}`, { method: 'DELETE' })
-    showSnackbar('Transfer deleted successfully', 'success')
-    fetchTransfers()
-  }
-  catch (error) {
-    showSnackbar('Failed to delete transfer', 'error')
-  }
-  finally {
-    deleting.value = null
-    confirmDelete.value = null
-  }
+const triggerDelete = (id: number) => {
+  transferToDelete.value = id
+  isDeleteDialogVisible.value = true
 }
 
-const cancelConfirm = () => {
-  confirmDelete.value = null
+const handleDelete = async (confirmed: boolean) => {
+  if (confirmed && transferToDelete.value) {
+    try {
+      deleting.value = transferToDelete.value
+      await $api(`/transfers/${transferToDelete.value}`, { method: 'DELETE' })
+      showSnackbar('Transfer deleted successfully', 'success')
+      fetchTransfers()
+    }
+    catch (error) {
+      showSnackbar('Failed to delete transfer', 'error')
+    }
+    finally {
+      deleting.value = null
+      transferToDelete.value = null
+    }
+  }
 }
 
 const showSnackbar = (text: string, color = 'success') => {
@@ -139,11 +142,8 @@ const getStatusColor = (status: string) => {
           Log and monitor internal funds movement between bank accounts
         </p>
       </div>
-      <VBtn
-        color="primary"
-        prepend-icon="tabler-arrows-left-right"
-        to="/transfers/create"
-      >
+      <VBtn color="primary" prepend-icon="tabler-arrows-left-right" to="/transfers/create"
+        :disabled="!canManage('transfer')">
         New Transfer
       </VBtn>
     </div>
@@ -152,42 +152,17 @@ const getStatusColor = (status: string) => {
     <VCard class="mb-6">
       <VCardText>
         <VRow>
-          <VCol
-            cols="12"
-            md="5"
-          >
-            <VTextField
-              v-model="search"
-              placeholder="Search by reference or description..."
-              prepend-inner-icon="tabler-search"
-              clearable
-              hide-details
-              @keyup.enter="handleSearch"
-              @click:clear="handleSearch"
-            />
+          <VCol cols="12" md="5">
+            <VTextField v-model="search" placeholder="Search by reference or description..."
+              prepend-inner-icon="tabler-search" clearable hide-details @keyup.enter="handleSearch"
+              @click:clear="handleSearch" />
           </VCol>
-          <VCol
-            cols="12"
-            md="3"
-          >
-            <VSelect
-              v-model="selectedStatus"
-              :items="statusOptions"
-              label="Status"
-              placeholder="All Statuses"
-              clearable
-              hide-details
-            />
+          <VCol cols="12" md="3">
+            <VSelect v-model="selectedStatus" :items="statusOptions" label="Status" placeholder="All Statuses" clearable
+              hide-details />
           </VCol>
-          <VCol
-            cols="12"
-            md="2"
-          >
-            <VBtn
-              color="primary"
-              block
-              @click="handleSearch"
-            >
+          <VCol cols="12" md="2">
+            <VBtn color="primary" block @click="handleSearch">
               Search
             </VBtn>
           </VCol>
@@ -197,21 +172,11 @@ const getStatusColor = (status: string) => {
 
     <!-- Data Table -->
     <VCard>
-      <VDataTableServer
-        :headers="headers"
-        :items="transfers"
-        :items-length="totalItems"
-        :loading="loading"
-        :items-per-page="itemsPerPage"
-        :page="page"
-        @update:page="page = $event; fetchTransfers()"
-        @update:items-per-page="itemsPerPage = $event; page = 1; fetchTransfers()"
-      >
+      <VDataTableServer :headers="headers" :items="transfers" :items-length="totalItems" :loading="loading"
+        :items-per-page="itemsPerPage" :page="page" @update:page="page = $event; fetchTransfers()"
+        @update:items-per-page="itemsPerPage = $event; page = 1; fetchTransfers()">
         <template #item.reference="{ item }">
-          <RouterLink
-            :to="`/transfers/${item.id}`"
-            class="text-primary font-weight-medium text-decoration-none"
-          >
+          <RouterLink :to="`/transfers/${item.id}`" class="text-primary font-weight-medium text-decoration-none">
             {{ item.reference || `TRF-${item.id}` }}
           </RouterLink>
         </template>
@@ -229,63 +194,22 @@ const getStatusColor = (status: string) => {
         </template>
 
         <template #item.status="{ item }">
-          <VChip
-            :color="getStatusColor(item.status)"
-            size="small"
-            class="text-uppercase"
-          >
+          <VChip :color="getStatusColor(item.status)" size="small" class="text-uppercase">
             {{ item.status }}
           </VChip>
         </template>
 
         <template #item.actions="{ item }">
-          <VBtn
-            icon="tabler-eye"
-            variant="text"
-            size="small"
-            color="info"
-            :to="`/transfers/${item.id}`"
-          />
-          <VBtn
-            icon="tabler-edit"
-            variant="text"
-            size="small"
-            color="warning"
-            :to="`/transfers/${item.id}/edit`"
-          />
-          <template v-if="confirmDelete === item.id">
-            <VBtn
-              icon="tabler-check"
-              variant="text"
-              size="small"
-              color="error"
-              :loading="deleting === item.id"
-              @click="handleDelete(item.id)"
-            />
-            <VBtn
-              icon="tabler-x"
-              variant="text"
-              size="small"
-              @click="cancelConfirm"
-            />
-          </template>
-          <VBtn
-            v-else
-            icon="tabler-trash"
-            variant="text"
-            size="small"
-            color="error"
-            @click="handleDelete(item.id)"
-          />
+          <VBtn icon="tabler-eye" variant="text" size="small" color="info" :to="`/transfers/${item.id}`" />
+          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/transfers/${item.id}/edit`"
+            :disabled="!canManage('transfer')" />
+          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="triggerDelete(item.id)"
+            :disabled="!canManage('transfer')" />
         </template>
 
         <template #no-data>
           <div class="text-center py-8 text-medium-emphasis">
-            <VIcon
-              icon="tabler-arrows-left-right"
-              size="48"
-              class="mb-3 opacity-30"
-            />
+            <VIcon icon="tabler-arrows-left-right" size="48" class="mb-3 opacity-30" />
             <p>No transfers found. Click <strong>New Transfer</strong> to get started.</p>
           </div>
         </template>
@@ -293,13 +217,11 @@ const getStatusColor = (status: string) => {
     </VCard>
 
     <!-- Snackbar -->
-    <VSnackbar
-      v-model="snackbar.show"
-      :color="snackbar.color"
-      location="top right"
-      timeout="3000"
-    >
+    <VSnackbar v-model="snackbar.show" :color="snackbar.color" location="top right" timeout="3000">
       {{ snackbar.text }}
     </VSnackbar>
+
+    <ConfirmDialog v-model:isDialogVisible="isDeleteDialogVisible"
+      confirmation-question="Are you sure you want to delete this transfer?" @confirm="handleDelete" />
   </div>
 </template>

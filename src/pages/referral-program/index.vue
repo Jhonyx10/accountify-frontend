@@ -19,7 +19,7 @@ const referralData = ref<any[]>([])
 const fetchReferrals = async () => {
   loading.value = true
   try {
-    const response = await $api('/api/referrals')
+    const response = await $api('/referrals')
     if (response.success && response.data) {
       referralData.value = response.data.transactions || []
       globalRewardAmount.value = response.data.saveRewardAmount
@@ -88,7 +88,7 @@ const globalRewardAmount = ref<number | null>(null)
 const saveSettings = async () => {
   isSubmitting.value = true
   try {
-    const response = await $api('/api/referral-settings', {
+    const response = await $api('/referral-settings', {
       method: 'POST',
       body: {
         saveRewardAmount: globalRewardAmount.value,

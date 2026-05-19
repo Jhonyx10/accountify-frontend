@@ -2,6 +2,7 @@
 import { onMounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { $api } from '@/utils/api'
+import { useModulePermission } from '@/composables/useModulePermission'
 
 definePage({
   meta: {
@@ -9,6 +10,8 @@ definePage({
   },
 })
 
+
+const { canManage } = useModulePermission('notification template')
 const route = useRoute()
 const router = useRouter()
 const id = route.params.id as string
@@ -248,7 +251,7 @@ const autoTranslate = async (quiet: boolean | Event = false) => {
               label="Language" variant="outlined" hide-details />
 
             <VBtn variant="tonal" class="mt-4" prepend-icon="tabler-plus" block color="primary"
-              @click="openAddLangDialog">
+              @click="openAddLangDialog" v-if="canManage">
               Add New Language
             </VBtn>
           </VCardText>
@@ -295,7 +298,7 @@ const autoTranslate = async (quiet: boolean | Event = false) => {
             </VBtn>
 
             <VBtn color="primary" variant="elevated" prepend-icon="tabler-device-floppy" :loading="isSaving"
-              @click="saveLanguageContent">
+              @click="saveLanguageContent" v-if="canManage">
               Save Changes
             </VBtn>
           </VCardActions>

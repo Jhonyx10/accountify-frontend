@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
 import { $api } from '@/utils/api'
+import { onMounted, ref } from 'vue'
+import { useModulePermission } from '@/plugins/casl/index'
+import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
 
 // Define route meta
 definePage({
@@ -9,6 +11,8 @@ definePage({
   },
 })
 
+
+const { canManage } = useModulePermission()
 interface Vendor {
   id: number
   vender_id: string
@@ -25,6 +29,8 @@ const search = ref('')
 const page = ref(1)
 const itemsPerPage = ref(10)
 const totalItems = ref(0)
+const isDeleteDialogVisible = ref(false)
+const vendorToDelete = ref<number | null>(null)
 
 // Table headers
 const headers = [
@@ -70,11 +76,15 @@ const handleSearch = () => {
   fetchVendors()
 }
 
-// Handle delete
-const handleDelete = async (id: number) => {
-  if (confirm('Are you sure you want to delete this vendor?')) {
+const handleDelete = (id: number) => {
+  vendorToDelete.value = id
+  isDeleteDialogVisible.value = true
+}
+
+const confirmDelete = async (confirmed: boolean) => {
+  if (confirmed && vendorToDelete.value) {
     try {
-      await $api(`/venders/${id}`, { method: 'DELETE' })
+      await $api(`/venders/${vendorToDelete.value}`, { method: 'DELETE' })
       fetchVendors()
     }
     catch (error) {
@@ -109,7 +119,7 @@ const formatDate = (dateString: string) => {
         color="primary"
         prepend-icon="tabler-plus"
         to="/vendors/create"
-      >
+       :disabled="!canManage('vendor')">
         Add Vendor
       </VBtn>
     </div>
@@ -180,17 +190,21 @@ const formatDate = (dateString: string) => {
             variant="text"
             size="small"
             color="warning"
-            :to="`/vendors/${item.id}/edit`"
-          />
+            :to="`/vendors/${item.id}/edit`" :disabled="!canManage('vendor')" />
           <VBtn
             icon="tabler-trash"
             variant="text"
             size="small"
             color="error"
-            @click="handleDelete(item.id)"
-          />
+            @click="handleDelete(item.id)" :disabled="!canManage('vendor')" />
         </template>
       </VDataTable>
     </VCard>
+
+    <ConfirmDialog
+      v-model:isDialogVisible="isDeleteDialogVisible"
+      confirmation-question="Are you sure you want to delete this vendor?"
+      @confirm="confirmDelete"
+    />
   </div>
 </template>

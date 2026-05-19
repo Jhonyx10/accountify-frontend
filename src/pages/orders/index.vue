@@ -1,12 +1,15 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { $api } from '@/utils/api'
+import { usePermission } from '@/composables/usePermission'
 
 definePage({
   meta: {
     title: 'Orders',
   },
 })
+
+const { canManage } = usePermission()
 
 interface Order {
   id: number
@@ -126,43 +129,17 @@ const getStatusColor = (status: string) => {
     <VCard class="mb-6">
       <VCardText>
         <VRow>
-          <VCol
-            cols="12"
-            md="4"
-          >
-            <VTextField
-              v-model="search"
-              placeholder="Search order ID, name, email..."
-              prepend-inner-icon="tabler-search"
-              clearable
-              hide-details
-              @keyup.enter="handleSearch"
-              @click:clear="handleSearch"
-            />
+          <VCol cols="12" md="4">
+            <VTextField v-model="search" placeholder="Search order ID, name, email..."
+              prepend-inner-icon="tabler-search" clearable hide-details @keyup.enter="handleSearch"
+              @click:clear="handleSearch" />
           </VCol>
-          <VCol
-            cols="12"
-            md="3"
-          >
-            <VSelect
-              v-model="selectedStatus"
-              :items="statusOptions"
-              label="Payment Status"
-              placeholder="All Statuses"
-              clearable
-              hide-details
-              @update:model-value="handleSearch"
-            />
+          <VCol cols="12" md="3">
+            <VSelect v-model="selectedStatus" :items="statusOptions" label="Payment Status" placeholder="All Statuses"
+              clearable hide-details @update:model-value="handleSearch" />
           </VCol>
-          <VCol
-            cols="12"
-            md="2"
-          >
-            <VBtn
-              color="primary"
-              block
-              @click="handleSearch"
-            >
+          <VCol cols="12" md="2">
+            <VBtn color="primary" block @click="handleSearch">
               Search
             </VBtn>
           </VCol>
@@ -172,16 +149,9 @@ const getStatusColor = (status: string) => {
 
     <!-- Data Table -->
     <VCard>
-      <VDataTable
-        :headers="headers as any"
-        :items="orders"
-        :loading="loading"
-        :items-per-page="itemsPerPage"
-        :page="page"
-        :items-length="totalItems"
-        @update:page="page = $event; fetchOrders()"
-        @update:items-per-page="itemsPerPage = $event; fetchOrders()"
-      >
+      <VDataTable :headers="headers as any" :items="orders" :loading="loading" :items-per-page="itemsPerPage"
+        :page="page" :items-length="totalItems" @update:page="page = $event; fetchOrders()"
+        @update:items-per-page="itemsPerPage = $event; fetchOrders()">
         <template #item.order_id="{ item }">
           <span class="font-weight-medium font-monospace text-primary">{{ item.order_id }}</span>
         </template>
@@ -194,11 +164,7 @@ const getStatusColor = (status: string) => {
         </template>
 
         <template #item.plan="{ item }">
-          <VChip
-            variant="tonal"
-            size="small"
-            color="primary"
-          >
+          <VChip variant="tonal" size="small" color="primary">
             {{ item.plan_name }}
           </VChip>
         </template>
@@ -207,7 +173,7 @@ const getStatusColor = (status: string) => {
           <span class="font-weight-bold">₱{{ Number(item.price).toLocaleString('en-PH', {
             minimumFractionDigits: 2,
           }) }} <span class="text-caption text-medium-emphasis">{{
-            item.price_currency }}</span></span>
+              item.price_currency }}</span></span>
         </template>
 
         <template #item.created_at="{ item }">
@@ -220,38 +186,20 @@ const getStatusColor = (status: string) => {
 
         <template #item.payment_status="{ item }">
           <div class="d-flex align-center gap-2">
-            <VChip
-              :color="getStatusColor(item.payment_status)"
-              size="small"
-              class="text-capitalize"
-            >
+            <VChip :color="getStatusColor(item.payment_status)" size="small" class="text-capitalize">
               {{ item.payment_status }}
             </VChip>
-            <VTooltip
-              v-if="item.is_refund == 1"
-              text="Refunded"
-            >
+            <VTooltip v-if="item.is_refund == 1" text="Refunded">
               <template #activator="{ props }">
-                <VIcon
-                  v-bind="props"
-                  icon="tabler-receipt-refund"
-                  color="warning"
-                  size="20"
-                />
+                <VIcon v-bind="props" icon="tabler-receipt-refund" color="warning" size="20" />
               </template>
             </VTooltip>
           </div>
         </template>
 
         <template #item.actions="{ item }">
-          <VBtn
-            v-if="item.payment_status === 'succeeded' && item.is_refund == 0"
-            prepend-icon="tabler-cash-banknote"
-            variant="text"
-            size="small"
-            color="error"
-            @click="handleRefund(item.id)"
-          >
+          <VBtn v-if="item.payment_status === 'succeeded' && item.is_refund == 0" prepend-icon="tabler-cash-banknote"
+            variant="text" size="small" color="error" :disabled="!canManage('order')" @click="handleRefund(item.id)">
             Refund
           </VBtn>
         </template>

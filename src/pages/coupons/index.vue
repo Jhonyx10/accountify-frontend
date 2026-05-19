@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
 import { $api } from '@/utils/api'
+import { useModulePermission } from '@/plugins/casl/index'
 
 definePage({
   meta: {
@@ -8,6 +9,8 @@ definePage({
   },
 })
 
+
+const { canManage } = useModulePermission()
 interface Coupon {
   id: number
   name: string
@@ -76,7 +79,7 @@ watch(() => form.value.name, (newName) => {
   if (suggestCodeTimeout) clearTimeout(suggestCodeTimeout)
   suggestCodeTimeout = setTimeout(async () => {
     try {
-      const response = await $api('/api/coupons/suggest-code', {
+      const response = await $api('/coupons/suggest-code', {
         method: 'POST',
         body: { title: newName },
       })
@@ -101,7 +104,7 @@ const fetchCoupons = async () => {
   try {
     loading.value = true
 
-    let url = `/api/coupons?page=${page.value}&per_page=${itemsPerPage.value}`
+    let url = `/coupons?page=${page.value}&per_page=${itemsPerPage.value}`
 
     if (selectedStatus.value !== null)
       url += `&is_active=${selectedStatus.value}`
@@ -168,7 +171,7 @@ const confirmDelete = async () => {
 
   isDeleting.value = true
   try {
-    await $api(`/api/coupons/${couponToDelete.value.id}`, { method: 'DELETE' })
+    await $api(`/coupons/${couponToDelete.value.id}`, { method: 'DELETE' })
     isDeleteDialogVisible.value = false
     fetchCoupons()
   }
@@ -188,7 +191,7 @@ const submitForm = async () => {
   if (valid) {
     isSubmitting.value = true
     try {
-      const url = dialogMode.value === 'add' ? '/api/coupons' : `/api/coupons/${form.value.id}`
+      const url = dialogMode.value === 'add' ? '/coupons' : `/coupons/${form.value.id}`
       const method = dialogMode.value === 'add' ? 'POST' : 'PUT'
 
       await $api(url, {
@@ -231,7 +234,7 @@ const showDatePicker = (e: Event) => {
           Manage promotional discounts for subscription plans.
         </p>
       </div>
-      <VBtn color="primary" prepend-icon="tabler-plus" @click="openAddDialog">
+      <VBtn color="primary" prepend-icon="tabler-plus" @click="openAddDialog" :disabled="!canManage('coupon')">
         Add Coupon
       </VBtn>
     </div>
@@ -300,8 +303,10 @@ const showDatePicker = (e: Event) => {
         </template>
 
         <template #item.actions="{ item }">
-          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" @click="openEditDialog(item)" />
-          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="openDeleteConfirm(item)" />
+          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" @click="openEditDialog(item)"
+            :disabled="!canManage('coupon')" />
+          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="openDeleteConfirm(item)"
+            :disabled="!canManage('coupon')" />
         </template>
       </VDataTable>
     </VCard>

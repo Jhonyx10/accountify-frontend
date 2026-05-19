@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useApi } from '@/composables/useApi'
+import { useModulePermission } from '@/plugins/casl/index'
+import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
 
 // Define route meta
 definePage({
@@ -9,6 +11,8 @@ definePage({
   },
 })
 
+
+const { canManage } = useModulePermission()
 interface Customer {
   id: number
   name: string
@@ -39,9 +43,8 @@ const page = ref(1)
 const itemsPerPage = ref(10)
 const totalItems = ref(0)
 const selectedStatus = ref<string | null>(null)
-const deleteDialog = ref(false)
+const isDeleteDialogVisible = ref(false)
 const deleteTargetId = ref<number | null>(null)
-const deleting = ref(false)
 const snackbar = ref(false)
 const snackbarText = ref('')
 const snackbarColor = ref('success')
@@ -68,61 +71,68 @@ import { $api } from '@/utils/api'
 
 // Fetch proposals
 const fetchProposals = async () => {
-    try {
-        loading.value = true
+  try {
+    loading.value = true
 
-        const response = await $api('/proposals', {
-            params: {
-                page: page.value,
-                per_page: itemsPerPage.value,
-                search: search.value || undefined,
-                status: selectedStatus.value && selectedStatus.value !== 'All' ? selectedStatus.value : undefined,
-            },
-        })
+    const response = await $api('/proposals', {
+      params: {
+        page: page.value,
+        per_page: itemsPerPage.value,
+        search: search.value || undefined,
+        status: selectedStatus.value && selectedStatus.value !== 'All' ? selectedStatus.value : undefined,
+      },
+    })
 
-        const data = response.data || []
+    const data = response.data || []
 
-        proposals.value = data.map((p: any) => ({
-            id: p.id,
-            proposal_id: p.proposal_id || `#PROP${String(p.id).padStart(5, '0')}`,
-            customer_name: p.customer?.name || 'N/A',
-            issue_date: p.issue_date,
-            due_date: p.due_date || '',
-            amount: p.total_amount || 0,
-            status: p.status || 'Draft',
-        }))
+    proposals.value = data.map((p: any) => ({
+      id: p.id,
+      proposal_id: p.proposal_id || `#PROP${String(p.id).padStart(5, '0')}`,
+      customer_name: p.customer?.name || 'N/A',
+      issue_date: p.issue_date,
+      due_date: p.due_date || '',
+      amount: p.total_amount || 0,
+      status: p.status || 'Draft',
+    }))
 
-        totalItems.value = response.meta?.total ?? proposals.value.length
-    }
-    catch (error) {
-        console.error('Error fetching proposals:', error)
-    }
-    finally {
-        loading.value = false
-    }
+    totalItems.value = response.meta?.total ?? proposals.value.length
+  }
+  catch (error) {
+    console.error('Error fetching proposals:', error)
+  }
+  finally {
+    loading.value = false
+  }
 }
 
 onMounted(() => {
-    fetchProposals()
+  fetchProposals()
 })
 
 // Handle search
 const handleSearch = () => {
-    page.value = 1
-    fetchProposals()
+  page.value = 1
+  fetchProposals()
 }
 
-// Handle delete
-const handleDelete = async (id: number) => {
-    if (confirm('Are you sure you want to delete this proposal?')) {
-        try {
-            await $api(`/proposals/${id}`, { method: 'DELETE' })
-            fetchProposals()
-        }
-        catch (error) {
-            console.error('Error deleting proposal:', error)
-        }
-    }
+const confirmDelete = (id: number) => {
+  deleteTargetId.value = id
+  isDeleteDialogVisible.value = true
+}
+
+const handleDelete = async (confirmed: boolean) => {
+  if (!confirmed || !deleteTargetId.value) return
+
+  try {
+    await $api(`/proposals/${deleteTargetId.value}`, { method: 'DELETE' })
+    fetchProposals()
+  }
+  catch (error) {
+    console.error('Error deleting proposal:', error)
+  }
+  finally {
+    deleteTargetId.value = null
+  }
 }
 
 // Status Color Mapper
@@ -156,11 +166,7 @@ const showSnackbar = (text: string, color: string = 'success') => {
           Manage and track estimates sent to customers
         </p>
       </div>
-      <VBtn
-        color="primary"
-        prepend-icon="tabler-plus"
-        to="/proposals/create"
-      >
+      <VBtn color="primary" prepend-icon="tabler-plus" to="/proposals/create" :disabled="!canManage('proposal')">
         Create Proposal
       </VBtn>
     </div>
@@ -169,45 +175,16 @@ const showSnackbar = (text: string, color: string = 'success') => {
     <VCard class="mb-6">
       <VCardText>
         <VRow>
-          <VCol
-            cols="12"
-            md="4"
-          >
-            <VTextField
-              v-model="search"
-              placeholder="Search proposals..."
-              prepend-inner-icon="tabler-search"
-              clearable
-              hide-details
-              @keyup.enter="handleSearch"
-              @click:clear="handleSearch"
-            />
+          <VCol cols="12" md="4">
+            <VTextField v-model="search" placeholder="Search proposals..." prepend-inner-icon="tabler-search" clearable
+              hide-details @keyup.enter="handleSearch" @click:clear="handleSearch" />
           </VCol>
-          <VCol
-            cols="12"
-            md="3"
-          >
-            <VSelect
-              v-model="selectedStatus"
-              :items="statusOptions"
-              item-title="title"
-              item-value="value"
-              label="Status"
-              placeholder="All Statuses"
-              clearable
-              hide-details
-              @update:model-value="handleSearch"
-            />
+          <VCol cols="12" md="3">
+            <VSelect v-model="selectedStatus" :items="statusOptions" item-title="title" item-value="value"
+              label="Status" placeholder="All Statuses" clearable hide-details @update:model-value="handleSearch" />
           </VCol>
-          <VCol
-            cols="12"
-            md="2"
-          >
-            <VBtn
-              color="primary"
-              block
-              @click="handleSearch"
-            >
+          <VCol cols="12" md="2">
+            <VBtn color="primary" block @click="handleSearch">
               Search
             </VBtn>
           </VCol>
@@ -217,21 +194,11 @@ const showSnackbar = (text: string, color: string = 'success') => {
 
     <!-- Data Table -->
     <VCard>
-      <VDataTable
-        :headers="headers"
-        :items="proposals"
-        :loading="loading"
-        :items-per-page="itemsPerPage"
-        :page="page"
-        :items-length="totalItems"
-        @update:page="page = $event; fetchProposals()"
-        @update:items-per-page="itemsPerPage = $event; fetchProposals()"
-      >
+      <VDataTable :headers="headers" :items="proposals" :loading="loading" :items-per-page="itemsPerPage" :page="page"
+        :items-length="totalItems" @update:page="page = $event; fetchProposals()"
+        @update:items-per-page="itemsPerPage = $event; fetchProposals()">
         <template #item.proposal_id="{ item }">
-          <RouterLink
-            :to="`/proposals/${item.id}`"
-            class="text-primary font-weight-medium text-decoration-none"
-          >
+          <RouterLink :to="`/proposals/${item.id}`" class="text-primary font-weight-medium text-decoration-none">
             #PROP{{ String(item.proposal_id).padStart(5, '0') }}
           </RouterLink>
         </template>
@@ -245,90 +212,31 @@ const showSnackbar = (text: string, color: string = 'success') => {
         </template>
 
         <template #item.status_label="{ item }">
-          <VChip
-            :color="getStatusColor(item.status_label)"
-            size="small"
-            class="text-uppercase"
-          >
+          <VChip :color="getStatusColor(item.status_label)" size="small" class="text-uppercase">
             {{ item.status_label }}
           </VChip>
-          <VChip
-            v-if="item.is_convert"
-            color="success"
-            variant="outlined"
-            size="x-small"
-            class="ml-1"
-          >
+          <VChip v-if="item.is_convert" color="success" variant="outlined" size="x-small" class="ml-1">
             Converted
           </VChip>
         </template>
 
         <template #item.actions="{ item }">
-          <VBtn
-            icon="tabler-eye"
-            variant="text"
-            size="small"
-            color="info"
-            :to="`/proposals/${item.id}`"
-          />
-          <VBtn
-            icon="tabler-edit"
-            variant="text"
-            size="small"
-            color="warning"
-            :disabled="item.is_convert === 1"
-            :to="`/proposals/${item.id}/edit`"
-          />
-          <VBtn
-            icon="tabler-trash"
-            variant="text"
-            size="small"
-            color="error"
-            :disabled="item.is_convert === 1"
-            @click="confirmDelete(item.id)"
-          />
+          <VBtn icon="tabler-eye" variant="text" size="small" color="info" :to="`/proposals/${item.id}`" />
+          <VBtn icon="tabler-edit" variant="text" size="small" color="warning"
+            :disabled="item.is_convert === 1 || !canManage('proposal')" :to="`/proposals/${item.id}/edit`" />
+          <VBtn icon="tabler-trash" variant="text" size="small" color="error"
+            :disabled="item.is_convert === 1 || !canManage('proposal')" @click="confirmDelete(item.id)" />
         </template>
       </VDataTable>
     </VCard>
 
     <!-- Delete Confirmation Dialog -->
-    <VDialog
-      v-model="deleteDialog"
-      max-width="420"
-    >
-      <VCard>
-        <VCardTitle class="text-h5 pa-6">
-          Delete Proposal
-        </VCardTitle>
-        <VCardText>
-          Are you sure you want to delete this proposal? This action cannot be undone.
-        </VCardText>
-        <VCardActions class="pa-6 pt-0">
-          <VSpacer />
-          <VBtn
-            color="secondary"
-            variant="tonal"
-            @click="deleteDialog = false"
-          >
-            Cancel
-          </VBtn>
-          <VBtn
-            color="error"
-            :loading="deleting"
-            @click="handleDelete"
-          >
-            Delete
-          </VBtn>
-        </VCardActions>
-      </VCard>
-    </VDialog>
+    <ConfirmDialog v-model:isDialogVisible="isDeleteDialogVisible"
+      confirmation-question="Are you sure you want to delete this proposal? This action cannot be undone."
+      @confirm="handleDelete" />
 
     <!-- Snackbar -->
-    <VSnackbar
-      v-model="snackbar"
-      :color="snackbarColor"
-      :timeout="3000"
-    >
+    <VSnackbar v-model="snackbar" :color="snackbarColor" :timeout="3000">
       {{ snackbarText }}
     </VSnackbar>
   </div>

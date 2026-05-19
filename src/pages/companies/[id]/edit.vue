@@ -52,7 +52,7 @@ const fetchCompanyData = async () => {
 
     const companyId = route.params.id
 
-    const response = await $api(`/api/companies/${companyId}`)
+    const response = await $api(`/companies/${companyId}`)
     const company = response.data
 
     form.value = {
@@ -113,7 +113,7 @@ const submitForm = async () => {
         payload.password_confirmation = form.value.password_confirmation
       }
 
-      await $api(`/api/companies/${companyId}`, {
+      await $api(`/companies/${companyId}`, {
         method: 'PUT',
         body: payload,
       })

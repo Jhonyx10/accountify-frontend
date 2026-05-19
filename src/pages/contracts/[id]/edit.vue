@@ -46,7 +46,7 @@ const rules = {
 const formRef = ref()
 
 const fetchCustomers = async () => {
-  const { data, error } = await useApi('/api/customers?per_page=100').get().json()
+  const { data, error } = await useApi('/customers?per_page=100').get().json()
   if (!error.value && data.value) {
     customers.value = data.value.data.map((item: any) => ({
       title: item.name,
@@ -56,7 +56,7 @@ const fetchCustomers = async () => {
 }
 
 const fetchContractTypes = async () => {
-  const { data, error } = await useApi('/api/contract-types?per_page=100').get().json()
+  const { data, error } = await useApi('/contract-types?per_page=100').get().json()
   if (!error.value && data.value) {
     contractTypes.value = data.value.data.map((item: any) => ({
       title: item.name,
@@ -67,7 +67,7 @@ const fetchContractTypes = async () => {
 
 const fetchContract = async () => {
   try {
-    const { data, error } = await useApi(`/api/contracts/${contractId}`).get().json()
+    const { data, error } = await useApi(`/contracts/${contractId}`).get().json()
     if (!error.value && data.value) {
       const item = data.value.data
       form.value = {
@@ -104,7 +104,7 @@ const submitForm = async () => {
   if (valid) {
     isSubmitting.value = true
     try {
-      const { data, error } = await useApi(`/api/contracts/${contractId}`).put(form.value).json()
+      const { data, error } = await useApi(`/contracts/${contractId}`).put(form.value).json()
 
       if (!error.value && data.value)
         router.push(`/contracts/${contractId}`)

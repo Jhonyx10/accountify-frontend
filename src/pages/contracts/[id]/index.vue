@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useApi } from '@/composables/useApi'
 import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
+import { useModulePermission } from '@/composables/useModulePermission'
 
 definePage({
   meta: {
@@ -12,6 +13,8 @@ definePage({
   },
 })
 
+
+const { canManage } = useModulePermission('contract')
 const router = useRouter()
 const route = useRoute()
 const contractId = route.params.id
@@ -36,7 +39,7 @@ const contract = ref({
 const fetchContract = async () => {
   loading.value = true
   try {
-    const { data, error } = await useApi(`/api/contracts/${contractId}`).get().json()
+    const { data, error } = await useApi(`/contracts/${contractId}`).get().json()
 
     if (!error.value && data.value) {
       const item = data.value.data
@@ -71,7 +74,7 @@ const handleDelete = async (confirmed: boolean) => {
 
   isDeleting.value = true
   try {
-    const { error } = await useApi(`/api/contracts/${contractId}`).delete().json()
+    const { error } = await useApi(`/contracts/${contractId}`).delete().json()
     if (!error.value) {
       router.push('/contracts')
     }
@@ -119,13 +122,13 @@ const getStatusColor = (status: string) => {
           Action
           <VMenu activator="parent">
             <VList>
-              <VListItem :to="`/contracts/${contractId}/edit`">
+              <VListItem v-if="canManage" :to="`/contracts/${contractId}/edit`">
                 <template #prepend>
                   <VIcon icon="tabler-edit" />
                 </template>
                 <VListItemTitle>Edit</VListItemTitle>
               </VListItem>
-              <VListItem color="error" @click="isConfirmDialogVisible = true">
+              <VListItem v-if="canManage" color="error" @click="isConfirmDialogVisible = true">
                 <template #prepend>
                   <VIcon icon="tabler-trash" />
                 </template>

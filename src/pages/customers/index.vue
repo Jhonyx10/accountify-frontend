@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { $api } from '@/utils/api'
 import { onMounted, ref } from 'vue'
-import { $api } from '@/utils/api'
+import { useModulePermission } from '@/plugins/casl/index'
+import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
 
 // Define route meta
 definePage({
@@ -10,6 +11,8 @@ definePage({
   },
 })
 
+
+const { canManage } = useModulePermission()
 interface Customer {
   id: number
   customer_id: number
@@ -27,6 +30,8 @@ const search = ref('')
 const page = ref(1)
 const itemsPerPage = ref(10)
 const totalItems = ref(0)
+const isDeleteDialogVisible = ref(false)
+const customerToDelete = ref<number | null>(null)
 
 // Snackbar
 const snackbar = ref(false)
@@ -48,7 +53,7 @@ const headers = [
 const fetchCustomers = async () => {
   try {
     loading.value = true
-    const response = await $api('/api/customers', {
+    const response = await $api('/customers', {
       query: {
         page: page.value,
         per_page: itemsPerPage.value,
@@ -84,11 +89,15 @@ const handleSearch = () => {
   fetchCustomers()
 }
 
-// Handle delete
-const handleDelete = async (id: number) => {
-  if (confirm('Are you sure you want to delete this customer?')) {
+const handleDelete = (id: number) => {
+  customerToDelete.value = id
+  isDeleteDialogVisible.value = true
+}
+
+const confirmDelete = async (confirmed: boolean) => {
+  if (confirmed && customerToDelete.value) {
     try {
-      await $api(`/api/customers/${id}`, { method: 'DELETE' })
+      await $api(`/customers/${customerToDelete.value}`, { method: 'DELETE' })
       fetchCustomers()
     } catch (error) {
       console.error('Delete customer error:', error)
@@ -109,7 +118,7 @@ const handleDelete = async (id: number) => {
           Manage your customers
         </p>
       </div>
-      <VBtn color="primary" prepend-icon="tabler-plus" to="/customers/create">
+      <VBtn color="primary" prepend-icon="tabler-plus" to="/customers/create" :disabled="!canManage('customer')">
         Add Customer
       </VBtn>
     </div>
@@ -138,49 +147,21 @@ const handleDelete = async (id: number) => {
         @update:items-per-page="itemsPerPage = $event; fetchCustomers()">
         <template #item.actions="{ item }">
           <VBtn icon="tabler-eye" variant="text" size="small" color="info" :to="`/customers/${item.id}`" />
-          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/customers/${item.id}/edit`" />
-          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="handleDelete(item.id)" />
+          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/customers/${item.id}/edit`"
+            :disabled="!canManage('customer')" />
+          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="handleDelete(item.id)"
+            :disabled="!canManage('customer')" />
         </template>
       </VDataTable>
     </VCard>
 
     <!-- Delete Confirmation Dialog -->
-    <VDialog
-      v-model="deleteDialog"
-      max-width="420"
-    >
-      <VCard>
-        <VCardTitle class="text-h6 pt-4 px-6">
-          Confirm Delete
-        </VCardTitle>
-        <VCardText class="px-6">
-          Are you sure you want to delete this customer? This action cannot be undone.
-        </VCardText>
-        <VCardActions class="px-6 pb-4">
-          <VSpacer />
-          <VBtn
-            variant="tonal"
-            @click="deleteDialog = false"
-          >
-            Cancel
-          </VBtn>
-          <VBtn
-            color="error"
-            :loading="deleteLoading"
-            @click="handleDelete"
-          >
-            Delete
-          </VBtn>
-        </VCardActions>
-      </VCard>
-    </VDialog>
+    <ConfirmDialog v-model:isDialogVisible="isDeleteDialogVisible"
+      confirmation-question="Are you sure you want to delete this customer? This action cannot be undone."
+      @confirm="confirmDelete" />
 
     <!-- Snackbar -->
-    <VSnackbar
-      v-model="snackbar"
-      :color="snackbarColor"
-      :timeout="3000"
-    >
+    <VSnackbar v-model="snackbar" :color="snackbarColor" :timeout="3000">
       {{ snackbarText }}
     </VSnackbar>
   </div>

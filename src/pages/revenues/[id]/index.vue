@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { useModulePermission } from '@/composables/useModulePermission'
 
 definePage({
   meta: {
@@ -9,6 +10,8 @@ definePage({
   },
 })
 
+
+const { canManage } = useModulePermission('revenue')
 const route = useRoute()
 const loading = ref(true)
 
@@ -80,21 +83,11 @@ onMounted(() => {
         </p>
       </div>
       <div class="d-flex gap-4">
-        <VBtn
-          v-if="revenue"
-          color="warning"
-          variant="tonal"
-          prepend-icon="tabler-edit"
-          :to="`/revenues/${revenue.id}/edit`"
-        >
+        <VBtn v-if="revenue && canManage" color="warning" variant="tonal" prepend-icon="tabler-edit"
+          :to="`/revenues/${revenue.id}/edit`">
           Edit Record
         </VBtn>
-        <VBtn
-          color="secondary"
-          variant="tonal"
-          prepend-icon="tabler-arrow-left"
-          to="/revenues"
-        >
+        <VBtn color="secondary" variant="tonal" prepend-icon="tabler-arrow-left" to="/revenues">
           Back
         </VBtn>
       </div>
@@ -102,36 +95,19 @@ onMounted(() => {
 
     <!-- Content Skeleton -->
     <VRow v-if="loading">
-      <VCol
-        cols="12"
-        class="text-center"
-      >
-        <VProgressCircular
-          indeterminate
-          color="primary"
-        />
+      <VCol cols="12" class="text-center">
+        <VProgressCircular indeterminate color="primary" />
       </VCol>
     </VRow>
 
     <div v-else-if="revenue">
       <VRow>
-        <VCol
-          cols="12"
-          md="4"
-        >
+        <VCol cols="12" md="4">
           <!-- Summary Card -->
           <VCard class="h-100 text-center custom-padding border bg-var-theme-surface">
             <VCardText class="pa-6">
-              <VAvatar
-                size="64"
-                color="success"
-                variant="tonal"
-                class="mb-4"
-              >
-                <VIcon
-                  icon="tabler-coin"
-                  size="32"
-                />
+              <VAvatar size="64" color="success" variant="tonal" class="mb-4">
+                <VIcon icon="tabler-coin" size="32" />
               </VAvatar>
 
               <div class="text-caption text-medium-emphasis text-uppercase font-weight-medium mb-1">
@@ -142,12 +118,7 @@ onMounted(() => {
                 +₱{{ revenue.amount.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
               </h3>
 
-              <VChip
-                color="info"
-                size="small"
-                variant="tonal"
-                class="mb-6"
-              >
+              <VChip color="info" size="small" variant="tonal" class="mb-6">
                 {{ revenue.category }}
               </VChip>
 
@@ -171,56 +142,31 @@ onMounted(() => {
           </VCard>
         </VCol>
 
-        <VCol
-          cols="12"
-          md="8"
-        >
+        <VCol cols="12" md="8">
           <!-- Relational Data -->
-          <VCard
-            title="Transaction Details"
-            class="mb-6"
-          >
+          <VCard title="Transaction Details" class="mb-6">
             <VCardText>
               <VRow>
-                <VCol
-                  cols="12"
-                  sm="6"
-                >
+                <VCol cols="12" sm="6">
                   <div class="d-flex align-center gap-3 mb-2">
-                    <VAvatar
-                      color="primary"
-                      variant="tonal"
-                      rounded
-                    >
+                    <VAvatar color="primary" variant="tonal" rounded>
                       <VIcon icon="tabler-building-bank" />
                     </VAvatar>
                     <div>
                       <div class="text-caption text-medium-emphasis">
                         Deposited To Account
                       </div>
-                      <RouterLink
-                        :to="`/bank-accounts/${revenue.account_id}`"
-                        class="font-weight-medium text-primary text-decoration-none"
-                      >
+                      <RouterLink :to="`/bank-accounts/${revenue.account_id}`"
+                        class="font-weight-medium text-primary text-decoration-none">
                         {{ revenue.account }}
                       </RouterLink>
                     </div>
                   </div>
                 </VCol>
 
-                <VCol
-                  cols="12"
-                  sm="6"
-                >
-                  <div
-                    v-if="revenue.customer"
-                    class="d-flex align-center gap-3 mb-2"
-                  >
-                    <VAvatar
-                      color="secondary"
-                      variant="tonal"
-                      rounded
-                    >
+                <VCol cols="12" sm="6">
+                  <div v-if="revenue.customer" class="d-flex align-center gap-3 mb-2">
+                    <VAvatar color="secondary" variant="tonal" rounded>
                       <VIcon icon="tabler-user" />
                     </VAvatar>
                     <div>
@@ -231,10 +177,7 @@ onMounted(() => {
                       <span class="font-weight-medium">{{ revenue.customer }}</span>
                     </div>
                   </div>
-                  <div
-                    v-else
-                    class="text-medium-emphasis font-italic mt-2"
-                  >
+                  <div v-else class="text-medium-emphasis font-italic mt-2">
                     No associated customer.
                   </div>
                 </VCol>
@@ -267,11 +210,7 @@ onMounted(() => {
     <!-- Error State -->
     <VRow v-else>
       <VCol cols="12">
-        <VAlert
-          color="error"
-          variant="tonal"
-          icon="tabler-alert-circle"
-        >
+        <VAlert color="error" variant="tonal" icon="tabler-alert-circle">
           Revenue record not found.
         </VAlert>
       </VCol>

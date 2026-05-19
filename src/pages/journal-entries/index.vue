@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { $api } from '@/utils/api'
 import { onMounted, ref } from 'vue'
+import { useModulePermission } from '@/plugins/casl/index'
+import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
 
 definePage({
   meta: {
@@ -8,6 +10,8 @@ definePage({
   },
 })
 
+
+const { canManage } = useModulePermission()
 interface JournalEntry {
   id: number
   journal_id: string
@@ -23,6 +27,8 @@ const search = ref('')
 const page = ref(1)
 const itemsPerPage = ref(10)
 const totalItems = ref(0)
+const isDeleteDialogVisible = ref(false)
+const journalToDelete = ref<number | null>(null)
 
 const headers = [
   { title: 'Journal ID', key: 'journal_id', sortable: true },
@@ -67,14 +73,19 @@ const handleSearch = () => {
   fetchJournals()
 }
 
-const handleDelete = async (id: number) => {
-  if (confirm('Are you sure you want to delete this journal entry? This will reverse its effect on the ledger.')) {
-      try {
-          await $api(`/journal-entries/${id}`, { method: 'DELETE' });
-          fetchJournals();
-      } catch (e: any) {
-          alert(e.response?.data?.message || 'Error deleting journal entry');
-      }
+const handleDelete = (id: number) => {
+  journalToDelete.value = id
+  isDeleteDialogVisible.value = true
+}
+
+const confirmDelete = async (confirmed: boolean) => {
+  if (confirmed && journalToDelete.value) {
+    try {
+      await $api(`/journal-entries/${journalToDelete.value}`, { method: 'DELETE' });
+      fetchJournals();
+    } catch (e: any) {
+      alert(e.response?.data?.message || 'Error deleting journal entry');
+    }
   }
 }
 </script>
@@ -91,11 +102,8 @@ const handleDelete = async (id: number) => {
           Create and maintain manual double-entry accounting records.
         </p>
       </div>
-      <VBtn
-        color="primary"
-        prepend-icon="tabler-plus"
-        to="/journal-entries/create"
-      >
+      <VBtn color="primary" prepend-icon="tabler-plus" to="/journal-entries/create"
+        :disabled="!canManage('journal entries')">
         New Journal Entry
       </VBtn>
     </div>
@@ -104,29 +112,12 @@ const handleDelete = async (id: number) => {
     <VCard class="mb-6">
       <VCardText>
         <VRow>
-          <VCol
-            cols="12"
-            md="6"
-          >
-            <VTextField
-              v-model="search"
-              placeholder="Search by Journal ID, Reference or Description..."
-              prepend-inner-icon="tabler-search"
-              clearable
-              @keyup.enter="handleSearch"
-              @click:clear="handleSearch"
-            />
+          <VCol cols="12" md="6">
+            <VTextField v-model="search" placeholder="Search by Journal ID, Reference or Description..."
+              prepend-inner-icon="tabler-search" clearable @keyup.enter="handleSearch" @click:clear="handleSearch" />
           </VCol>
-          <VCol
-            cols="12"
-            md="2"
-          >
-            <VBtn
-              color="primary"
-              block
-              class="mt-1"
-              @click="handleSearch"
-            >
+          <VCol cols="12" md="2">
+            <VBtn color="primary" block class="mt-1" @click="handleSearch">
               Search
             </VBtn>
           </VCol>
@@ -136,39 +127,23 @@ const handleDelete = async (id: number) => {
 
     <!-- Data Table -->
     <VCard>
-      <VDataTable
-        :headers="headers as any"
-        :items="journalEntries"
-        :loading="loading"
-        :items-per-page="itemsPerPage"
-        :page="page"
-        :items-length="totalItems"
-        @update:page="page = $event; fetchJournals()"
-        @update:items-per-page="itemsPerPage = $event; fetchJournals()"
-      >
+      <VDataTable :headers="headers as any" :items="journalEntries" :loading="loading" :items-per-page="itemsPerPage"
+        :page="page" :items-length="totalItems" @update:page="page = $event; fetchJournals()"
+        @update:items-per-page="itemsPerPage = $event; fetchJournals()">
         <template #item.journal_id="{ item }">
-          <RouterLink
-            :to="`/journal-entries/${item.id}`"
-            class="text-primary font-weight-medium text-decoration-none"
-          >
+          <RouterLink :to="`/journal-entries/${item.id}`" class="text-primary font-weight-medium text-decoration-none">
             {{ item.journal_id }}
           </RouterLink>
         </template>
 
         <template #item.reference="{ item }">
-          <span
-            class="text-truncate d-inline-block"
-            style="max-width: 200px;"
-          >
+          <span class="text-truncate d-inline-block" style="max-width: 200px;">
             {{ item.reference || '—' }}
           </span>
         </template>
 
         <template #item.description="{ item }">
-          <span
-            class="text-medium-emphasis text-truncate d-inline-block"
-            style="max-width: 300px;"
-          >
+          <span class="text-medium-emphasis text-truncate d-inline-block" style="max-width: 300px;">
             {{ item.description || '—' }}
           </span>
         </template>
@@ -178,29 +153,17 @@ const handleDelete = async (id: number) => {
         </template>
 
         <template #item.actions="{ item }">
-          <VBtn
-            icon="tabler-eye"
-            variant="text"
-            size="small"
-            color="info"
-            :to="`/journal-entries/${item.id}`"
-          />
-          <VBtn
-            icon="tabler-edit"
-            variant="text"
-            size="small"
-            color="warning"
-            :to="`/journal-entries/${item.id}/edit`"
-          />
-          <VBtn
-            icon="tabler-trash"
-            variant="text"
-            size="small"
-            color="error"
-            @click="handleDelete(item.id)"
-          />
+          <VBtn icon="tabler-eye" variant="text" size="small" color="info" :to="`/journal-entries/${item.id}`" />
+          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/journal-entries/${item.id}/edit`"
+            :disabled="!canManage('journal entries')" />
+          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="handleDelete(item.id)"
+            :disabled="!canManage('journal entries')" />
         </template>
       </VDataTable>
     </VCard>
+
+    <ConfirmDialog v-model:isDialogVisible="isDeleteDialogVisible"
+      confirmation-question="Are you sure you want to delete this journal entry? This will reverse its effect on the ledger."
+      @confirm="confirmDelete" />
   </div>
 </template>

@@ -67,6 +67,7 @@ declare module 'vue-router/auto-routes' {
     'journal-entries-create': RouteRecordInfo<'journal-entries-create', '/journal-entries/create', Record<never, never>, Record<never, never>>,
     'landing-page': RouteRecordInfo<'landing-page', '/landing-page', Record<never, never>, Record<never, never>>,
     'login': RouteRecordInfo<'login', '/login', Record<never, never>, Record<never, never>>,
+    'not-authorized': RouteRecordInfo<'not-authorized', '/not-authorized', Record<never, never>, Record<never, never>>,
     'orders': RouteRecordInfo<'orders', '/orders', Record<never, never>, Record<never, never>>,
     'payments': RouteRecordInfo<'payments', '/payments', Record<never, never>, Record<never, never>>,
     'payments-id': RouteRecordInfo<'payments-id', '/payments/:id', { id: ParamValue<true> }, { id: ParamValue<false> }>,

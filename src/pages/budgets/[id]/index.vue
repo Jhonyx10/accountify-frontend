@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { $api } from '@/utils/api'
+import { useModulePermission } from '@/composables/useModulePermission'
 
 definePage({
   meta: {
@@ -11,6 +12,8 @@ definePage({
   },
 })
 
+
+const { canManage } = useModulePermission('budget')
 const router = useRouter()
 const route = useRoute()
 const budgetId = route.params.id
@@ -44,7 +47,7 @@ const expenseCategories = computed(() => {
 onMounted(async () => {
   loading.value = true
   try {
-    const res = await $api(`/api/budgets/${budgetId}`)
+    const res = await $api(`/budgets/${budgetId}`)
 
     if (res.data) {
       budget.value = {
@@ -144,7 +147,7 @@ const totalProfit = computed(() => totalIncome.value - totalExpense.value)
         <VBtn variant="tonal" color="secondary" prepend-icon="tabler-arrow-left" to="/budgets">
           Back
         </VBtn>
-        <VBtn color="warning" prepend-icon="tabler-edit" :to="`/budgets/${budgetId}/edit`">
+        <VBtn color="warning" prepend-icon="tabler-edit" :to="`/budgets/${budgetId}/edit`" v-if="canManage">
           Edit Budget
         </VBtn>
       </div>

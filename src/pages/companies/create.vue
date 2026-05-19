@@ -73,7 +73,7 @@ const submitForm = async () => {
         is_enable_login: form.value.status !== 'Suspended' ? 1 : 0,
       }
 
-      await $api('/api/companies', {
+      await $api('/companies', {
         method: 'POST',
         body: payload,
       })

@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import { $api } from '@/utils/api'
 import AddEditTaxDialog from '@/components/dialogs/AddEditTaxDialog.vue'
 import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
+import { useModulePermission } from '@/plugins/casl/index'
 
 const search = ref('')
 const page = ref(1)
@@ -27,11 +28,13 @@ definePage({
   },
 })
 
+
+const { canManage } = useModulePermission()
 const fetchTaxes = async () => {
   try {
     loading.value = true
 
-    let url = `/api/taxes?page=${page.value}&per_page=${itemsPerPage.value}`
+    let url = `/taxes?page=${page.value}&per_page=${itemsPerPage.value}`
     if (search.value)
       url += `&search=${search.value}`
 
@@ -82,7 +85,7 @@ const deleteTax = (item: Tax) => {
 const handleConfirmDelete = async (confirmed: boolean) => {
   if (confirmed && selectedTax.value?.id) {
     try {
-      await $api(`/api/taxes/${selectedTax.value.id}`, { method: 'DELETE' })
+      await $api(`/taxes/${selectedTax.value.id}`, { method: 'DELETE' })
       fetchTaxes()
     }
     catch (error) {
@@ -94,13 +97,13 @@ const handleConfirmDelete = async (confirmed: boolean) => {
 const handleTaxSubmit = async (taxData: Tax) => {
   try {
     if (taxData.id) {
-      await $api(`/api/taxes/${taxData.id}`, {
+      await $api(`/taxes/${taxData.id}`, {
         method: 'PUT',
         body: taxData,
       })
     }
     else {
-      await $api('/api/taxes', {
+      await $api('/taxes', {
         method: 'POST',
         body: taxData,
       })
@@ -125,7 +128,7 @@ const handleTaxSubmit = async (taxData: Tax) => {
           Manage your system taxes.
         </p>
       </div>
-      <VBtn color="primary" prepend-icon="tabler-plus" @click="openCreateDialog">
+      <VBtn color="primary" prepend-icon="tabler-plus" @click="openCreateDialog" :disabled="!canManage('tax')">
         Add Tax
       </VBtn>
     </div>
@@ -148,10 +151,10 @@ const handleTaxSubmit = async (taxData: Tax) => {
           {{ item.rate }}%
         </template>
         <template #item.actions="{ item }">
-          <IconBtn @click="editTax(item)">
+          <IconBtn @click="editTax(item)" :disabled="!canManage('tax')">
             <VIcon icon="tabler-edit" />
           </IconBtn>
-          <IconBtn color="error" @click="deleteTax(item)">
+          <IconBtn color="error" @click="deleteTax(item)" :disabled="!canManage('tax')">
             <VIcon icon="tabler-trash" />
           </IconBtn>
         </template>

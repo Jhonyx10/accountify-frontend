@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useApi } from '@/composables/useApi'
 import { API_BASE_URL } from '@/utils/constants'
+import { useModulePermission } from '@/composables/useModulePermission'
 
 const route = useRoute()
 
@@ -12,6 +13,8 @@ definePage({
     title: 'Invoice Details',
   },
 })
+
+const { canManage } = useModulePermission('invoice')
 
 interface InvoiceItem {
   id: number
@@ -73,45 +76,45 @@ const paymentForm = ref({
 import { $api } from '@/utils/api'
 
 const fetchInvoice = async (id: string) => {
-    loading.value = true
-    try {
-        const response = await $api(`/invoices/${id}`)
-        const data = response.data
+  loading.value = true
+  try {
+    const response = await $api(`/invoices/${id}`)
+    const data = response.data
 
-        invoice.value = {
-            id: data.id,
-            invoice_id: data.invoice_id,
-            customer_name: data.customer?.name || 'N/A',
-            issue_date: data.issue_date,
-            due_date: data.due_date,
-            status: data.status,
-            notes: data.notes || '',
-            items: (data.items || []).map((item: any) => ({
-                id: item.id,
-                description: item.product?.name || item.name || 'N/A',
-                quantity: item.quantity,
-                price: item.price,
-                total: item.price * item.quantity,
-            })),
-            subtotal: data.subtotal || 0,
-            tax_total: data.tax_total || 0,
-            grand_total: data.total_amount || 0,
-        }
+    invoice.value = {
+      id: data.id,
+      invoice_id: data.invoice_id,
+      customer_name: data.customer?.name || 'N/A',
+      issue_date: data.issue_date,
+      due_date: data.due_date,
+      status: data.status,
+      notes: data.notes || '',
+      items: (data.items || []).map((item: any) => ({
+        id: item.id,
+        description: item.product?.name || item.name || 'N/A',
+        quantity: item.quantity,
+        price: item.price,
+        total: item.price * item.quantity,
+      })),
+      subtotal: data.subtotal || 0,
+      tax_total: data.tax_total || 0,
+      grand_total: data.total_amount || 0,
     }
-    catch (error) {
-        console.error('Error fetching invoice:', error)
-    }
-    finally {
-        loading.value = false
-    }
+  }
+  catch (error) {
+    console.error('Error fetching invoice:', error)
+  }
+  finally {
+    loading.value = false
+  }
 }
 
 const downloadPDF = async () => {
   if (!invoice.value) return
-  
+
   try {
     const token = localStorage.getItem('accessToken') || ''
-    
+
     // Create an invisible anchor to download
     const anchor = document.createElement('a')
     anchor.href = `${API_BASE_URL}/pdf/invoice/${invoice.value.id}?token=${token}`
@@ -125,7 +128,7 @@ const downloadPDF = async () => {
 
 const sendEmail = async () => {
   if (!invoice.value) return
-  
+
   try {
     const { error } = await useApi(`/invoices/${invoice.value.id}/send`, {
       method: 'POST'
@@ -242,72 +245,38 @@ const showSnackbar = (text: string, color: string = 'success') => {
           <p class="text-body-2 text-medium-emphasis mb-0">
             View details for Invoice #INV{{ invoice ? String(invoice.invoice_id).padStart(5, '0') : '' }}
           </p>
-          <VChip
-            v-if="invoice"
-            :color="getStatusColor(invoice.status)"
-            size="small"
-            class="ml-2"
-          >
+          <VChip v-if="invoice" :color="getStatusColor(invoice.status)" size="small" class="ml-2">
             {{ getStatusLabel(invoice.status).toUpperCase() }}
           </VChip>
         </div>
       </div>
       <div class="d-flex gap-4">
-        <VBtn
-          variant="tonal"
-          color="secondary"
-          to="/invoices"
-        >
+        <VBtn variant="tonal" color="secondary" to="/invoices">
           Back
         </VBtn>
-        <VBtn
-          color="success"
-          prepend-icon="tabler-mail"
-          @click="sendEmail"
-        >
+        <VBtn color="success" prepend-icon="tabler-mail" @click="sendEmail">
           Send via Email
         </VBtn>
-        <VBtn
-          v-if="invoice && invoice.status !== 2"
-          color="warning"
-          prepend-icon="tabler-currency-dollar"
-          @click="openPaymentDialog"
-        >
+        <VBtn v-if="invoice && invoice.status !== 2" color="warning" prepend-icon="tabler-currency-dollar"
+          @click="openPaymentDialog">
           Record Payment
         </VBtn>
-        <VBtn
-          color="primary"
-          prepend-icon="tabler-download"
-          @click="downloadPDF"
-        >
+        <VBtn color="primary" prepend-icon="tabler-download" @click="downloadPDF">
           Download PDF
         </VBtn>
       </div>
     </div>
 
-    <VCard
-      v-if="loading"
-      class="mb-6 pa-6 text-center"
-    >
-      <VProgressCircular
-        indeterminate
-        color="primary"
-      />
+    <VCard v-if="loading" class="mb-6 pa-6 text-center">
+      <VProgressCircular indeterminate color="primary" />
     </VCard>
 
     <VRow v-else-if="invoice">
-      <VCol
-        cols="12"
-        md="8"
-      >
+      <VCol cols="12" md="8">
         <VCard class="mb-6">
           <VCardText>
             <VRow>
-              <VCol
-                cols="12"
-                sm="6"
-                class="mb-4"
-              >
+              <VCol cols="12" sm="6" class="mb-4">
                 <h6 class="text-h6 mb-2 text-primary">
                   Billed To:
                 </h6>
@@ -319,11 +288,7 @@ const showSnackbar = (text: string, color: string = 'success') => {
                 </div>
               </VCol>
 
-              <VCol
-                cols="12"
-                sm="6"
-                class="mb-4"
-              >
+              <VCol cols="12" sm="6" class="mb-4">
                 <div class="d-flex justify-sm-end text-sm-right">
                   <div>
                     <div class="mb-1">
@@ -361,18 +326,12 @@ const showSnackbar = (text: string, color: string = 'success') => {
                 </tr>
               </thead>
               <tbody>
-                <tr
-                  v-for="item in invoice.products"
-                  :key="item.id"
-                >
+                <tr v-for="item in invoice.products" :key="item.id">
                   <td class="py-3">
                     <div class="font-weight-medium">
                       {{ item.description || 'Unknown Product' }}
                     </div>
-                    <div
-                      v-if="item.tax && item.tax !== '0'"
-                      class="text-caption text-medium-emphasis"
-                    >
+                    <div v-if="item.tax && item.tax !== '0'" class="text-caption text-medium-emphasis">
                       Tax: {{ item.tax }}%
                     </div>
                   </td>
@@ -403,10 +362,7 @@ const showSnackbar = (text: string, color: string = 'success') => {
         </VCard>
       </VCol>
 
-      <VCol
-        cols="12"
-        md="4"
-      >
+      <VCol cols="12" md="4">
         <VCard class="mb-6 border border-primary">
           <VCardText>
             <h3 class="text-h5 mb-4 font-weight-bold text-primary">
@@ -492,105 +448,57 @@ const showSnackbar = (text: string, color: string = 'success') => {
       </VTable>
     </VCard>
 
-    <VCard
-      v-else-if="!loading && !invoice"
-      class="pa-6 text-center"
-    >
+    <VCard v-else-if="!loading && !invoice" class="pa-6 text-center">
       <VCardText>
         <div class="text-h6 text-error">
           Invoice not found
         </div>
-        <VBtn
-          class="mt-4"
-          to="/invoices"
-        >
+        <VBtn class="mt-4" to="/invoices">
           Return to Invoices
         </VBtn>
       </VCardText>
     </VCard>
 
     <!-- Record Payment Dialog -->
-    <VDialog
-      v-model="paymentDialog"
-      max-width="500"
-    >
+    <VDialog v-model="paymentDialog" max-width="500">
       <VCard>
         <VCardTitle class="text-h5 pa-6 d-flex justify-space-between align-center">
           Record Payment
-          <VBtn
-            icon="tabler-x"
-            variant="text"
-            size="small"
-            @click="paymentDialog = false"
-          />
+          <VBtn icon="tabler-x" variant="text" size="small" @click="paymentDialog = false" />
         </VCardTitle>
         <VCardText class="pa-6 pt-0">
           <VRow>
             <VCol cols="12" sm="6">
-              <VTextField
-                v-model="paymentForm.date"
-                type="date"
-                label="Payment Date *"
-              />
+              <VTextField v-model="paymentForm.date" type="date" label="Payment Date *" />
             </VCol>
             <VCol cols="12" sm="6">
-              <VTextField
-                v-model.number="paymentForm.amount"
-                type="number"
-                label="Amount *"
-                prefix="₱"
-              />
+              <VTextField v-model.number="paymentForm.amount" type="number" label="Amount *" prefix="₱" />
             </VCol>
             <VCol cols="12">
-              <VSelect
-                v-model="paymentForm.account_id"
-                :items="bankAccounts"
-                item-title="bank_name"
-                item-value="id"
-                label="Deposit To *(Bank Account)"
-                placeholder="Select Bank Account"
-              />
+              <VSelect v-model="paymentForm.account_id" :items="bankAccounts" item-title="bank_name" item-value="id"
+                label="Deposit To *(Bank Account)" placeholder="Select Bank Account" />
             </VCol>
             <VCol cols="12">
-              <VTextField
-                v-model="paymentForm.reference"
-                label="Reference (e.g. Check #, Transaction ID)"
-              />
+              <VTextField v-model="paymentForm.reference" label="Reference (e.g. Check #, Transaction ID)" />
             </VCol>
             <VCol cols="12">
-              <VTextarea
-                v-model="paymentForm.description"
-                label="Notes / Description"
-                rows="2"
-              />
+              <VTextarea v-model="paymentForm.description" label="Notes / Description" rows="2" />
             </VCol>
           </VRow>
         </VCardText>
         <VCardActions class="pa-6 pt-0">
           <VSpacer />
-          <VBtn
-            variant="tonal"
-            color="secondary"
-            @click="paymentDialog = false"
-          >
+          <VBtn variant="tonal" color="secondary" @click="paymentDialog = false">
             Cancel
           </VBtn>
-          <VBtn
-            color="primary"
-            :loading="savingPayment"
-            @click="recordPayment"
-          >
+          <VBtn color="primary" :loading="savingPayment" @click="recordPayment">
             Save Payment
           </VBtn>
         </VCardActions>
       </VCard>
     </VDialog>
 
-    <VSnackbar
-      v-model="snackbar"
-      :color="snackbarColor"
-      :timeout="3000"
-    >
+    <VSnackbar v-model="snackbar" :color="snackbarColor" :timeout="3000">
       {{ snackbarText }}
     </VSnackbar>
   </div>

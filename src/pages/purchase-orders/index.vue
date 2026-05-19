@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-
+import { useModulePermission } from '@/plugins/casl/index'
 import { $api } from '@/utils/api'
+import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
 
 definePage({
   meta: {
@@ -9,6 +10,8 @@ definePage({
   },
 })
 
+
+const { canManage } = useModulePermission()
 interface PurchaseOrder {
   id: number
   po_number: string
@@ -26,6 +29,8 @@ const page = ref(1)
 const itemsPerPage = ref(10)
 const totalItems = ref(0)
 const selectedStatus = ref<string | null>(null)
+const isDeleteDialogVisible = ref(false)
+const poToDelete = ref<number | null>(null)
 
 const statusOptions = ['All', 'Draft', 'Sent', 'Billed', 'Canceled']
 
@@ -74,10 +79,15 @@ const handleSearch = () => {
   fetchPOs()
 }
 
-const handleDelete = async (id: number) => {
-  if (confirm('Are you sure you want to delete this purchase order?')) {
+const confirmDelete = (id: number) => {
+  poToDelete.value = id
+  isDeleteDialogVisible.value = true
+}
+
+const handleDelete = async (confirmed: boolean) => {
+  if (confirmed && poToDelete.value) {
     try {
-      await $api(`/purchase-orders/${id}`, { method: 'DELETE' })
+      await $api(`/purchase-orders/${poToDelete.value}`, { method: 'DELETE' })
       fetchPOs()
     }
     catch (error) {
@@ -110,11 +120,8 @@ const getStatusColor = (status: string) => {
           Create purchase orders and send them to vendors before billing
         </p>
       </div>
-      <VBtn
-        color="primary"
-        prepend-icon="tabler-plus"
-        to="/purchase-orders/create"
-      >
+      <VBtn color="primary" prepend-icon="tabler-plus" to="/purchase-orders/create"
+        :disabled="!canManage('purchase order')">
         Create Purchase Order
       </VBtn>
     </div>
@@ -123,42 +130,16 @@ const getStatusColor = (status: string) => {
     <VCard class="mb-6">
       <VCardText>
         <VRow>
-          <VCol
-            cols="12"
-            md="4"
-          >
-            <VTextField
-              v-model="search"
-              placeholder="Search PO number or vendor..."
-              prepend-inner-icon="tabler-search"
-              clearable
-              @keyup.enter="handleSearch"
-              @click:clear="handleSearch"
-            />
+          <VCol cols="12" md="4">
+            <VTextField v-model="search" placeholder="Search PO number or vendor..." prepend-inner-icon="tabler-search"
+              clearable @keyup.enter="handleSearch" @click:clear="handleSearch" />
           </VCol>
-          <VCol
-            cols="12"
-            md="3"
-          >
-            <VSelect
-              v-model="selectedStatus"
-              :items="statusOptions"
-              label="Status"
-              placeholder="All Statuses"
-              clearable
-              @update:model-value="handleSearch"
-            />
+          <VCol cols="12" md="3">
+            <VSelect v-model="selectedStatus" :items="statusOptions" label="Status" placeholder="All Statuses" clearable
+              @update:model-value="handleSearch" />
           </VCol>
-          <VCol
-            cols="12"
-            md="2"
-          >
-            <VBtn
-              color="primary"
-              block
-              class="mt-1"
-              @click="handleSearch"
-            >
+          <VCol cols="12" md="2">
+            <VBtn color="primary" block class="mt-1" @click="handleSearch">
               Search
             </VBtn>
           </VCol>
@@ -168,21 +149,11 @@ const getStatusColor = (status: string) => {
 
     <!-- Data Table -->
     <VCard>
-      <VDataTable
-        :headers="headers as any"
-        :items="purchaseOrders"
-        :loading="loading"
-        :items-per-page="itemsPerPage"
-        :page="page"
-        :items-length="totalItems"
-        @update:page="page = $event; fetchPOs()"
-        @update:items-per-page="itemsPerPage = $event; fetchPOs()"
-      >
+      <VDataTable :headers="headers as any" :items="purchaseOrders" :loading="loading" :items-per-page="itemsPerPage"
+        :page="page" :items-length="totalItems" @update:page="page = $event; fetchPOs()"
+        @update:items-per-page="itemsPerPage = $event; fetchPOs()">
         <template #item.po_number="{ item }">
-          <RouterLink
-            :to="`/purchase-orders/${item.id}`"
-            class="text-primary font-weight-medium text-decoration-none"
-          >
+          <RouterLink :to="`/purchase-orders/${item.id}`" class="text-primary font-weight-medium text-decoration-none">
             {{ item.po_number }}
           </RouterLink>
         </template>
@@ -192,39 +163,22 @@ const getStatusColor = (status: string) => {
         </template>
 
         <template #item.status="{ item }">
-          <VChip
-            :color="getStatusColor(item.status)"
-            size="small"
-            class="text-uppercase"
-          >
+          <VChip :color="getStatusColor(item.status)" size="small" class="text-uppercase">
             {{ item.status }}
           </VChip>
         </template>
 
         <template #item.actions="{ item }">
-          <VBtn
-            icon="tabler-eye"
-            variant="text"
-            size="small"
-            color="info"
-            :to="`/purchase-orders/${item.id}`"
-          />
-          <VBtn
-            icon="tabler-edit"
-            variant="text"
-            size="small"
-            color="warning"
-            :to="`/purchase-orders/${item.id}/edit`"
-          />
-          <VBtn
-            icon="tabler-trash"
-            variant="text"
-            size="small"
-            color="error"
-            @click="handleDelete(item.id)"
-          />
+          <VBtn icon="tabler-eye" variant="text" size="small" color="info" :to="`/purchase-orders/${item.id}`" />
+          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/purchase-orders/${item.id}/edit`"
+            :disabled="!canManage('purchase order')" />
+          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="confirmDelete(item.id)"
+            :disabled="!canManage('purchase order')" />
         </template>
       </VDataTable>
     </VCard>
+
+    <ConfirmDialog v-model:isDialogVisible="isDeleteDialogVisible"
+      confirmation-question="Are you sure you want to delete this purchase order?" @confirm="handleDelete" />
   </div>
 </template>

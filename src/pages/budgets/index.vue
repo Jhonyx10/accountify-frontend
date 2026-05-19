@@ -2,6 +2,8 @@
 import { computed, onMounted, ref } from 'vue'
 import { $api } from '@/utils/api'
 import { useSnackbar } from '@/composables/useSnackbar'
+import { useModulePermission } from '@/plugins/casl/index'
+import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
 
 definePage({
   meta: {
@@ -9,6 +11,8 @@ definePage({
   },
 })
 
+
+const { canManage } = useModulePermission()
 interface Budget {
   id: number
   name: string
@@ -46,7 +50,7 @@ const fetchBudgets = async () => {
   try {
     loading.value = true
 
-    const res = await $api('/api/budgets', {
+    const res = await $api('/budgets', {
       query: {
         per_page: 1000, // Fetch all for frontend filtering
       },
@@ -87,27 +91,25 @@ onMounted(() => {
 })
 
 
-const handleDelete = async (id: number) => {
+const handleDelete = (id: number) => {
   budgetToDelete.value = id
   isDeleteDialogVisible.value = true
 }
 
-const confirmDelete = async () => {
-  if (!budgetToDelete.value)
-    return
-
-  try {
-    await $api(`/api/budgets/${budgetToDelete.value}`, { method: 'DELETE' })
-    showSnackbar('Budget deleted successfully!', 'success')
-    fetchBudgets()
-  }
-  catch (error) {
-    console.error('Error deleting budget:', error)
-    showSnackbar('Failed to delete budget. Please try again.', 'error')
-  }
-  finally {
-    isDeleteDialogVisible.value = false
-    budgetToDelete.value = null
+const confirmDelete = async (confirmed: boolean) => {
+  if (confirmed && budgetToDelete.value) {
+    try {
+      await $api(`/budgets/${budgetToDelete.value}`, { method: 'DELETE' })
+      showSnackbar('Budget deleted successfully!', 'success')
+      fetchBudgets()
+    }
+    catch (error) {
+      console.error('Error deleting budget:', error)
+      showSnackbar('Failed to delete budget. Please try again.', 'error')
+    }
+    finally {
+      budgetToDelete.value = null
+    }
   }
 }
 
@@ -135,7 +137,7 @@ const getPeriodColor = (period: string) => {
           Plan and forecast income and expenses over various periods.
         </p>
       </div>
-      <VBtn color="primary" prepend-icon="tabler-plus" to="/budgets/create">
+      <VBtn color="primary" prepend-icon="tabler-plus" to="/budgets/create" :disabled="!canManage('budget')">
         Create Budget
       </VBtn>
     </div>
@@ -184,31 +186,17 @@ const getPeriodColor = (period: string) => {
 
         <template #item.actions="{ item }">
           <VBtn icon="tabler-eye" variant="text" size="small" color="info" :to="`/budgets/${item.id}`" />
-          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/budgets/${item.id}/edit`" />
-          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="handleDelete(item.id)" />
+          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/budgets/${item.id}/edit`"
+            :disabled="!canManage('budget')" />
+          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="handleDelete(item.id)"
+            :disabled="!canManage('budget')" />
         </template>
       </VDataTable>
     </VCard>
 
     <!-- Delete Confirmation Dialog -->
-    <VDialog v-model="isDeleteDialogVisible" max-width="500px">
-      <VCard>
-        <VCardTitle class="text-h5 pa-6">
-          Delete Budget Plan?
-        </VCardTitle>
-        <VCardText class="px-6 pb-6">
-          Are you sure you want to delete this budget plan? This action cannot be undone.
-        </VCardText>
-        <VCardActions class="pa-6 pt-0">
-          <VSpacer />
-          <VBtn color="secondary" variant="tonal" @click="isDeleteDialogVisible = false">
-            Cancel
-          </VBtn>
-          <VBtn color="error" variant="flat" @click="confirmDelete">
-            Delete
-          </VBtn>
-        </VCardActions>
-      </VCard>
-    </VDialog>
+    <ConfirmDialog v-model:isDialogVisible="isDeleteDialogVisible"
+      confirmation-question="Are you sure you want to delete this budget plan? This action cannot be undone."
+      @confirm="confirmDelete" />
   </div>
 </template>

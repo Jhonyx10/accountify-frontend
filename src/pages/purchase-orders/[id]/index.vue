@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { $api } from '@/utils/api'
+import { useModulePermission } from '@/composables/useModulePermission'
 
 definePage({
   meta: {
@@ -10,6 +11,8 @@ definePage({
   },
 })
 
+
+const { canManage } = useModulePermission('purchase order')
 const route = useRoute()
 const router = useRouter()
 const poId = route.params.id
@@ -132,34 +135,19 @@ const convertToBill = async () => {
 
 <template>
   <div>
-    <div
-      v-if="loading"
-      class="d-flex justify-center align-center"
-      style="min-height: 400px;"
-    >
-      <VProgressCircular
-        indeterminate
-        color="primary"
-      />
+    <div v-if="loading" class="d-flex justify-center align-center" style="min-height: 400px;">
+      <VProgressCircular indeterminate color="primary" />
     </div>
 
     <div v-else-if="purchaseOrder">
       <!-- Header Actions -->
       <div class="d-flex align-center justify-space-between mb-6">
         <div class="d-flex align-center gap-4">
-          <VBtn
-            icon="tabler-arrow-left"
-            variant="text"
-            to="/purchase-orders"
-          />
+          <VBtn icon="tabler-arrow-left" variant="text" to="/purchase-orders" />
           <div>
             <h2 class="text-h4 font-weight-bold mb-1 d-flex align-center gap-4">
               {{ purchaseOrder.po_number }}
-              <VChip
-                :color="getStatusColor(purchaseOrder.status)"
-                size="small"
-                class="text-uppercase"
-              >
+              <VChip :color="getStatusColor(purchaseOrder.status)" size="small" class="text-uppercase">
                 {{ purchaseOrder.status }}
               </VChip>
             </h2>
@@ -169,56 +157,35 @@ const convertToBill = async () => {
           </div>
         </div>
         <div class="d-flex gap-4">
-          <VBtn
-            variant="tonal"
-            color="secondary"
-            prepend-icon="tabler-printer"
-            @click="printPO"
-          >
+          <VBtn variant="tonal" color="secondary" prepend-icon="tabler-printer" @click="printPO">
             Print
           </VBtn>
-          <VBtn
-            color="primary"
-            prepend-icon="tabler-edit"
-            :to="`/purchase-orders/${poId}/edit`"
-          >
+          <VBtn color="primary" prepend-icon="tabler-edit" :to="`/purchase-orders/${poId}/edit`"
+            :disabled="!canManage('purchase order')">
             Edit Order
           </VBtn>
         </div>
       </div>
 
       <VRow>
-        <VCol
-          cols="12"
-          md="8"
-        >
+        <VCol cols="12" md="8">
           <!-- PO Document Preview -->
           <VCard class="pa-8">
             <!-- PO Header Info -->
             <VRow class="mb-8">
-              <VCol
-                cols="12"
-                sm="6"
-              >
+              <VCol cols="12" sm="6">
                 <h3 class="text-h6 font-weight-bold mb-4">
                   Vendor Info
                 </h3>
                 <div class="text-body-1 font-weight-medium text-high-emphasis mb-1">
                   {{ purchaseOrder.vender?.name ?? purchaseOrder.vendor }}
                 </div>
-                <div
-                  v-if="purchaseOrder.vender?.email"
-                  class="text-body-2 text-medium-emphasis mb-1"
-                >
+                <div v-if="purchaseOrder.vender?.email" class="text-body-2 text-medium-emphasis mb-1">
                   {{ purchaseOrder.vender.email }}
                 </div>
               </VCol>
 
-              <VCol
-                cols="12"
-                sm="6"
-                class="text-sm-right"
-              >
+              <VCol cols="12" sm="6" class="text-sm-right">
                 <h3 class="text-h6 font-weight-bold mb-4">
                   Order Details
                 </h3>
@@ -230,10 +197,7 @@ const convertToBill = async () => {
                   <span class="text-medium-emphasis">Order Date:</span>
                   <span class="font-weight-medium">{{ purchaseOrder.po_date }}</span>
                 </div>
-                <div
-                  v-if="purchaseOrder.delivery_date"
-                  class="d-flex justify-sm-end gap-2 mb-1"
-                >
+                <div v-if="purchaseOrder.delivery_date" class="d-flex justify-sm-end gap-2 mb-1">
                   <span class="text-medium-emphasis">Delivery Date:</span>
                   <span class="font-weight-medium">{{ purchaseOrder.delivery_date }}</span>
                 </div>
@@ -262,10 +226,7 @@ const convertToBill = async () => {
                 </tr>
               </thead>
               <tbody>
-                <tr
-                  v-for="item in purchaseOrder.items"
-                  :key="item.id"
-                >
+                <tr v-for="item in purchaseOrder.items" :key="item.id">
                   <td>{{ item.description || '—' }}</td>
                   <td class="text-center">
                     {{ item.quantity }}
@@ -277,7 +238,8 @@ const convertToBill = async () => {
                     {{ item.tax ?? 0 }}%
                   </td>
                   <td class="text-end font-weight-medium">
-                    ₱{{ ((item.quantity * item.price) * (1 + (item.tax ?? 0) / 100)).toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
+                    ₱{{ ((item.quantity * item.price) * (1 + (item.tax ?? 0) / 100)).toLocaleString('en-PH', {
+                    minimumFractionDigits: 2 }) }}
                   </td>
                 </tr>
               </tbody>
@@ -285,14 +247,8 @@ const convertToBill = async () => {
 
             <!-- Totals -->
             <VRow>
-              <VCol
-                cols="12"
-                sm="6"
-              />
-              <VCol
-                cols="12"
-                sm="6"
-              >
+              <VCol cols="12" sm="6" />
+              <VCol cols="12" sm="6">
                 <VTable class="text-no-wrap">
                   <tbody>
                     <tr>
@@ -327,34 +283,16 @@ const convertToBill = async () => {
         </VCol>
 
         <!-- Sidebar Actions -->
-        <VCol
-          cols="12"
-          md="4"
-        >
-          <VCard
-            title="Order Actions"
-            class="mb-6"
-          >
+        <VCol cols="12" md="4">
+          <VCard title="Order Actions" class="mb-6">
             <VCardText class="d-flex flex-column gap-4">
-              <VBtn
-                color="success"
-                block
-                variant="tonal"
-                prepend-icon="tabler-file-invoice"
-                :loading="actionLoading"
+              <VBtn color="success" block variant="tonal" prepend-icon="tabler-file-invoice" :loading="actionLoading"
                 :disabled="purchaseOrder.status === 'Canceled' || purchaseOrder.status === 'Billed'"
-                @click="convertToBill"
-              >
+                @click="convertToBill">
                 Convert to Bill
               </VBtn>
-              <VBtn
-                color="error"
-                block
-                variant="text"
-                :loading="actionLoading"
-                :disabled="purchaseOrder.status === 'Canceled'"
-                @click="cancelOrder"
-              >
+              <VBtn color="error" block variant="text" :loading="actionLoading"
+                :disabled="purchaseOrder.status === 'Canceled'" @click="cancelOrder">
                 Cancel Order
               </VBtn>
             </VCardText>
@@ -363,14 +301,8 @@ const convertToBill = async () => {
           <!-- Status History (future) -->
           <VCard title="Fulfillment Status">
             <VCardText>
-              <VTimeline
-                side="end"
-                density="compact"
-              >
-                <VTimelineItem
-                  dot-color="primary"
-                  size="small"
-                >
+              <VTimeline side="end" density="compact">
+                <VTimelineItem dot-color="primary" size="small">
                   <div class="text-body-2 font-weight-medium">
                     Order Created
                   </div>
@@ -378,10 +310,7 @@ const convertToBill = async () => {
                     {{ purchaseOrder.po_date }}
                   </div>
                 </VTimelineItem>
-                <VTimelineItem
-                  :dot-color="purchaseOrder.status === 'Draft' ? 'secondary' : 'info'"
-                  size="small"
-                >
+                <VTimelineItem :dot-color="purchaseOrder.status === 'Draft' ? 'secondary' : 'info'" size="small">
                   <div class="text-body-2 font-weight-medium">
                     Sent to Vendor
                   </div>
@@ -389,10 +318,7 @@ const convertToBill = async () => {
                     {{ purchaseOrder.status !== 'Draft' ? purchaseOrder.po_date : 'Pending' }}
                   </div>
                 </VTimelineItem>
-                <VTimelineItem
-                  :dot-color="purchaseOrder.status === 'Billed' ? 'success' : 'secondary'"
-                  size="small"
-                >
+                <VTimelineItem :dot-color="purchaseOrder.status === 'Billed' ? 'success' : 'secondary'" size="small">
                   <div class="text-body-2 font-weight-medium">
                     Converted to Bill
                   </div>
@@ -408,12 +334,7 @@ const convertToBill = async () => {
     </div>
 
     <!-- Snackbar notifications -->
-    <VSnackbar
-      v-model="snackbar.show"
-      :color="snackbar.color"
-      location="bottom right"
-      :timeout="3000"
-    >
+    <VSnackbar v-model="snackbar.show" :color="snackbar.color" location="bottom right" :timeout="3000">
       {{ snackbar.message }}
     </VSnackbar>
   </div>
@@ -421,11 +342,12 @@ const convertToBill = async () => {
 
 <style scoped>
 @media print {
-    nav,
-    header,
-    .v-btn,
-    .v-card:not(.pa-8) {
-        display: none !important;
-    }
+
+  nav,
+  header,
+  .v-btn,
+  .v-card:not(.pa-8) {
+    display: none !important;
+  }
 }
 </style>

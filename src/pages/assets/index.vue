@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import { watchDebounced } from '@vueuse/core'
 import { useApi } from '@/composables/useApi'
 import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
+import { useModulePermission } from '@/plugins/casl/index'
 
 definePage({
   meta: {
@@ -10,6 +11,8 @@ definePage({
   },
 })
 
+
+const { canManage } = useModulePermission()
 interface Asset {
   id: number
   name: string
@@ -69,7 +72,7 @@ const fetchAssets = async () => {
     params.set('per_page', itemsPerPage.value.toString())
     if (search.value) params.set('search', search.value)
 
-    const { data, error } = await useApi(`/api/assets?${params.toString()}`).get().json()
+    const { data, error } = await useApi(`/assets?${params.toString()}`).get().json()
 
     if (!error.value && data.value) {
       assets.value = data.value.data
@@ -126,7 +129,7 @@ const confirmDelete = async (confirmed: boolean) => {
   if (!confirmed || !assetIdToDelete.value) return
 
   try {
-    const { error } = await useApi(`/api/assets/${assetIdToDelete.value}`).delete().json()
+    const { error } = await useApi(`/assets/${assetIdToDelete.value}`).delete().json()
     if (!error.value) {
       fetchAssets()
     }
@@ -155,10 +158,10 @@ const submitForm = async () => {
 
       let response
       if (dialogMode.value === 'add') {
-        response = await useApi('/api/assets').post(payload).json()
+        response = await useApi('/assets').post(payload).json()
       }
       else {
-        response = await useApi(`/api/assets/${form.value.id}`).put(payload).json()
+        response = await useApi(`/assets/${form.value.id}`).put(payload).json()
       }
 
       if (!response.error.value) {
@@ -188,7 +191,7 @@ const submitForm = async () => {
           Manage company assets and depreciation schedules.
         </p>
       </div>
-      <VBtn color="primary" prepend-icon="tabler-plus" @click="openAddDialog">
+      <VBtn color="primary" prepend-icon="tabler-plus" @click="openAddDialog" :disabled="!canManage('assets')">
         Add Asset
       </VBtn>
     </div>
@@ -235,8 +238,8 @@ const submitForm = async () => {
         </template>
 
         <template #item.actions="{ item }">
-          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" @click="openEditDialog(item)" />
-          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="handleDelete(item.id)" />
+          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" @click="openEditDialog(item)" :disabled="!canManage('assets')" />
+          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="handleDelete(item.id)" :disabled="!canManage('assets')" />
         </template>
       </VDataTable>
     </VCard>

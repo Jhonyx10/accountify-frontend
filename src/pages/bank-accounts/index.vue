@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { $api } from '@/utils/api'
 import { computed, onMounted, ref } from 'vue'
+import { useModulePermission } from '@/plugins/casl/index'
+import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
 
 definePage({
   meta: {
@@ -8,6 +10,8 @@ definePage({
   },
 })
 
+
+const { canManage } = useModulePermission()
 interface BankAccount {
   id: number
   bank_name: string
@@ -29,6 +33,8 @@ const page = ref(1)
 const itemsPerPage = ref(10)
 const totalItems = ref(0)
 const showMoreCards = ref(false)
+const isDeleteDialogVisible = ref(false)
+const accountToDelete = ref<number | null>(null)
 
 // Table headers
 const headers = [
@@ -82,14 +88,19 @@ const handleSearch = () => {
   fetchAccounts()
 }
 
-const handleDelete = async (id: number) => {
-  if (confirm('Are you sure you want to delete this account?')) {
+const confirmDelete = (id: number) => {
+  accountToDelete.value = id
+  isDeleteDialogVisible.value = true
+}
+
+const handleDelete = async (confirmed: boolean) => {
+  if (confirmed && accountToDelete.value) {
     try {
-      await $api(`/bank-accounts/${id}`, { method: 'DELETE' })
+      await $api(`/bank-accounts/${accountToDelete.value}`, { method: 'DELETE' })
       fetchAccounts()
     }
     catch (e: any) {
-      alert(e.response?.data?.message || 'Error deleting bank account')
+      console.error('Error deleting bank account:', e)
     }
   }
 }
@@ -108,19 +119,10 @@ const handleDelete = async (id: number) => {
         </p>
       </div>
       <div class="d-flex gap-4">
-        <VBtn
-          color="secondary"
-          variant="tonal"
-          prepend-icon="tabler-exchange"
-          to="/transfers"
-        >
+        <VBtn color="secondary" variant="tonal" prepend-icon="tabler-exchange" to="/transfers">
           Transfers Log
         </VBtn>
-        <VBtn
-          color="primary"
-          prepend-icon="tabler-plus"
-          to="/bank-accounts/create"
-        >
+        <VBtn color="primary" prepend-icon="tabler-plus" to="/bank-accounts/create" :disabled="!canManage('account')">
           Add Account
         </VBtn>
       </div>
@@ -129,48 +131,23 @@ const handleDelete = async (id: number) => {
     <!-- Search/Filter -->
     <VCard class="mb-6">
       <VCardText class="d-flex align-center gap-4">
-        <VTextField
-          v-model="search"
-          placeholder="Search by Bank or Account Info..."
-          prepend-inner-icon="tabler-search"
-          density="compact"
-          hide-details
-          class="max-w-md"
-          clearable
-          @keyup.enter="handleSearch"
-          @click:clear="handleSearch"
-        />
-        <VBtn
-          color="primary"
-          @click="handleSearch"
-        >
+        <VTextField v-model="search" placeholder="Search by Bank or Account Info..." prepend-inner-icon="tabler-search"
+          density="compact" hide-details class="max-w-md" clearable @keyup.enter="handleSearch"
+          @click:clear="handleSearch" />
+        <VBtn color="primary" @click="handleSearch">
           Search
         </VBtn>
       </VCardText>
     </VCard>
 
     <!-- Visual Dashboard Cards -->
-    <div
-      v-if="!loading"
-      class="mb-6"
-    >
+    <div v-if="!loading" class="mb-6">
       <!-- First 3 cards (assets first) -->
       <VRow class="mb-2">
-        <VCol
-          v-for="account in firstCards"
-          :key="`card-${account.id}`"
-          cols="12"
-          md="4"
-        >
-          <VCard
-            elevation="2"
-            class="position-relative overflow-hidden"
-          >
-            <div
-              class="position-absolute"
-              style="top: 0; left: 0; width: 4px; height: 100%;"
-              :class="account.current_balance >= 0 ? 'bg-success' : 'bg-warning'"
-            />
+        <VCol v-for="account in firstCards" :key="`card-${account.id}`" cols="12" md="4">
+          <VCard elevation="2" class="position-relative overflow-hidden">
+            <div class="position-absolute" style="top: 0; left: 0; width: 4px; height: 100%;"
+              :class="account.current_balance >= 0 ? 'bg-success' : 'bg-warning'" />
             <VCardText class="pa-5">
               <div class="d-flex justify-space-between align-start mb-4">
                 <div>
@@ -181,11 +158,7 @@ const handleDelete = async (id: number) => {
                     {{ account.account_number }}
                   </div>
                 </div>
-                <VAvatar
-                  color="primary"
-                  variant="tonal"
-                  rounded
-                >
+                <VAvatar color="primary" variant="tonal" rounded>
                   <VIcon icon="tabler-building-bank" />
                 </VAvatar>
               </div>
@@ -194,28 +167,18 @@ const handleDelete = async (id: number) => {
                 <div class="text-caption font-weight-medium text-uppercase text-medium-emphasis mb-1">
                   Current Balance
                 </div>
-                <div
-                  class="text-h4 font-weight-bold"
-                  :class="account.current_balance >= 0 ? 'text-success' : 'text-error'"
-                >
+                <div class="text-h4 font-weight-bold"
+                  :class="account.current_balance >= 0 ? 'text-success' : 'text-error'">
                   ₱{{ account.current_balance.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
                 </div>
               </div>
 
               <div class="d-flex align-center justify-space-between">
-                <VChip
-                  :color="account.current_balance >= 0 ? 'success' : 'warning'"
-                  size="x-small"
-                >
+                <VChip :color="account.current_balance >= 0 ? 'success' : 'warning'" size="x-small">
                   {{ account.chart_account ? account.chart_account.code : 'No Ledger' }}
                 </VChip>
-                <VBtn
-                  variant="text"
-                  size="small"
-                  color="primary"
-                  append-icon="tabler-arrow-right"
-                  :to="`/bank-accounts/${account.id}`"
-                >
+                <VBtn variant="text" size="small" color="primary" append-icon="tabler-arrow-right"
+                  :to="`/bank-accounts/${account.id}`">
                   View Details
                 </VBtn>
               </div>
@@ -226,34 +189,18 @@ const handleDelete = async (id: number) => {
 
       <!-- Show More toggle -->
       <div v-if="moreCards.length">
-        <VBtn
-          variant="text"
-          size="small"
-          :prepend-icon="showMoreCards ? 'tabler-chevron-up' : 'tabler-chevron-down'"
-          color="secondary"
-          class="mb-2"
-          @click="showMoreCards = !showMoreCards"
-        >
-          {{ showMoreCards ? 'Show Less' : `Show More (${moreCards.length} more account${moreCards.length > 1 ? 's' : ''})` }}
+        <VBtn variant="text" size="small" :prepend-icon="showMoreCards ? 'tabler-chevron-up' : 'tabler-chevron-down'"
+          color="secondary" class="mb-2" @click="showMoreCards = !showMoreCards">
+          {{ showMoreCards ? 'Show Less' : `Show More (${moreCards.length} more account${moreCards.length > 1 ? 's' :
+          ''})` }}
         </VBtn>
 
         <VExpandTransition>
           <VRow v-if="showMoreCards">
-            <VCol
-              v-for="account in moreCards"
-              :key="`card-more-${account.id}`"
-              cols="12"
-              md="4"
-            >
-              <VCard
-                elevation="2"
-                class="position-relative overflow-hidden"
-              >
-                <div
-                  class="position-absolute"
-                  style="top: 0; left: 0; width: 4px; height: 100%;"
-                  :class="account.current_balance >= 0 ? 'bg-success' : 'bg-warning'"
-                />
+            <VCol v-for="account in moreCards" :key="`card-more-${account.id}`" cols="12" md="4">
+              <VCard elevation="2" class="position-relative overflow-hidden">
+                <div class="position-absolute" style="top: 0; left: 0; width: 4px; height: 100%;"
+                  :class="account.current_balance >= 0 ? 'bg-success' : 'bg-warning'" />
                 <VCardText class="pa-5">
                   <div class="d-flex justify-space-between align-start mb-4">
                     <div>
@@ -264,11 +211,7 @@ const handleDelete = async (id: number) => {
                         {{ account.account_number }}
                       </div>
                     </div>
-                    <VAvatar
-                      color="primary"
-                      variant="tonal"
-                      rounded
-                    >
+                    <VAvatar color="primary" variant="tonal" rounded>
                       <VIcon icon="tabler-building-bank" />
                     </VAvatar>
                   </div>
@@ -277,28 +220,18 @@ const handleDelete = async (id: number) => {
                     <div class="text-caption font-weight-medium text-uppercase text-medium-emphasis mb-1">
                       Current Balance
                     </div>
-                    <div
-                      class="text-h4 font-weight-bold"
-                      :class="account.current_balance >= 0 ? 'text-success' : 'text-error'"
-                    >
+                    <div class="text-h4 font-weight-bold"
+                      :class="account.current_balance >= 0 ? 'text-success' : 'text-error'">
                       ₱{{ account.current_balance.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
                     </div>
                   </div>
 
                   <div class="d-flex align-center justify-space-between">
-                    <VChip
-                      :color="account.current_balance >= 0 ? 'success' : 'warning'"
-                      size="x-small"
-                    >
+                    <VChip :color="account.current_balance >= 0 ? 'success' : 'warning'" size="x-small">
                       {{ account.chart_account ? account.chart_account.code : 'No Ledger' }}
                     </VChip>
-                    <VBtn
-                      variant="text"
-                      size="small"
-                      color="primary"
-                      append-icon="tabler-arrow-right"
-                      :to="`/bank-accounts/${account.id}`"
-                    >
+                    <VBtn variant="text" size="small" color="primary" append-icon="tabler-arrow-right"
+                      :to="`/bank-accounts/${account.id}`">
                       View Details
                     </VBtn>
                   </div>
@@ -312,17 +245,9 @@ const handleDelete = async (id: number) => {
 
     <!-- Data Table Ledger -->
     <VCard title="Ledger Overview">
-      <VDataTable
-        :headers="headers"
-        :items="sortedAccounts"
-        :loading="loading"
-        hide-default-footer
-      >
+      <VDataTable :headers="headers" :items="sortedAccounts" :loading="loading" hide-default-footer>
         <template #item.bank_name="{ item }">
-          <RouterLink
-            :to="`/bank-accounts/${item.id}`"
-            class="text-primary font-weight-medium text-decoration-none"
-          >
+          <RouterLink :to="`/bank-accounts/${item.id}`" class="text-primary font-weight-medium text-decoration-none">
             {{ item.bank_name }}
           </RouterLink>
         </template>
@@ -340,29 +265,16 @@ const handleDelete = async (id: number) => {
         </template>
 
         <template #item.actions="{ item }">
-          <VBtn
-            icon="tabler-eye"
-            variant="text"
-            size="small"
-            color="info"
-            :to="`/bank-accounts/${item.id}`"
-          />
-          <VBtn
-            icon="tabler-edit"
-            variant="text"
-            size="small"
-            color="warning"
-            :to="`/bank-accounts/${item.id}/edit`"
-          />
-          <VBtn
-            icon="tabler-trash"
-            variant="text"
-            size="small"
-            color="error"
-            @click="handleDelete(item.id)"
-          />
+          <VBtn icon="tabler-eye" variant="text" size="small" color="info" :to="`/bank-accounts/${item.id}`" />
+          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/bank-accounts/${item.id}/edit`"
+            :disabled="!canManage('account')" />
+          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="confirmDelete(item.id)"
+            :disabled="!canManage('account')" />
         </template>
       </VDataTable>
     </VCard>
+
+    <ConfirmDialog v-model:isDialogVisible="isDeleteDialogVisible"
+      confirmation-question="Are you sure you want to delete this account?" @confirm="handleDelete" />
   </div>
 </template>

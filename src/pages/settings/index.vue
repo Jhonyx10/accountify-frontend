@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { $api } from '@/utils/api'
+import { useModulePermission } from '@/plugins/casl/index'
 
 definePage({
   meta: {
@@ -8,6 +9,8 @@ definePage({
   },
 })
 
+
+const { canManage } = useModulePermission()
 const loading = ref(true)
 const isSubmitting = ref(false)
 const activeTab = ref('general')
@@ -136,7 +139,8 @@ const paypalModes = [
           Manage global platform configurations, mail servers, and payment gateways.
         </p>
       </div>
-      <VBtn color="primary" prepend-icon="tabler-device-floppy" :loading="isSubmitting" @click="submitForm">
+      <VBtn color="primary" prepend-icon="tabler-device-floppy" :loading="isSubmitting" @click="submitForm"
+        :disabled="!canManage('setting')">
         Save Changes
       </VBtn>
     </div>

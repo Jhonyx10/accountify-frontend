@@ -49,7 +49,7 @@ const filteredCustomers = computed(() => {
 })
 
 const fetchCustomers = async () => {
-  const { data, error } = await useApi('/api/customers?per_page=100').get().json()
+  const { data, error } = await useApi('/customers?per_page=100').get().json()
   if (!error.value && data.value) {
     customers.value = data.value.data.map((item: any) => ({
       title: item.name,
@@ -59,7 +59,7 @@ const fetchCustomers = async () => {
 }
 
 const fetchContractTypes = async () => {
-  const { data, error } = await useApi('/api/contract-types?per_page=100').get().json()
+  const { data, error } = await useApi('/contract-types?per_page=100').get().json()
   if (!error.value && data.value) {
     contractTypes.value = data.value.data.map((item: any) => ({
       title: item.name,
@@ -91,7 +91,7 @@ const submitForm = async () => {
   if (valid) {
     isSubmitting.value = true
     try {
-      const { data, error } = await useApi('/api/contracts').post(form.value).json()
+      const { data, error } = await useApi('/contracts').post(form.value).json()
 
       if (!error.value && data.value)
         router.push('/contracts')

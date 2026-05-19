@@ -43,7 +43,7 @@ const allCategories = ref<any[]>([])
 
 const fetchCategories = async () => {
   try {
-    const res = await $api('/api/categories')
+    const res = await $api('/categories')
     if (res.success) {
       allCategories.value = res.data
     }
@@ -76,7 +76,7 @@ onMounted(async () => {
   loading.value = true
   await fetchCategories()
   try {
-    const res = await $api(`/api/budgets/${budgetId}`)
+    const res = await $api(`/budgets/${budgetId}`)
 
     if (res.data) {
       form.value = {

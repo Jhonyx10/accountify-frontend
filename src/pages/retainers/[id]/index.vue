@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { useModulePermission } from '@/composables/useModulePermission'
 
 definePage({
   meta: {
@@ -9,6 +10,8 @@ definePage({
   },
 })
 
+
+const { canManage } = useModulePermission('retainer')
 const route = useRoute()
 const loading = ref(true)
 
@@ -101,29 +104,14 @@ const headers = [
         </h2>
       </div>
       <div class="d-flex gap-4">
-        <VBtn
-          v-if="retainer"
-          color="warning"
-          variant="tonal"
-          prepend-icon="tabler-edit"
-          :to="`/retainers/${retainer.id}/edit`"
-        >
+        <VBtn v-if="retainer && canManage('retainer')" color="warning" variant="tonal" prepend-icon="tabler-edit"
+          :to="`/retainers/${retainer.id}/edit`">
           Edit
         </VBtn>
-        <VBtn
-          v-if="retainer"
-          color="info"
-          variant="tonal"
-          prepend-icon="tabler-printer"
-        >
+        <VBtn v-if="retainer" color="info" variant="tonal" prepend-icon="tabler-printer">
           Print/PDF
         </VBtn>
-        <VBtn
-          color="secondary"
-          variant="tonal"
-          prepend-icon="tabler-arrow-left"
-          to="/retainers"
-        >
+        <VBtn color="secondary" variant="tonal" prepend-icon="tabler-arrow-left" to="/retainers">
           Back
         </VBtn>
       </div>
@@ -131,33 +119,21 @@ const headers = [
 
     <!-- Content Skeleton -->
     <VRow v-if="loading">
-      <VCol
-        cols="12"
-        class="text-center"
-      >
-        <VProgressCircular
-          indeterminate
-          color="primary"
-        />
+      <VCol cols="12" class="text-center">
+        <VProgressCircular indeterminate color="primary" />
       </VCol>
     </VRow>
 
     <div v-else-if="retainer">
       <VRow>
-        <VCol
-          cols="12"
-          md="4"
-        >
+        <VCol cols="12" md="4">
           <VCard class="h-100">
             <VCardText>
               <h6 class="text-h6 mb-4">
                 Customer Details
               </h6>
               <div class="d-flex align-center gap-3 mb-4">
-                <VAvatar
-                  color="primary"
-                  variant="tonal"
-                >
+                <VAvatar color="primary" variant="tonal">
                   <span class="font-weight-bold">{{ retainer.customer_name.charAt(0) }}</span>
                 </VAvatar>
                 <div>
@@ -170,32 +146,19 @@ const headers = [
           </VCard>
         </VCol>
 
-        <VCol
-          cols="12"
-          md="8"
-        >
+        <VCol cols="12" md="8">
           <VCard class="h-100">
             <VCardText>
               <VRow>
-                <VCol
-                  cols="6"
-                  sm="4"
-                >
+                <VCol cols="6" sm="4">
                   <div class="text-caption text-medium-emphasis">
                     Status
                   </div>
-                  <VChip
-                    :color="getStatusColor(retainer.status)"
-                    size="small"
-                    class="text-uppercase mt-1"
-                  >
+                  <VChip :color="getStatusColor(retainer.status)" size="small" class="text-uppercase mt-1">
                     {{ retainer.status }}
                   </VChip>
                 </VCol>
-                <VCol
-                  cols="6"
-                  sm="4"
-                >
+                <VCol cols="6" sm="4">
                   <div class="text-caption text-medium-emphasis">
                     Issue Date
                   </div>
@@ -203,10 +166,7 @@ const headers = [
                     {{ retainer.issue_date }}
                   </div>
                 </VCol>
-                <VCol
-                  cols="6"
-                  sm="4"
-                >
+                <VCol cols="6" sm="4">
                   <div class="text-caption text-medium-emphasis">
                     Grand Total
                   </div>
@@ -223,13 +183,8 @@ const headers = [
 
       <VCard class="mt-6">
         <VCardTitle>Itemized Details</VCardTitle>
-        <VDataTable
-          :headers="headers as any"
-          :items="retainer.items"
-          :items-per-page="-1"
-          hide-default-footer
-          class="elevation-0 border-t"
-        >
+        <VDataTable :headers="headers as any" :items="retainer.items" :items-per-page="-1" hide-default-footer
+          class="elevation-0 border-t">
           <template #item.price="{ item }">
             ₱{{ item.price.toFixed(2) }}
           </template>
@@ -263,10 +218,7 @@ const headers = [
         </div>
       </VCard>
 
-      <VCard
-        v-if="retainer.notes"
-        class="mt-6"
-      >
+      <VCard v-if="retainer.notes" class="mt-6">
         <VCardTitle>Notes / Terms</VCardTitle>
         <VCardText class="text-body-1">
           {{ retainer.notes }}
@@ -277,11 +229,7 @@ const headers = [
     <!-- Error State -->
     <VRow v-else>
       <VCol cols="12">
-        <VAlert
-          color="error"
-          variant="tonal"
-          icon="tabler-alert-circle"
-        >
+        <VAlert color="error" variant="tonal" icon="tabler-alert-circle">
           Retainer not found.
         </VAlert>
       </VCol>

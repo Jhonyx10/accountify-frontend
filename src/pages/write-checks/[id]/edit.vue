@@ -364,7 +364,7 @@ onMounted(() => {
                 variant="tonal"
                 prepend-icon="tabler-plus"
                 @click="addSplitRow"
-              >
+>
                 Add Accounts
               </VBtn>
             </VCardTitle>
@@ -456,7 +456,7 @@ onMounted(() => {
                     size="small"
                     :disabled="form.splits.length === 1"
                     @click="removeSplitRow(index)"
-                  />
+ />
                 </div>
               </div>
 

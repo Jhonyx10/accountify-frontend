@@ -4,6 +4,7 @@ import { $api } from '@/utils/api'
 import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
 import PlanAddEditModal from '@/pages/plans/components/PlanAddEditModal.vue'
 import PlanViewModal from '@/pages/plans/components/PlanViewModal.vue'
+import { useModulePermission } from '@/plugins/casl/index'
 
 definePage({
   meta: {
@@ -11,6 +12,8 @@ definePage({
   },
 })
 
+
+const { canManage } = useModulePermission()
 interface Plan {
   id: number
   name: string
@@ -109,7 +112,7 @@ const fetchPlans = async () => {
   try {
     loading.value = true
 
-    const response = await $api('/api/plans?per_page=1000')
+    const response = await $api('/plans?per_page=1000')
 
     plans.value = response?.data ?? response ?? []
   }
@@ -157,7 +160,7 @@ const confirmDelete = async (confirmed: boolean) => {
   if (itemToDeleteId.value) {
     isDeleting.value = true
     try {
-      await $api(`/api/plans/${itemToDeleteId.value}`, { method: 'DELETE' })
+      await $api(`/plans/${itemToDeleteId.value}`, { method: 'DELETE' })
 
       snackbarMessage.value = 'Plan has been deleted successfully.'
       snackbarColor.value = 'success'
@@ -184,7 +187,7 @@ const submitForm = async (formData: any) => {
   // We don't call validate() here because the Child already did it!
   isSubmitting.value = true
   try {
-    const url = dialogMode.value === 'add' ? '/api/plans' : `/api/plans/${formData.id}`
+    const url = dialogMode.value === 'add' ? '/plans' : `/plans/${formData.id}`
     const method = dialogMode.value === 'add' ? 'POST' : 'PUT'
 
     await $api(url, {
@@ -228,7 +231,7 @@ const formatLimit = (val: number) => {
           Manage plans offered to tenant companies. Let your users scale.
         </p>
       </div>
-      <VBtn color="primary" prepend-icon="tabler-plus" @click="openAddDialog">
+      <VBtn color="primary" prepend-icon="tabler-plus" @click="openAddDialog" :disabled="!canManage('plan')">
         Add Plan
       </VBtn>
     </div>
@@ -279,8 +282,8 @@ const formatLimit = (val: number) => {
 
         <template #item.actions="{ item }">
           <VBtn icon="tabler-eye" variant="text" size="small" color="info" @click="openViewDialog(item)" />
-          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" @click="openEditDialog(item)" />
-          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="handleDelete(item.id)" />
+          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" @click="openEditDialog(item)" :disabled="!canManage('plan')" />
+          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="handleDelete(item.id)" :disabled="!canManage('plan')" />
         </template>
       </VDataTable>
     </VCard>

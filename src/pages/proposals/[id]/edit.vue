@@ -10,6 +10,7 @@ definePage({
   },
 })
 
+
 const router = useRouter()
 const route = useRoute()
 
@@ -424,7 +425,7 @@ onMounted(() => {
                     size="small"
                     :disabled="items.length === 1"
                     @click="removeItem(index)"
-                  />
+ />
                 </div>
 
                 <VRow>
@@ -507,7 +508,7 @@ onMounted(() => {
                 prepend-icon="tabler-plus"
                 class="mt-2"
                 @click="addItem"
-              >
+>
                 Add Another Item
               </VBtn>
             </VCardText>

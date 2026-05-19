@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useModulePermission } from '@/plugins/casl/index'
 
 definePage({
   meta: {
@@ -7,6 +8,8 @@ definePage({
   },
 })
 
+
+const { canManage } = useModulePermission()
 const loading = ref(false)
 const search = ref('')
 
@@ -122,7 +125,7 @@ const deleteField = async () => {
         color="primary"
         prepend-icon="tabler-plus"
         @click="openCreateDialog"
-      >
+       :disabled="!canManage('custom fields')">
         Add Custom Field
       </VBtn>
     </div>
@@ -157,13 +160,13 @@ const deleteField = async () => {
           </VChip>
         </template>
         <template #item.actions="{ item }">
-          <IconBtn @click="editField(item)">
+          <IconBtn @click="editField(item)" :disabled="!canManage('custom fields')">
             <VIcon icon="tabler-edit" />
           </IconBtn>
           <IconBtn
             color="error"
             @click="confirmDelete(item)"
-          >
+           :disabled="!canManage('custom fields')">
             <VIcon icon="tabler-trash" />
           </IconBtn>
         </template>

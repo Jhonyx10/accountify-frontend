@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useModulePermission } from '@/plugins/casl/index'
 
 definePage({
   meta: {
@@ -7,6 +8,8 @@ definePage({
   },
 })
 
+
+const { canManage } = useModulePermission()
 const loading = ref(false)
 const search = ref('')
 
@@ -106,7 +109,7 @@ const deleteType = async () => {
         color="primary"
         prepend-icon="tabler-plus"
         @click="openCreateDialog"
-      >
+       :disabled="!canManage('contract type')">
         Add Type
       </VBtn>
     </div>
@@ -139,13 +142,13 @@ const deleteType = async () => {
         </template>
         
         <template #item.actions="{ item }">
-          <IconBtn @click="editType(item)">
+          <IconBtn @click="editType(item)" :disabled="!canManage('contract types')">
             <VIcon icon="tabler-edit" />
           </IconBtn>
           <IconBtn
             color="error"
             @click="confirmDelete(item)"
-          >
+           :disabled="!canManage('contract types')">
             <VIcon icon="tabler-trash" />
           </IconBtn>
         </template>

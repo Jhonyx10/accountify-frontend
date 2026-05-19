@@ -2,6 +2,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { useApi } from '@/composables/useApi'
 import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
+import { useModulePermission } from '@/plugins/casl/index'
 
 definePage({
   meta: {
@@ -9,6 +10,8 @@ definePage({
   },
 })
 
+
+const { canManage } = useModulePermission()
 interface Contract {
   id: number
   subject: string
@@ -55,7 +58,7 @@ const headers = [
 ]
 
 const fetchCustomers = async () => {
-  const { data, error } = await useApi('/api/customers?per_page=100').get().json()
+  const { data, error } = await useApi('/customers?per_page=100').get().json()
   if (!error.value && data.value) {
     customers.value = data.value.data.map((item: any) => ({
       title: item.name,
@@ -65,7 +68,7 @@ const fetchCustomers = async () => {
 }
 
 const fetchContractTypes = async () => {
-  const { data, error } = await useApi('/api/contract-types?per_page=100').get().json()
+  const { data, error } = await useApi('/contract-types?per_page=100').get().json()
   if (!error.value && data.value) {
     contractTypes.value = data.value.data.map((item: any) => ({
       title: item.name,
@@ -83,7 +86,7 @@ const fetchContracts = async () => {
     const params = new URLSearchParams()
     params.append('per_page', '1000') // Fetch a large batch to simulate "all"
 
-    const endpoint = `/api/contracts?${params.toString()}`
+    const endpoint = `/contracts?${params.toString()}`
 
     const { data, error } = await useApi(endpoint).get().json()
 
@@ -177,7 +180,7 @@ const confirmDelete = async (confirmed: boolean) => {
   if (!confirmed || !contractIdToDelete.value) return
 
   try {
-    const { error } = await useApi(`/api/contracts/${contractIdToDelete.value}`).delete().json()
+    const { error } = await useApi(`/contracts/${contractIdToDelete.value}`).delete().json()
     if (!error.value) {
       fetchContracts()
     }
@@ -218,7 +221,7 @@ const handleFilter = () => {
           Manage service agreements and customer contracts.
         </p>
       </div>
-      <VBtn color="primary" prepend-icon="tabler-plus" to="/contracts/create">
+      <VBtn color="primary" prepend-icon="tabler-plus" to="/contracts/create" :disabled="!canManage('contract')">
         Create Contract
       </VBtn>
     </div>
@@ -301,8 +304,8 @@ const handleFilter = () => {
 
         <template #item.actions="{ item }">
           <VBtn icon="tabler-eye" variant="text" size="small" color="info" :to="`/contracts/${item.id}`" />
-          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/contracts/${item.id}/edit`" />
-          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="handleDelete(item.id)" />
+          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/contracts/${item.id}/edit`" :disabled="!canManage('contract')" />
+          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="handleDelete(item.id)" :disabled="!canManage('contract')" />
         </template>
       </VDataTable>
     </VCard>

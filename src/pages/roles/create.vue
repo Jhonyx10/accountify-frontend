@@ -41,7 +41,7 @@ const modules = ref<Module[]>([])
 const fetchPermissions = async () => {
   try {
     loadingPermissions.value = true
-    const response = await $api('/api/permissions/all')
+    const response = await $api('/permissions/all')
     const permissionsData = response.data
 
     const groups: Record<string, Permission[]> = {}
@@ -95,7 +95,7 @@ const submitForm = async () => {
         permissions: selectedPermissions,
       }
 
-      await $api('/api/roles', {
+      await $api('/roles', {
         method: 'POST',
         body: payload,
       })

@@ -39,7 +39,7 @@ const allCategories = ref<any[]>([])
 
 const fetchCategories = async () => {
   try {
-    const res = await $api('/api/categories')
+    const res = await $api('/categories')
     if (res.success) {
       allCategories.value = res.data
     }

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref, computed } from 'vue'
 import { useApi } from '@/composables/useApi'
+import { useModulePermission } from '@/plugins/casl/index'
 
 definePage({
   meta: {
@@ -8,6 +9,8 @@ definePage({
   },
 })
 
+
+const { canManage } = useModulePermission()
 interface StockItem {
   product_id: number
   product_name: string
@@ -38,7 +41,7 @@ const fetchStock = async () => {
     const { data } = await useApi('/product-stock/summary').get().json()
 
     if (data.value && data.value.data) {
-        stockItems.value = data.value.data
+      stockItems.value = data.value.data
     }
   } catch (err) {
     console.error('Error fetching stock summary:', err)
@@ -54,8 +57,8 @@ onMounted(() => {
 const filteredItems = computed(() => {
   if (!search.value) return stockItems.value
   const lowerSearch = search.value.toLowerCase()
-  return stockItems.value.filter(item => 
-    item.product_name.toLowerCase().includes(lowerSearch) || 
+  return stockItems.value.filter(item =>
+    item.product_name.toLowerCase().includes(lowerSearch) ||
     (item.product_sku && item.product_sku.toLowerCase().includes(lowerSearch))
   )
 })
@@ -79,11 +82,7 @@ const getStockColor = (quantity: number) => {
           Monitor and manage real-time inventory levels derived from your invoices and bills.
         </p>
       </div>
-      <VBtn
-        color="primary"
-        prepend-icon="tabler-plus"
-        to="/product-stock/add"
-      >
+      <VBtn color="primary" prepend-icon="tabler-plus" to="/product-stock/add" :disabled="!canManage('product stock')">
         Add Manual Stock
       </VBtn>
     </div>
@@ -93,14 +92,8 @@ const getStockColor = (quantity: number) => {
       <VCardText>
         <VRow>
           <VCol cols="12" md="4">
-            <VTextField
-              v-model="search"
-              placeholder="Search by product or SKU..."
-              prepend-inner-icon="tabler-search"
-              clearable
-              hide-details
-              density="compact"
-            />
+            <VTextField v-model="search" placeholder="Search by product or SKU..." prepend-inner-icon="tabler-search"
+              clearable hide-details density="compact" />
           </VCol>
         </VRow>
       </VCardText>
@@ -108,39 +101,26 @@ const getStockColor = (quantity: number) => {
 
     <!-- Data Table -->
     <VCard>
-      <VDataTable
-        :headers="headers"
-        :items="filteredItems"
-        :loading="loading"
-        :items-per-page="itemsPerPage"
-        v-model:page="page"
-        hover
-      >
+      <VDataTable :headers="headers" :items="filteredItems" :loading="loading" :items-per-page="itemsPerPage"
+        v-model:page="page" hover>
         <template #item.product_name="{ item }">
-          <RouterLink
-            :to="`/products/${item.product_id}/edit`"
-            class="text-primary font-weight-medium text-decoration-none"
-          >
+          <RouterLink :to="`/products/${item.product_id}/edit`"
+            class="text-primary font-weight-medium text-decoration-none">
             {{ item.product_name }}
           </RouterLink>
         </template>
 
         <template #item.current_stock="{ item }">
-          <VChip
-            :color="getStockColor(item.current_stock)"
-            size="small"
-            class="font-weight-bold"
-          >
+          <VChip :color="getStockColor(item.current_stock)" size="small" class="font-weight-bold">
             {{ item.current_stock }}
           </VChip>
         </template>
 
         <template #item.actions="{ item }">
-          <IconBtn
+          <IconBtn :disabled="!canManage('product stock')"
             :to="{ path: '/product-stock/add', query: { product_id: item.product_id } }"
-            title="Adjust Stock for this item"
-          >
-             <VIcon icon="tabler-plus" />
+            title="Adjust Stock for this item">
+            <VIcon icon="tabler-plus" />
           </IconBtn>
         </template>
       </VDataTable>

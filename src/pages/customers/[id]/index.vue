@@ -2,6 +2,8 @@
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { $api } from '@/utils/api'
+import { useModulePermission } from '@/composables/useModulePermission'
+
 const route = useRoute()
 const router = useRouter()
 
@@ -12,6 +14,8 @@ definePage({
   },
 })
 
+
+const { canManage } = useModulePermission('customer')
 const customer = ref<any>(null)
 const loading = ref(true)
 const error = ref(false)
@@ -52,7 +56,7 @@ onMounted(() => {
         <VBtn variant="tonal" color="secondary" to="/customers">
           Back
         </VBtn>
-        <VBtn color="primary" prepend-icon="tabler-edit" :to="`/customers/${route.params.id}/edit`">
+        <VBtn color="primary" prepend-icon="tabler-edit" :to="`/customers/${route.params.id}/edit`" v-if="canManage">
           Edit Customer
         </VBtn>
       </div>

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { $api } from '@/utils/api'
+import { useModulePermission } from '@/plugins/casl/index'
+import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
 
 definePage({
   meta: {
@@ -8,6 +10,8 @@ definePage({
   },
 })
 
+
+const { canManage } = useModulePermission()
 interface EmailTemplate {
   id: number
   name: string
@@ -64,7 +68,7 @@ const fetchTemplates = async () => {
     if (search.value)
       query.append('search', search.value)
 
-    const response = await $api(`/api/email-templates?${query.toString()}`)
+    const response = await $api(`/email-templates?${query.toString()}`)
 
     if (response.data) {
       templates.value = response.data
@@ -128,13 +132,13 @@ const submitForm = async () => {
       }
 
       if (dialogMode.value === 'add') {
-        await $api('/api/email-templates', {
+        await $api('/email-templates', {
           method: 'POST',
           body: payload,
         })
       }
       else {
-        await $api(`/api/email-templates/${form.value.id}`, {
+        await $api(`/email-templates/${form.value.id}`, {
           method: 'PUT',
           body: payload,
         })
@@ -154,31 +158,27 @@ const submitForm = async () => {
 }
 
 // Delete Confirmation Dialog State
-const isDeleteDialogOpen = ref(false)
+const isDeleteDialogVisible = ref(false)
 const itemToDelete = ref<number | null>(null)
-const isDeleting = ref(false)
 
 const confirmDelete = (id: number) => {
   itemToDelete.value = id
-  isDeleteDialogOpen.value = true
+  isDeleteDialogVisible.value = true
 }
 
-const executeDelete = async () => {
-  if (!itemToDelete.value) return
-
-  isDeleting.value = true
-  try {
-    await $api(`/api/email-templates/${itemToDelete.value}`, { method: 'DELETE' })
-    fetchTemplates()
-    isDeleteDialogOpen.value = false
-  }
-  catch (error: any) {
-    console.error('Delete error', error)
-    alert(error?.response?._data?.message || 'Failed to delete template')
-  }
-  finally {
-    isDeleting.value = false
-    itemToDelete.value = null
+const handleDelete = async (confirmed: boolean) => {
+  if (confirmed && itemToDelete.value) {
+    try {
+      await $api(`/email-templates/${itemToDelete.value}`, { method: 'DELETE' })
+      fetchTemplates()
+    }
+    catch (error: any) {
+      console.error('Delete error', error)
+      alert(error?.response?._data?.message || 'Failed to delete template')
+    }
+    finally {
+      itemToDelete.value = null
+    }
   }
 }
 </script>
@@ -195,7 +195,7 @@ const executeDelete = async () => {
           Manage system email templates.
         </p>
       </div>
-      <VBtn color="primary" prepend-icon="tabler-plus" @click="openAddDialog">
+      <VBtn color="primary" prepend-icon="tabler-plus" @click="openAddDialog" :disabled="!canManage('email template')">
         Add Template
       </VBtn>
     </div>
@@ -240,8 +240,10 @@ const executeDelete = async () => {
         </template>
 
         <template #item.actions="{ item }">
-          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" @click="openEditDialog(item)" />
-          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="confirmDelete(item.id)" />
+          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" @click="openEditDialog(item)"
+            :disabled="!canManage('email template')" />
+          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="confirmDelete(item.id)"
+            :disabled="!canManage('email template')" />
         </template>
       </VDataTable>
     </VCard>
@@ -286,25 +288,7 @@ const executeDelete = async () => {
     </VDialog>
 
     <!-- Delete Confirmation Dialog -->
-    <VDialog v-model="isDeleteDialogOpen" max-width="500px">
-      <VCard>
-        <VCardTitle class="pa-6 border-b d-flex justify-space-between align-center">
-          <span class="text-h6 text-error">Confirm Delete</span>
-          <VBtn icon="tabler-x" variant="text" size="small" @click="isDeleteDialogOpen = false" />
-        </VCardTitle>
-        <VCardText class="pa-6">
-          Are you sure you want to delete this email template? This action cannot be undone.
-        </VCardText>
-        <VCardActions class="pa-6 border-t font-weight-bold">
-          <VSpacer />
-          <VBtn color="secondary" variant="outlined" @click="isDeleteDialogOpen = false">
-            Cancel
-          </VBtn>
-          <VBtn color="error" variant="elevated" :loading="isDeleting" @click="executeDelete">
-            Delete
-          </VBtn>
-        </VCardActions>
-      </VCard>
-    </VDialog>
+    <ConfirmDialog v-model:isDialogVisible="isDeleteDialogVisible"
+      confirmation-question="Are you sure you want to delete this email template?" @confirm="handleDelete" />
   </div>
 </template>

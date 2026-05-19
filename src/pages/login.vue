@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { $api } from '@/utils/api'
-import { parsePermissions, useAppAbility } from '@/plugins/casl'
+import { buildAbilityRules, useAppAbility } from '@/plugins/casl'
+import { useAuthStore } from '@/stores/authStore'
 import AuthProvider from '@/views/pages/authentication/AuthProvider.vue'
 import { useGenerateImageVariant } from '@core/composable/useGenerateImageVariant'
 import authV2LoginIllustrationBorderedDark from '@images/pages/auth-v2-login-illustration-bordered-dark.png'
@@ -39,7 +40,7 @@ const login = async () => {
   errors.value = {}
 
   try {
-    const res = await $api('/api/login', {
+    const res = await $api('/login', {
       method: 'POST',
       body: {
         email: form.value.email,
@@ -52,15 +53,12 @@ const login = async () => {
     accessToken.value = access_token
     userData.value = user
 
-    // Update abilities
-    const permissions = user?.permissions || []
-    ability.update(parsePermissions(permissions))
+    ability.update(buildAbilityRules(user))
 
-    if (guard === 'customer') {
-      await router.push('/dashboard')
-    } else {
-      await router.push('/')
-    }
+    const authStore = useAuthStore()
+    authStore.setAuth(user)
+
+    await router.push('/')
   }
   catch (error: any) {
     if (error.status === 422) {

@@ -2,6 +2,7 @@
 import { $api } from '@/utils/api'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { useModulePermission } from '@/plugins/casl/index'
 
 definePage({
   meta: {
@@ -10,6 +11,8 @@ definePage({
   },
 })
 
+
+const { canManage } = useModulePermission('bank accounts')
 const route = useRoute()
 const loading = ref(true)
 
@@ -111,7 +114,7 @@ const getStatusColor = (status: string) => {
           Back
         </VBtn>
         <VBtn
-          v-if="account"
+          v-if="account && canManage"
           color="primary"
           variant="tonal"
           prepend-icon="tabler-edit"
