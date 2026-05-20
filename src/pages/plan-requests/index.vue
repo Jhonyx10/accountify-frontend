@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { $api } from '@/utils/api'
+import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
+import MessageDialog from '@/components/dialogs/MessageDialog.vue'
 
 definePage({
   meta: {
@@ -26,6 +28,20 @@ const page = ref(1)
 const itemsPerPage = ref(10)
 const totalItems = ref(0)
 const selectedDuration = ref<string | null>(null)
+
+const isApproveConfirmVisible = ref(false)
+const isRejectConfirmVisible = ref(false)
+const requestToProcess = ref<number | null>(null)
+
+const isMessageDialogVisible = ref(false)
+const messageContent = ref('')
+const messageTitle = ref('')
+
+const showMessage = (title: string, message: string) => {
+  messageTitle.value = title
+  messageContent.value = message
+  isMessageDialogVisible.value = true
+}
 
 const durations = ['monthly', 'yearly']
 
@@ -64,7 +80,7 @@ const fetchRequests = async () => {
 
       data = data.filter((r: any) =>
         r.user_company.toLowerCase().includes(q)
-                || r.user_name.toLowerCase().includes(q),
+        || r.user_name.toLowerCase().includes(q),
       )
     }
 
@@ -88,28 +104,44 @@ const handleSearch = () => {
   fetchRequests()
 }
 
-const handleApprove = async (id: number) => {
-  if (confirm('Are you sure you want to approve this plan upgrade?')) {
+const handleApprove = (id: number) => {
+  requestToProcess.value = id
+  isApproveConfirmVisible.value = true
+}
+
+const confirmApprove = async (confirmed: boolean) => {
+  if (confirmed && requestToProcess.value) {
     try {
-      await $api(`/plan-requests/${id}/approve`, { method: 'POST' })
+      await $api(`/plan-requests/${requestToProcess.value}/approve`, { method: 'POST' })
       fetchRequests()
     }
     catch (error: any) {
       console.error('Error approving plan request:', error)
-      alert(error?.response?._data?.message || 'Failed to approve plan request')
+      showMessage('Error', error?.response?._data?.message || 'Failed to approve plan request')
+    }
+    finally {
+      requestToProcess.value = null
     }
   }
 }
 
-const handleReject = async (id: number) => {
-  if (confirm('Are you sure you want to reject this plan upgrade entirely?')) {
+const handleReject = (id: number) => {
+  requestToProcess.value = id
+  isRejectConfirmVisible.value = true
+}
+
+const confirmReject = async (confirmed: boolean) => {
+  if (confirmed && requestToProcess.value) {
     try {
-      await $api(`/plan-requests/${id}`, { method: 'DELETE' })
+      await $api(`/plan-requests/${requestToProcess.value}`, { method: 'DELETE' })
       fetchRequests()
     }
     catch (error: any) {
       console.error('Error rejecting plan request:', error)
-      alert(error?.response?._data?.message || 'Failed to reject plan request')
+      showMessage('Error', error?.response?._data?.message || 'Failed to reject plan request')
+    }
+    finally {
+      requestToProcess.value = null
     }
   }
 }
@@ -237,5 +269,25 @@ const handleReject = async (id: number) => {
         </template>
       </VDataTable>
     </VCard>
+
+    <ConfirmDialog
+      v-model:is-dialog-visible="isApproveConfirmVisible"
+      confirmation-question="Are you sure you want to approve this plan upgrade?"
+      @confirm="confirmApprove"
+    />
+
+    <ConfirmDialog
+      v-model:is-dialog-visible="isRejectConfirmVisible"
+      confirmation-question="Are you sure you want to reject this plan upgrade entirely?"
+      @confirm="confirmReject"
+    />
+
+    <MessageDialog
+      v-model:is-dialog-visible="isMessageDialogVisible"
+      :title="messageTitle"
+      :message="messageContent"
+      color="error"
+      icon="tabler-alert-circle"
+    />
   </div>
 </template>

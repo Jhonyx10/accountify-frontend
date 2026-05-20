@@ -1,15 +1,17 @@
 <script setup lang="ts">
-import { $api } from '@/utils/api'
 import { onMounted, ref } from 'vue'
+import { $api } from '@/utils/api'
 import { useModulePermission } from '@/plugins/casl/index'
 import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
+import { useSnackbar } from '@/composables/useSnackbar'
+
+const { showSnackbar } = useSnackbar()
 
 definePage({
   meta: {
     title: 'Invoices',
   },
 })
-
 
 const { canManage } = useModulePermission()
 interface Customer {
@@ -40,9 +42,7 @@ const totalItems = ref(0)
 const selectedStatus = ref<number | null>(null)
 const isDeleteDialogVisible = ref(false)
 const deleteTargetId = ref<number | null>(null)
-const snackbar = ref(false)
-const snackbarText = ref('')
-const snackbarColor = ref('success')
+
 
 const statusOptions = [
   { title: 'All Statuses', value: null },
@@ -59,7 +59,7 @@ const headers = [
   { title: 'Issue Date', key: 'issue_date', sortable: true },
   { title: 'Due Date', key: 'due_date', sortable: true },
   { title: 'Amount', key: 'grand_total', sortable: true },
-  { title: 'Status', key: 'status_label', sortable: true },
+  { title: 'Status', key: 'status', sortable: true },
   { title: 'Actions', key: 'actions', sortable: false, align: 'center' as const },
 ]
 
@@ -111,7 +111,8 @@ const confirmDelete = (id: number) => {
 }
 
 const handleDelete = async (confirmed: boolean) => {
-  if (!confirmed || !deleteTargetId.value) return
+  if (!confirmed || !deleteTargetId.value)
+    return
 
   try {
     await $api(`/invoices/${deleteTargetId.value}`, {
@@ -145,9 +146,9 @@ const getStatusLabel = (status: number) => {
 const getStatusColor = (status: number) => {
   const map: Record<number, string> = {
     0: 'secondary', // Draft
-    1: 'info',      // Sent
-    2: 'success',   // Paid
-    3: 'warning',   // Partially Paid
+    1: 'info', // Sent
+    2: 'success', // Paid
+    3: 'warning', // Partially Paid
   }
 
   return map[status] || 'primary'
@@ -160,11 +161,7 @@ const formatCurrency = (value: number) => {
   }).format(value || 0)
 }
 
-const showSnackbar = (text: string, color: string = 'success') => {
-  snackbarText.value = text
-  snackbarColor.value = color
-  snackbar.value = true
-}
+
 </script>
 
 <template>
@@ -179,7 +176,7 @@ const showSnackbar = (text: string, color: string = 'success') => {
           Manage and track your invoices
         </p>
       </div>
-      <VBtn color="primary" prepend-icon="tabler-plus" to="/invoices/create" :disabled="!canManage('invoice')">
+      <VBtn color="primary" prepend-icon="tabler-plus" to="/invoices/create" :disabled="!canManage('invoices')">
         Create Invoice
       </VBtn>
     </div>
@@ -224,7 +221,7 @@ const showSnackbar = (text: string, color: string = 'success') => {
           <span class="font-weight-medium">{{ formatCurrency(item.grand_total) }}</span>
         </template>
 
-        <template #item.status_label="{ item }">
+        <template #item.status="{ item }">
           <VChip :color="getStatusColor(item.status)" size="small" class="text-uppercase">
             {{ getStatusLabel(item.status) }}
           </VChip>
@@ -233,21 +230,18 @@ const showSnackbar = (text: string, color: string = 'success') => {
         <template #item.actions="{ item }">
           <VBtn icon="tabler-eye" variant="text" size="small" color="info" :to="`/invoices/${item.id}`" />
           <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/invoices/${item.id}/edit`"
-            :disabled="!canManage('invoice')" />
-          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="confirmDelete(item.id)"
-            :disabled="!canManage('invoice')" />
+            :disabled="!canManage('invoices')" />
+          <VBtn icon="tabler-trash" variant="text" size="small" color="error" :disabled="!canManage('invoices')"
+            @click="confirmDelete(item.id)" />
         </template>
       </VDataTable>
     </VCard>
 
     <!-- Delete Confirmation Dialog -->
-    <ConfirmDialog v-model:isDialogVisible="isDeleteDialogVisible"
+    <ConfirmDialog v-model:is-dialog-visible="isDeleteDialogVisible"
       confirmation-question="Are you sure you want to delete this invoice? This action cannot be undone."
       @confirm="handleDelete" />
 
-    <!-- Snackbar -->
-    <VSnackbar v-model="snackbar" :color="snackbarColor" :timeout="3000">
-      {{ snackbarText }}
-    </VSnackbar>
+
   </div>
 </template>

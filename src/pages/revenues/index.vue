@@ -2,13 +2,17 @@
 import { onMounted, ref } from 'vue'
 import { useModulePermission } from '@/plugins/casl/index'
 import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
+import { useSnackbar } from '@/composables/useSnackbar'
+
+const { showSnackbar } = useSnackbar()
+
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
     title: 'Revenues',
   },
 })
-
 
 const { canManage } = useModulePermission()
 interface Revenue {
@@ -43,8 +47,6 @@ const headers = [
   { title: 'Reference', key: 'reference', sortable: true },
   { title: 'Actions', key: 'actions', sortable: false },
 ]
-
-import { $api } from '@/utils/api'
 
 // Fetch revenues
 const fetchRevenues = async () => {
@@ -100,6 +102,7 @@ const confirmDelete = async (confirmed: boolean) => {
   if (confirmed && revenueToDelete.value) {
     try {
       await $api(`/revenues/${revenueToDelete.value}`, { method: 'DELETE' })
+      showSnackbar('Revenue deleted successfully!')
       fetchRevenues()
     }
     catch (error) {
@@ -121,7 +124,7 @@ const confirmDelete = async (confirmed: boolean) => {
           Track and manage incoming funds and receipts
         </p>
       </div>
-      <VBtn color="primary" prepend-icon="tabler-plus" to="/revenues/create" :disabled="!canManage('revenue')">
+      <VBtn color="primary" prepend-icon="tabler-plus" to="/revenues/create" :disabled="!canManage('revenues')">
         Add Revenue
       </VBtn>
     </div>
@@ -172,14 +175,14 @@ const confirmDelete = async (confirmed: boolean) => {
         <template #item.actions="{ item }">
           <VBtn icon="tabler-eye" variant="text" size="small" color="info" :to="`/revenues/${item.id}`" />
           <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/revenues/${item.id}/edit`"
-            :disabled="!canManage('revenue')" />
-          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="handleDelete(item.id)"
-            :disabled="!canManage('revenue')" />
+            :disabled="!canManage('revenues')" />
+          <VBtn icon="tabler-trash" variant="text" size="small" color="error" :disabled="!canManage('revenues')"
+            @click="handleDelete(item.id)" />
         </template>
       </VDataTable>
     </VCard>
 
-    <ConfirmDialog v-model:isDialogVisible="isDeleteDialogVisible"
+    <ConfirmDialog v-model:is-dialog-visible="isDeleteDialogVisible"
       confirmation-question="Are you sure you want to delete this revenue record?" @confirm="confirmDelete" />
   </div>
 </template>

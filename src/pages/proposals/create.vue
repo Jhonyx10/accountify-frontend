@@ -1,8 +1,9 @@
 <script setup lang="ts">
-import { $api } from '@/utils/api'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
-
+import { $api } from '@/utils/api'
+import MessageDialog from '@/components/dialogs/MessageDialog.vue'
+import { useSnackbar } from '@/composables/useSnackbar'
 
 definePage({
   meta: {
@@ -12,11 +13,13 @@ definePage({
 })
 
 const router = useRouter()
+const { showSnackbar } = useSnackbar()
 
 const form = ref({
   customer_id: null as number | null,
-  issue_date: '',
+  issue_date: new Date().toISOString().split('T')[0],
   due_date: '',
+  send_date: '',
   category_id: null as number | null,
   status: 0,
   notes: '',
@@ -28,20 +31,24 @@ interface LineItem {
   description: string
   quantity: number
   price: number
-  tax: string
   tax_rate: number
 }
 
 const items = ref<LineItem[]>([
-  { id: Date.now(), product_id: null, description: '', quantity: 1, price: 0, tax: '0', tax_rate: 0 },
+  { id: Date.now(), product_id: null, description: '', quantity: 1, price: 0, tax_rate: 0 },
 ])
 
 const loading = ref(false)
 const loadingData = ref(true)
 const formRef = ref()
-const snackbar = ref(false)
-const snackbarText = ref('')
-const snackbarColor = ref('success')
+
+const isMessageDialogVisible = ref(false)
+const messageContent = ref('')
+
+const showMessage = (message: string) => {
+  messageContent.value = message
+  isMessageDialogVisible.value = true
+}
 
 const rules = {
   required: (value: any) => !!value || value === 0 || 'Required.',
@@ -50,59 +57,53 @@ const rules = {
 // API Data Refs
 const customers = ref<{ title: string; value: number }[]>([])
 const products = ref<{ title: string; value: number; price: number }[]>([])
+const categories = ref<{ title: string; value: number }[]>([])
+const taxes = ref<{ title: string; value: number; rate: number }[]>([])
 
-const taxes = ref([
-  { title: 'No Tax (0%)', value: 0 },
-  { title: 'VAT (20%)', value: 20 },
-  { title: 'Sales Tax (5%)', value: 5 },
-])
+const statuses = [
+  { title: 'Draft', value: 0 },
+  { title: 'Sent', value: 1 },
+  { title: 'Accepted', value: 2 },
+  { title: 'Declined', value: 3 },
+]
 
 const fetchReferenceData = async () => {
   try {
-    // Fetch customers
-    const { data: customerData } = await useApi('/customers?per_page=999').json()
-    if (customerData.value?.data) {
-      customers.value = customerData.value.data.map((c: any) => ({
+    const [custRes, prodRes, catRes, taxRes] = await Promise.all([
+      useApi('/customers?per_page=999').get().json(),
+      useApi('/products?per_page=999').get().json(),
+      useApi('/categories?per_page=999').get().json(),
+      useApi('/taxes?per_page=999').get().json(),
+    ])
+
+    if (custRes.data.value?.data) {
+      customers.value = custRes.data.value.data.map((c: any) => ({
         title: c.name,
         value: c.id,
       }))
     }
 
-    // Fetch products
-    const { data: productData } = await useApi('/products?per_page=999').json()
-    if (productData.value?.data) {
-      products.value = productData.value.data.map((p: any) => ({
+    if (prodRes.data.value?.data) {
+      products.value = prodRes.data.value.data.map((p: any) => ({
         title: p.name,
         value: p.id,
-        price: parseFloat(p.sale_price || p.price || 0),
+        price: Number.parseFloat(p.sale_price || 0),
       }))
     }
 
-    // Fetch categories
-    const { data: categoryData } = await useApi('/product-categories?per_page=999').json()
-    if (categoryData.value?.data) {
-      categories.value = categoryData.value.data.map((c: any) => ({
+    if (catRes.data.value?.data) {
+      categories.value = catRes.data.value.data.map((c: any) => ({
         title: c.name,
         value: c.id,
       }))
     }
 
-    // Fetch taxes
-    const { data: taxData } = await useApi('/taxes?per_page=999').json()
-    if (taxData.value?.data) {
-      taxes.value = [
-        { title: 'No Tax (0%)', value: 0, rate: 0 },
-        ...taxData.value.data.map((t: any) => ({
-          title: `${t.name} (${t.rate}%)`,
-          value: t.id,
-          rate: parseFloat(t.rate),
-        })),
-      ]
-    }
-    else {
-      taxes.value = [
-        { title: 'No Tax (0%)', value: 0, rate: 0 },
-      ]
+    if (taxRes.data.value?.data) {
+      taxes.value = taxRes.data.value.data.map((t: any) => ({
+        title: `${t.name} (${t.rate}%)`,
+        value: t.id,
+        rate: Number.parseFloat(t.rate),
+      }))
     }
   }
   catch (err) {
@@ -117,7 +118,6 @@ onMounted(() => {
   fetchReferenceData()
 })
 
-// Add/Remove Item
 const addItem = () => {
   items.value.push({
     id: Date.now(),
@@ -125,7 +125,6 @@ const addItem = () => {
     description: '',
     quantity: 1,
     price: 0,
-    tax: '0',
     tax_rate: 0,
   })
 }
@@ -135,7 +134,6 @@ const removeItem = (index: number) => {
     items.value.splice(index, 1)
 }
 
-// Auto-populate price when product changes
 const onProductChange = (item: LineItem) => {
   const product = products.value.find(p => p.value === item.product_id)
   if (product) {
@@ -144,20 +142,10 @@ const onProductChange = (item: LineItem) => {
   }
 }
 
-// Handle tax selection
-const onTaxChange = (item: LineItem, taxValue: number) => {
-  const tax = taxes.value.find(t => t.value === taxValue)
-  if (tax) {
-    item.tax = String(tax.rate)
-    item.tax_rate = tax.rate
-  }
-  else {
-    item.tax = '0'
-    item.tax_rate = 0
-  }
+const onTaxChange = (item: LineItem, taxRate: number) => {
+  item.tax_rate = taxRate
 }
 
-// Calculations
 const subtotal = computed(() => {
   return items.value.reduce((acc, item) => acc + (item.quantity * item.price), 0)
 })
@@ -179,7 +167,7 @@ const submitForm = async () => {
 
   if (valid) {
     if (items.value.some(i => !i.product_id || i.quantity <= 0)) {
-      alert('Please ensure all line items have a product and valid quantity selected.')
+      showMessage('Please ensure all line items have a product and valid quantity selected.')
 
       return
     }
@@ -187,26 +175,29 @@ const submitForm = async () => {
     loading.value = true
     try {
       const payload = {
-        customer_id: form.value.customer_id,
-        issue_date: form.value.issue_date,
-        send_date: form.value.due_date, // Mapping 'due_date' (Valid Until) to 'send_date' if that's what backend uses
-        category_id: 1, // Default category
-        status: form.value.status,
-        items: items.value.map(i => ({
-          item: i.product_id,
-          quantity: i.quantity,
-          price: i.price,
-          discount: 0,
-          tax: i.tax_rate,
-          description: i.description || '',
-        })),
-      }
+          customer_id: form.value.customer_id,
+          issue_date: form.value.issue_date,
+          due_date: form.value.due_date,   // Added to satisfy any due_date checks
+          send_date: form.value.send_date, // Fixed mapping
+          category_id: form.value.category_id || 1,
+          status: form.value.status,
+          notes: form.value.notes,
+          items: items.value.map(i => ({
+            product_id: i.product_id,      // FIXED: Changed from 'item' to 'product_id'
+            quantity: i.quantity,
+            price: i.price,
+            discount: 0,
+            tax: i.tax_rate,
+            description: i.description || '',
+          })),
+        }
 
       await $api('/proposals', {
         method: 'POST',
         body: payload,
       })
 
+      showSnackbar('Proposal created successfully')
       router.push('/proposals')
     }
     catch (error) {
@@ -308,8 +299,7 @@ const submitForm = async () => {
                   </VCol>
 
                   <VCol cols="12" md="4">
-                    <VSelect :model-value="item.tax_rate" :items="taxes" item-title="title" item-value="rate"
-                      label="Tax" @update:model-value="onTaxChange(item, $event)" />
+                    <VSelect v-model="item.tax_rate" :items="taxes" item-title="title" item-value="rate" label="Tax" />
                   </VCol>
 
                   <VCol cols="12" md="8" class="d-flex align-center justify-end">
@@ -369,9 +359,8 @@ const submitForm = async () => {
       </VRow>
     </VForm>
 
-    <!-- Snackbar -->
-    <VSnackbar v-model="snackbar" :color="snackbarColor" :timeout="3000">
-      {{ snackbarText }}
-    </VSnackbar>
+    <MessageDialog v-model:is-dialog-visible="isMessageDialogVisible" :message="messageContent" color="error"
+      icon="tabler-alert-circle" />
+      
   </div>
 </template>

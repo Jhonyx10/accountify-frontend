@@ -1,8 +1,12 @@
 <script setup lang="ts">
-import { $api } from '@/utils/api'
 import { onMounted, ref } from 'vue'
+import { $api } from '@/utils/api'
 import { useModulePermission } from '@/plugins/casl/index'
 import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
+import MessageDialog from '@/components/dialogs/MessageDialog.vue'
+import { useSnackbar } from '@/composables/useSnackbar'
+
+const { showSnackbar } = useSnackbar()
 
 definePage({
   meta: {
@@ -10,8 +14,8 @@ definePage({
   },
 })
 
-
 const { canManage } = useModulePermission()
+
 // Types
 interface Account {
   id: number
@@ -49,6 +53,14 @@ const loadingSubmit = ref(false)
 const isDeleteDialogVisible = ref(false)
 const accountToDelete = ref<number | null>(null)
 
+const isMessageDialogVisible = ref(false)
+const messageContent = ref('')
+
+const showMessage = (message: string) => {
+  messageContent.value = message
+  isMessageDialogVisible.value = true
+}
+
 const defaultForm = {
   id: null as number | null,
   code: '',
@@ -79,14 +91,18 @@ const rules = {
 const fetchTypes = async () => {
   try {
     const response: any = await $api('/chart-of-account-types', { params: { per_page: -1 } })
-    let data = response.data || response;
-    accountTypes.value = data;
-    let subTypesMap: any = {};
+    const data = response.data || []
+
+    accountTypes.value = data
+
+    const subTypesMap: any = {}
+
     data.forEach((t: any) => {
-      subTypesMap[t.id] = t.sub_types || [];
-    });
-    typeSubTypes.value = subTypesMap;
-  } catch (e) {
+      subTypesMap[t.id] = t.sub_types || []
+    })
+    typeSubTypes.value = subTypesMap
+  }
+  catch (e) {
     console.error('Error fetching types:', e)
   }
 }
@@ -94,8 +110,10 @@ const fetchTypes = async () => {
 const fetchAllAccounts = async () => {
   try {
     const response: any = await $api('/chart-of-accounts', { params: { per_page: -1 } })
-    allAccounts.value = response.data || response;
-  } catch (e) { }
+
+    allAccounts.value = response.data || []
+  }
+  catch (e) { }
 }
 
 const fetchAccounts = async () => {
@@ -108,13 +126,13 @@ const fetchAccounts = async () => {
       search: search.value,
     }
 
-    if (selectedType.value) {
-      params.type = selectedType.value;
-    }
+    if (selectedType.value)
+      params.type = selectedType.value
 
     const response: any = await $api('/chart-of-accounts', { params })
 
-    let data = response.data || response;
+    const data = response.data || []
+
     accounts.value = data
     totalItems.value = response.meta ? response.meta.total : data.length
   }
@@ -136,6 +154,7 @@ const handleSearch = () => {
   page.value = 1
   fetchAccounts()
 }
+
 
 // Dialog Logic
 const openDialog = (account?: Account) => {
@@ -169,17 +188,27 @@ const submitForm = async () => {
   const { valid } = await dialogFormRef.value.validate()
 
   if (valid) {
+    if (isEditing.value && !form.value.id) {
+      console.error('Cannot update account: ID is missing')
+      return
+    }
     loadingSubmit.value = true
     try {
       const payload = {
         ...form.value,
-        is_enabled: form.value.is_enabled ? 1 : 0
-      };
+        type: (form.value.type && !isNaN(Number(form.value.type))) ? Number(form.value.type) : null,
+        sub_type: (form.value.sub_type && !isNaN(Number(form.value.sub_type))) ? Number(form.value.sub_type) : 0,
+        parent: (form.value.parent && !isNaN(Number(form.value.parent))) ? Number(form.value.parent) : 0,
+        is_enabled: form.value.is_enabled ? 1 : 0,
+      }
 
       if (isEditing.value) {
-        await $api(`/chart-of-accounts/${form.value.id}`, { method: 'PUT', body: payload });
-      } else {
-        await $api('/chart-of-accounts', { method: 'POST', body: payload });
+        await $api(`/chart-of-accounts/${form.value.id}`, { method: 'PUT', body: payload })
+        showSnackbar('Account updated successfully!')
+      }
+      else {
+        await $api('/chart-of-accounts', { method: 'POST', body: payload })
+        showSnackbar('Account created successfully!')
       }
 
       fetchAccounts()
@@ -203,24 +232,34 @@ const handleDelete = (id: number) => {
 const confirmDelete = async (confirmed: boolean) => {
   if (confirmed && accountToDelete.value) {
     try {
-      await $api(`/chart-of-accounts/${accountToDelete.value}`, { method: 'DELETE' });
+      await $api(`/chart-of-accounts/${accountToDelete.value}`, { method: 'DELETE' })
+      showSnackbar('Account deleted successfully!')
       fetchAccounts()
       fetchAllAccounts()
-    } catch (e: any) {
-      alert(e.response?.data?.message || 'Error deleting account');
+
+    }
+    catch (e: any) {
+      showMessage(e.response?.data?.message || 'Error deleting account')
     }
   }
 }
 
 const getTypeColor = (typeName: string) => {
-  if (!typeName) return 'secondary';
-  const t = typeName.toLowerCase();
-  if (t.includes('asset')) return 'info';
-  if (t.includes('liabilit')) return 'warning';
-  if (t.includes('equity')) return 'primary';
-  if (t.includes('income') || t.includes('revenue')) return 'success';
-  if (t.includes('expense') || t.includes('cost')) return 'error';
-  return 'secondary';
+  if (!typeName)
+    return 'secondary'
+  const t = typeName.toLowerCase()
+  if (t.includes('asset'))
+    return 'info'
+  if (t.includes('liabilit'))
+    return 'warning'
+  if (t.includes('equity'))
+    return 'primary'
+  if (t.includes('income') || t.includes('revenue'))
+    return 'success'
+  if (t.includes('expense') || t.includes('cost'))
+    return 'error'
+
+  return 'secondary'
 }
 
 const handleTypeChange = () => {
@@ -240,9 +279,12 @@ const handleTypeChange = () => {
           Manage your accounting structure and view balances.
         </p>
       </div>
-      <VBtn color="primary" prepend-icon="tabler-plus" @click="openDialog" :disabled="!canManage('chart of accounts')">
-        Add Account
-      </VBtn>
+      <div>
+        <VBtn color="primary" prepend-icon="tabler-plus" :disabled="!canManage('chart of accounts')"
+          @click="openDialog()">
+          Add Account
+        </VBtn>
+      </div>
     </div>
 
     <!-- Filters -->
@@ -307,10 +349,10 @@ const handleTypeChange = () => {
         </template>
 
         <template #item.actions="{ item }">
-          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" @click="openDialog(item)"
-            :disabled="!canManage('chart of accounts')" />
-          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="handleDelete(item.id)"
-            :disabled="!canManage('chart of accounts')" />
+          <VBtn icon="tabler-edit" variant="text" size="small" color="warning"
+            :disabled="!canManage('chart of accounts')" @click="openDialog(item as any)" />
+          <VBtn icon="tabler-trash" variant="text" size="small" color="error"
+            :disabled="!canManage('chart of accounts')" @click="handleDelete((item as any).id)" />
         </template>
       </VDataTable>
     </VCard>
@@ -381,8 +423,10 @@ const handleTypeChange = () => {
       </VCard>
     </VDialog>
 
-    <ConfirmDialog v-model:isDialogVisible="isDeleteDialogVisible"
+    <ConfirmDialog v-model:is-dialog-visible="isDeleteDialogVisible"
       confirmation-question="Are you sure you want to delete this account? It cannot be deleted if transactions are associated with it."
       @confirm="confirmDelete" />
+
+    <MessageDialog v-model:is-dialog-visible="isMessageDialogVisible" :message="messageContent" />
   </div>
 </template>

@@ -2,6 +2,11 @@
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { $api } from '@/utils/api'
+import { useSnackbar } from '@/composables/useSnackbar'
+
+const { showSnackbar } = useSnackbar()
+
+import MessageDialog from '@/components/dialogs/MessageDialog.vue'
 
 definePage({
   meta: {
@@ -26,6 +31,14 @@ const loadingForm = ref(true)
 const loadingSubmit = ref(false)
 const formRef = ref()
 
+const isMessageDialogVisible = ref(false)
+const messageContent = ref('')
+
+const showMessage = (message: string) => {
+  messageContent.value = message
+  isMessageDialogVisible.value = true
+}
+
 const rules = {
   required: (value: any) => !!value || 'Required.',
   positiveNumber: (value: number) => value > 0 || 'Must be greater than zero.',
@@ -37,12 +50,16 @@ const statusOptions = ['Draft', 'Sent', 'Applied']
 const fetchDebitNoteData = async () => {
   try {
     loadingForm.value = true
+
     const [vendorRes, noteRes] = await Promise.all([
       $api('/venders', { params: { per_page: 200 } }),
       $api(`/debit-notes/${route.params.id}`),
     ])
+
     vendors.value = (vendorRes.data || []).map((v: any) => ({ title: v.name, value: v.id }))
+
     const data = noteRes.data ?? noteRes
+
     form.value = {
       vendor_id: data.vendor,
       date: data.date,
@@ -75,11 +92,13 @@ const submitForm = async () => {
           description: form.value.description,
         },
       })
+
+      showSnackbar('Debit note updated successfully!')
       router.push(`/debit-notes/${route.params.id}`)
     }
-    catch (error) {
+    catch (error: any) {
       console.error('Error updating debit note:', error)
-      alert('Failed to update debit note.')
+      showMessage(error?.response?._data?.message || 'Failed to update debit note.')
     }
     finally {
       loadingSubmit.value = false
@@ -104,145 +123,61 @@ onMounted(() => {
           Modify details of an issued vendor deduction
         </p>
       </div>
-      <VBtn
-        color="secondary"
-        variant="tonal"
-        prepend-icon="tabler-arrow-left"
-        to="/debit-notes"
-      >
+      <VBtn color="secondary" variant="tonal" prepend-icon="tabler-arrow-left" to="/debit-notes">
         Back
       </VBtn>
     </div>
 
     <!-- Skeleton -->
     <VRow v-if="loadingForm">
-      <VCol
-        cols="12"
-        class="text-center"
-      >
-        <VProgressCircular
-          indeterminate
-          color="primary"
-        />
+      <VCol cols="12" class="text-center">
+        <VProgressCircular indeterminate color="primary" />
       </VCol>
     </VRow>
 
     <!-- Form -->
-    <VRow
-      v-else
-      justify="center"
-    >
-      <VCol
-        cols="12"
-        md="10"
-        lg="8"
-      >
+    <VRow v-else justify="center">
+      <VCol cols="12" md="10" lg="8">
         <VCard>
           <VCardText class="pa-6">
-            <VForm
-              ref="formRef"
-              @submit.prevent="submitForm"
-            >
+            <VForm ref="formRef" @submit.prevent="submitForm">
               <VRow>
-                <VCol
-                  cols="12"
-                  md="6"
-                >
-                  <VSelect
-                    v-model="form.vendor_id"
-                    :items="vendors"
-                    label="Vendor"
-                    :rules="[rules.required]"
-                    required
-                    prepend-inner-icon="tabler-building-store"
-                  />
+                <VCol cols="12" md="6">
+                  <VSelect v-model="form.vendor_id" :items="vendors" label="Vendor" :rules="[rules.required]" required
+                    prepend-inner-icon="tabler-building-store" />
                 </VCol>
 
-                <VCol
-                  cols="12"
-                  md="6"
-                >
-                  <VTextField
-                    v-model="form.reference"
-                    label="Debit Note Number"
-                    :rules="[rules.required]"
-                    required
-                    prepend-inner-icon="tabler-hash"
-                    readonly
-                  />
+                <VCol cols="12" md="6">
+                  <VTextField v-model="form.reference" label="Debit Note Number" :rules="[rules.required]" required
+                    prepend-inner-icon="tabler-hash" readonly />
                 </VCol>
 
-                <VCol
-                  cols="12"
-                  md="4"
-                >
-                  <VTextField
-                    v-model="form.date"
-                    label="Issue Date"
-                    :rules="[rules.required]"
-                    required
-                  />
+                <VCol cols="12" md="4">
+                  <VTextField v-model="form.date" label="Issue Date" :rules="[rules.required]" required />
                 </VCol>
 
-                <VCol
-                  cols="12"
-                  md="4"
-                >
-                  <VTextField
-                    v-model.number="form.amount"
-                    label="Debit Amount"
-                    type="number"
-                    prefix="₱"
-                    step="0.01"
-                    :rules="[rules.required, rules.positiveNumber]"
-                    required
-                  />
+                <VCol cols="12" md="4">
+                  <VTextField v-model.number="form.amount" label="Debit Amount" type="number" prefix="₱" step="0.01"
+                    :rules="[rules.required, rules.positiveNumber]" required />
                 </VCol>
 
-                <VCol
-                  cols="12"
-                  md="4"
-                >
-                  <VSelect
-                    v-model="form.status"
-                    :items="statusOptions"
-                    label="Status"
-                    :rules="[rules.required]"
-                    required
-                  />
+                <VCol cols="12" md="4">
+                  <VSelect v-model="form.status" :items="statusOptions" label="Status" :rules="[rules.required]"
+                    required />
                 </VCol>
 
                 <VCol cols="12">
-                  <VTextarea
-                    v-model="form.description"
-                    label="Reason / Description"
-                    rows="3"
+                  <VTextarea v-model="form.description" label="Reason / Description" rows="3"
                     placeholder="Provide details on why this debit is being applied to the vendor..."
-                    :rules="[rules.required]"
-                    required
-                  />
+                    :rules="[rules.required]" required />
                 </VCol>
 
-                <VCol
-                  cols="12"
-                  class="mt-4 d-flex justify-end gap-4"
-                >
-                  <VBtn
-                    color="secondary"
-                    variant="tonal"
-                    size="large"
-                    :to="`/debit-notes/${route.params.id}`"
-                    min-width="120"
-                  >
+                <VCol cols="12" class="mt-4 d-flex justify-end gap-4">
+                  <VBtn color="secondary" variant="tonal" size="large" :to="`/debit-notes/${route.params.id}`"
+                    min-width="120">
                     Cancel
                   </VBtn>
-                  <VBtn
-                    type="submit"
-                    color="primary"
-                    size="large"
-                    :loading="loadingSubmit"
-                    min-width="150"
-                  >
+                  <VBtn type="submit" color="primary" size="large" :loading="loadingSubmit" min-width="150">
                     Update Debit Note
                   </VBtn>
                 </VCol>
@@ -252,5 +187,8 @@ onMounted(() => {
         </VCard>
       </VCol>
     </VRow>
+
+    <MessageDialog v-model:is-dialog-visible="isMessageDialogVisible" :message="messageContent" color="error"
+      icon="tabler-alert-circle" />
   </div>
 </template>

@@ -3,13 +3,15 @@ import { onMounted, ref } from 'vue'
 import { $api } from '@/utils/api'
 import { useModulePermission } from '@/plugins/casl/index'
 import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
+import { useSnackbar } from '@/composables/useSnackbar'
+
+const { showSnackbar } = useSnackbar()
 
 definePage({
   meta: {
     title: 'Credit Notes',
   },
 })
-
 
 const { canManage } = useModulePermission()
 interface CreditNote {
@@ -63,8 +65,8 @@ const fetchCreditNotes = async () => {
     creditNotes.value = data.map((c: any) => ({
       id: c.id,
       date: c.date,
-      reference: c.custom_id || c.credit_note_id || `#CN${String(c.id).padStart(5, '0')}`,
-      customer: c.customer?.name || 'N/A',
+      reference: c.reference || `#CN${String(c.id).padStart(5, '0')}`,
+      customer_data: c.customer_data,
       amount: c.amount || 0,
       status: c.status || 'Draft',
       description: c.description || '',
@@ -98,6 +100,7 @@ const confirmDelete = async (confirmed: boolean) => {
   if (confirmed && creditNoteToDelete.value) {
     try {
       await $api(`/credit-notes/${creditNoteToDelete.value}`, { method: 'DELETE' })
+      showSnackbar('Credit note deleted successfully!')
       fetchCreditNotes()
     }
     catch (error) {
@@ -129,7 +132,7 @@ const getStatusColor = (status: string) => {
           Manage credits issued to customers against their invoices
         </p>
       </div>
-      <VBtn color="primary" prepend-icon="tabler-plus" to="/credit-notes/create" :disabled="!canManage('credit note')">
+      <VBtn color="primary" prepend-icon="tabler-plus" to="/credit-notes/create" :disabled="!canManage('credit notes')">
         Create Credit Note
       </VBtn>
     </div>
@@ -172,7 +175,7 @@ const getStatusColor = (status: string) => {
 
         <template #item.amount="{ item }">
           <strong class="text-error">₱{{ Number(item.amount).toLocaleString('en-PH', { minimumFractionDigits: 2 })
-            }}</strong>
+          }}</strong>
         </template>
 
         <template #item.status="{ item }">
@@ -184,14 +187,14 @@ const getStatusColor = (status: string) => {
         <template #item.actions="{ item }">
           <VBtn icon="tabler-eye" variant="text" size="small" color="info" :to="`/credit-notes/${item.id}`" />
           <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/credit-notes/${item.id}/edit`"
-            :disabled="!canManage('credit note')" />
-          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="handleDelete(item.id)"
-            :disabled="!canManage('credit note')" />
+            :disabled="!canManage('credit notes')" />
+          <VBtn icon="tabler-trash" variant="text" size="small" color="error" :disabled="!canManage('credit notes')"
+            @click="handleDelete(item.id)" />
         </template>
       </VDataTable>
     </VCard>
 
-    <ConfirmDialog v-model:isDialogVisible="isDeleteDialogVisible"
+    <ConfirmDialog v-model:is-dialog-visible="isDeleteDialogVisible"
       confirmation-question="Are you sure you want to delete this credit note?" @confirm="confirmDelete" />
   </div>
 </template>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import MessageDialog from '@/components/dialogs/MessageDialog.vue'
 
 definePage({
   meta: {
@@ -22,6 +23,14 @@ interface MonthlyData {
 }
 
 const monthlyData = ref<MonthlyData[]>([])
+
+const isMessageDialogVisible = ref(false)
+const messageContent = ref('')
+
+const showMessage = (message: string) => {
+  messageContent.value = message
+  isMessageDialogVisible.value = true
+}
 
 const totalIncome = computed(() => monthlyData.value.reduce((sum, item) => sum + item.income, 0))
 const totalExpense = computed(() => monthlyData.value.reduce((sum, item) => sum + item.expense, 0))
@@ -55,7 +64,7 @@ const formatCurrency = (value: number) => {
 }
 
 const exportExcel = () => {
-  alert('Exporting to Excel (Mock)')
+  showMessage('Exporting to Excel (Mock)')
 }
 </script>
 
@@ -285,43 +294,52 @@ const exportExcel = () => {
         </VTable>
       </VCard>
     </div>
+
+    <MessageDialog
+      v-model:is-dialog-visible="isMessageDialogVisible"
+      :message="messageContent"
+    />
   </div>
 </template>
 
 <style scoped>
 .data-table {
-    border-collapse: collapse;
+  border-collapse: collapse;
 }
 
 .border-t {
-    border-top: 2px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-top: 2px solid rgba(var(--v-border-color), var(--v-border-opacity));
 }
 
 .border-double-bottom {
-    border-bottom: 3px double rgba(var(--v-border-color), var(--v-border-opacity));
+  border-bottom: 3px double rgba(var(--v-border-color), var(--v-border-opacity));
 }
 
 /* Print CSS */
 @media print {
-    .d-print-none {
-        display: none !important;
-    }
-    .print-area {
-        padding: 0 !important;
-        margin: 0 !important;
-        width: 100%;
-    }
+  .d-print-none {
+    display: none !important;
+  }
 
-    body * {
-        visibility: hidden;
-    }
-    .print-area, .print-area * {
-        visibility: visible;
-    }
-    .print-area {
-        position: absolute;
-        left: 0;
-        top: 0;
-    }
+  .print-area {
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100%;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  .print-area,
+  .print-area * {
+    visibility: visible;
+  }
+
+  .print-area {
+    position: absolute;
+    left: 0;
+    top: 0;
+  }
 }
 </style>

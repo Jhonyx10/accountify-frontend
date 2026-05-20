@@ -1,15 +1,19 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { $api } from '@/utils/api'
+import { useSnackbar } from '@/composables/useSnackbar'
+
+const { showSnackbar } = useSnackbar()
+
 import { useModulePermission } from '@/plugins/casl/index'
 import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
+import MessageDialog from '@/components/dialogs/MessageDialog.vue'
 
 definePage({
   meta: {
     title: 'Debit Notes',
   },
 })
-
 
 const { canManage } = useModulePermission()
 interface DebitNote {
@@ -31,6 +35,14 @@ const totalItems = ref(0)
 const isDeleteDialogVisible = ref(false)
 const debitNoteToDelete = ref<number | null>(null)
 
+const isMessageDialogVisible = ref(false)
+const messageContent = ref('')
+
+const showMessage = (message: string) => {
+  messageContent.value = message
+  isMessageDialogVisible.value = true
+}
+
 const headers = [
   { title: 'Date', key: 'date', sortable: true },
   { title: 'Reference', key: 'reference', sortable: true },
@@ -43,6 +55,7 @@ const headers = [
 const fetchDebitNotes = async () => {
   try {
     loading.value = true
+
     const response = await $api('/debit-notes', {
       params: {
         page: page.value,
@@ -50,6 +63,7 @@ const fetchDebitNotes = async () => {
         search: search.value || undefined,
       },
     })
+
     debitNotes.value = response.data || []
     totalItems.value = response.meta?.total ?? debitNotes.value.length
   }
@@ -77,11 +91,12 @@ const confirmDelete = async (confirmed: boolean) => {
   if (confirmed && debitNoteToDelete.value) {
     try {
       await $api(`/debit-notes/${debitNoteToDelete.value}`, { method: 'DELETE' })
+      showSnackbar('Debit note deleted successfully!')
       await fetchDebitNotes()
     }
     catch (error) {
       console.error('Delete failed:', error)
-      alert('Failed to delete debit note.')
+      showMessage('Failed to delete debit note.')
     }
   }
 }
@@ -92,6 +107,7 @@ const getStatusColor = (status: string) => {
     Sent: 'primary',
     Draft: 'warning',
   }
+
   return map[status] || 'secondary'
 }
 </script>
@@ -155,13 +171,15 @@ const getStatusColor = (status: string) => {
           <VBtn icon="tabler-eye" variant="text" size="small" color="info" :to="`/debit-notes/${item.id}`" />
           <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/debit-notes/${item.id}/edit`"
             :disabled="!canManage('debit notes')" />
-          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="handleDelete(item.id)"
-            :disabled="!canManage('debit notes')" />
+          <VBtn icon="tabler-trash" variant="text" size="small" color="error" :disabled="!canManage('debit notes')"
+            @click="handleDelete(item.id)" />
         </template>
       </VDataTable>
     </VCard>
 
-    <ConfirmDialog v-model:isDialogVisible="isDeleteDialogVisible"
+    <ConfirmDialog v-model:is-dialog-visible="isDeleteDialogVisible"
       confirmation-question="Are you sure you want to delete this debit note?" @confirm="confirmDelete" />
+
+    <MessageDialog v-model:is-dialog-visible="isMessageDialogVisible" :message="messageContent" />
   </div>
 </template>

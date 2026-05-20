@@ -12,7 +12,6 @@ definePage({
   },
 })
 
-
 const { canManage } = useModulePermission()
 interface Plan {
   id: number
@@ -154,6 +153,7 @@ const confirmDelete = async (confirmed: boolean) => {
   if (!confirmed) {
     isConfirmDialogVisible.value = false
     itemToDeleteId.value = null
+
     return
   }
 
@@ -231,7 +231,12 @@ const formatLimit = (val: number) => {
           Manage plans offered to tenant companies. Let your users scale.
         </p>
       </div>
-      <VBtn color="primary" prepend-icon="tabler-plus" @click="openAddDialog" :disabled="!canManage('plan')">
+      <VBtn
+        color="primary"
+        prepend-icon="tabler-plus"
+        :disabled="!canManage('plans')"
+        @click="openAddDialog"
+      >
         Add Plan
       </VBtn>
     </div>
@@ -240,13 +245,30 @@ const formatLimit = (val: number) => {
     <VCard class="mb-6">
       <VCardText>
         <VRow>
-          <VCol cols="12" md="4">
-            <VTextField v-model="search" placeholder="Search plan name..." prepend-inner-icon="tabler-search" clearable
-              hide-details />
+          <VCol
+            cols="12"
+            md="4"
+          >
+            <VTextField
+              v-model="search"
+              placeholder="Search plan name..."
+              prepend-inner-icon="tabler-search"
+              clearable
+              hide-details
+            />
           </VCol>
-          <VCol cols="12" md="3">
-            <VSelect v-model="selectedFilter" :items="filterOptions" label="Filter Status" placeholder="All Plans"
-              clearable hide-details />
+          <VCol
+            cols="12"
+            md="3"
+          >
+            <VSelect
+              v-model="selectedFilter"
+              :items="filterOptions"
+              label="Filter Status"
+              placeholder="All Plans"
+              clearable
+              hide-details
+            />
           </VCol>
         </VRow>
       </VCardText>
@@ -254,10 +276,18 @@ const formatLimit = (val: number) => {
 
     <!-- Data Table -->
     <VCard>
-      <VDataTable :headers="headers as any" :items="filteredPlans" :search="search" :loading="loading">
+      <VDataTable
+        :headers="headers as any"
+        :items="filteredPlans"
+        :search="search"
+        :loading="loading"
+      >
         <template #item.name="{ item }">
           <span class="font-weight-medium text-high-emphasis">{{ item.name }}</span>
-          <div v-if="item.trial === 'on'" class="text-caption text-success mt-1">
+          <div
+            v-if="item.trial === 'on'"
+            class="text-caption text-success mt-1"
+          >
             {{ item.trial_days }} Days Free Trial
           </div>
         </template>
@@ -269,40 +299,83 @@ const formatLimit = (val: number) => {
         </template>
 
         <template #item.users_count="{ item }">
-          <VChip size="small" variant="tonal" color="info">
+          <VChip
+            size="small"
+            variant="tonal"
+            color="info"
+          >
             {{ item.users_count }} active
           </VChip>
         </template>
 
         <template #item.status="{ item }">
-          <VChip :color="item.is_disable ? 'error' : 'success'" size="small">
+          <VChip
+            :color="item.is_disable ? 'error' : 'success'"
+            size="small"
+          >
             {{ item.is_disable ? 'InActive' : 'Active' }}
           </VChip>
         </template>
 
         <template #item.actions="{ item }">
-          <VBtn icon="tabler-eye" variant="text" size="small" color="info" @click="openViewDialog(item)" />
-          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" @click="openEditDialog(item)" :disabled="!canManage('plan')" />
-          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="handleDelete(item.id)" :disabled="!canManage('plan')" />
+          <VBtn
+            icon="tabler-eye"
+            variant="text"
+            size="small"
+            color="info"
+            @click="openViewDialog(item)"
+          />
+          <VBtn
+            icon="tabler-edit"
+            variant="text"
+            size="small"
+            color="warning"
+            :disabled="!canManage('plans')"
+            @click="openEditDialog(item)"
+          />
+          <VBtn
+            icon="tabler-trash"
+            variant="text"
+            size="small"
+            color="error"
+            :disabled="!canManage('plans')"
+            @click="handleDelete(item.id)"
+          />
         </template>
       </VDataTable>
     </VCard>
 
     <!-- Add/Edit Dialog -->
 
-    <PlanAddEditModal v-model:is-dialog-visible="isDialogVisible" :dialog-mode="dialogMode" :form="form"
-      :is-submitting="isSubmitting" @submit="submitForm" />
+    <PlanAddEditModal
+      v-model:is-dialog-visible="isDialogVisible"
+      :dialog-mode="dialogMode"
+      :form="form"
+      :is-submitting="isSubmitting"
+      @submit="submitForm"
+    />
 
     <!-- View Dialog -->
-    <PlanViewModal v-model:is-dialog-visible="isViewDialogVisible" :selected-plan="selectedPlan" />
+    <PlanViewModal
+      v-model:is-dialog-visible="isViewDialogVisible"
+      :selected-plan="selectedPlan"
+    />
 
     <!-- Confirm Delete Dialog -->
-    <ConfirmDialog v-model:is-dialog-visible="isConfirmDialogVisible"
+    <ConfirmDialog
+      v-model:is-dialog-visible="isConfirmDialogVisible"
       confirmation-question="Are you sure you want to delete this plan? Active subscriptions will not be affected."
-      :is-submitting="isDeleting" @confirm="confirmDelete" />
+      :is-submitting="isDeleting"
+      @confirm="confirmDelete"
+    />
 
     <!-- Notification Snackbar -->
-    <VSnackbar v-model="isSnackbarVisible" location="top end" :color="snackbarColor" variant="flat">
+    <VSnackbar
+      v-model="isSnackbarVisible"
+      location="top end"
+      :color="snackbarColor"
+      variant="flat"
+    >
       {{ snackbarMessage }}
     </VSnackbar>
   </div>

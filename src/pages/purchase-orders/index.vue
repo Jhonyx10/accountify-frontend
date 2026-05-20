@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useModulePermission } from '@/plugins/casl/index'
+import { useSnackbar } from '@/composables/useSnackbar'
 import { $api } from '@/utils/api'
 import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
 
@@ -10,16 +11,17 @@ definePage({
   },
 })
 
-
 const { canManage } = useModulePermission()
+const { showSnackbar } = useSnackbar()
+
 interface PurchaseOrder {
   id: number
-  po_number: string
-  vendor: string
+  purchase_order_id: string
+  vender?: { id: number; name: string }
   po_date: string
   delivery_date: string
   amount: number
-  status: string
+  status: number
 }
 
 const purchaseOrders = ref<PurchaseOrder[]>([])
@@ -36,8 +38,8 @@ const statusOptions = ['All', 'Draft', 'Sent', 'Billed', 'Canceled']
 
 // Table headers
 const headers = [
-  { title: 'PO Number', key: 'po_number', sortable: true },
-  { title: 'Vendor', key: 'vendor', sortable: true },
+  { title: 'PO Number', key: 'purchase_order_id', sortable: true },
+  { title: 'Vendor', key: 'vender.name', sortable: true },
   { title: 'Order Date', key: 'po_date', sortable: true },
   { title: 'Delivery Date', key: 'delivery_date', sortable: true },
   { title: 'Status', key: 'status', sortable: true },
@@ -45,7 +47,6 @@ const headers = [
   { title: 'Actions', key: 'actions', sortable: false },
 ]
 
-// Fetch purchase orders
 const fetchPOs = async () => {
   try {
     loading.value = true
@@ -55,7 +56,9 @@ const fetchPOs = async () => {
         page: page.value,
         per_page: itemsPerPage.value,
         search: search.value || undefined,
-        status: selectedStatus.value && selectedStatus.value !== 'All' ? selectedStatus.value : undefined,
+        status: selectedStatus.value && selectedStatus.value !== 'All'
+          ? statusOptions.indexOf(selectedStatus.value) - 1
+          : undefined,
       },
     })
 
@@ -88,6 +91,7 @@ const handleDelete = async (confirmed: boolean) => {
   if (confirmed && poToDelete.value) {
     try {
       await $api(`/purchase-orders/${poToDelete.value}`, { method: 'DELETE' })
+      showSnackbar('Purchase order deleted successfully')
       fetchPOs()
     }
     catch (error) {
@@ -96,15 +100,26 @@ const handleDelete = async (confirmed: boolean) => {
   }
 }
 
-const getStatusColor = (status: string) => {
-  const map: Record<string, string> = {
-    Billed: 'success',
-    Sent: 'info',
-    Draft: 'secondary',
-    Canceled: 'error',
+const getStatusColor = (status: number) => {
+  const map: Record<number, string> = {
+    0: 'secondary', // Draft
+    1: 'info', // Sent
+    2: 'success', // Billed
+    3: 'error', // Canceled
   }
 
   return map[status] || 'secondary'
+}
+
+const getStatusLabel = (status: number) => {
+  const map: Record<number, string> = {
+    0: 'Draft',
+    1: 'Sent',
+    2: 'Billed',
+    3: 'Canceled',
+  }
+
+  return map[status] || 'Draft'
 }
 </script>
 
@@ -121,7 +136,7 @@ const getStatusColor = (status: string) => {
         </p>
       </div>
       <VBtn color="primary" prepend-icon="tabler-plus" to="/purchase-orders/create"
-        :disabled="!canManage('purchase order')">
+        :disabled="!canManage('purchase orders')">
         Create Purchase Order
       </VBtn>
     </div>
@@ -152,9 +167,9 @@ const getStatusColor = (status: string) => {
       <VDataTable :headers="headers as any" :items="purchaseOrders" :loading="loading" :items-per-page="itemsPerPage"
         :page="page" :items-length="totalItems" @update:page="page = $event; fetchPOs()"
         @update:items-per-page="itemsPerPage = $event; fetchPOs()">
-        <template #item.po_number="{ item }">
+        <template #item.purchase_order_id="{ item }">
           <RouterLink :to="`/purchase-orders/${item.id}`" class="text-primary font-weight-medium text-decoration-none">
-            {{ item.po_number }}
+            #PO-{{ String(item.purchase_order_id).padStart(4, '0') }}
           </RouterLink>
         </template>
 
@@ -164,21 +179,21 @@ const getStatusColor = (status: string) => {
 
         <template #item.status="{ item }">
           <VChip :color="getStatusColor(item.status)" size="small" class="text-uppercase">
-            {{ item.status }}
+            {{ getStatusLabel(item.status) }}
           </VChip>
         </template>
 
         <template #item.actions="{ item }">
           <VBtn icon="tabler-eye" variant="text" size="small" color="info" :to="`/purchase-orders/${item.id}`" />
           <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/purchase-orders/${item.id}/edit`"
-            :disabled="!canManage('purchase order')" />
-          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="confirmDelete(item.id)"
-            :disabled="!canManage('purchase order')" />
+            :disabled="!canManage('purchase orders')" />
+          <VBtn icon="tabler-trash" variant="text" size="small" color="error" :disabled="!canManage('purchase orders')"
+            @click="confirmDelete(item.id)" />
         </template>
       </VDataTable>
     </VCard>
 
-    <ConfirmDialog v-model:isDialogVisible="isDeleteDialogVisible"
+    <ConfirmDialog v-model:is-dialog-visible="isDeleteDialogVisible"
       confirmation-question="Are you sure you want to delete this purchase order?" @confirm="handleDelete" />
   </div>
 </template>

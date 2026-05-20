@@ -1,11 +1,11 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+
 import { $api } from '@/utils/api'
 import { useModulePermission } from '@/plugins/casl/index'
 import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
 
 // Compute filtered items for search
-import { computed } from 'vue'
 
 // Define route meta
 definePage({
@@ -13,7 +13,6 @@ definePage({
     title: 'Roles',
   },
 })
-
 
 const { canManage } = useModulePermission()
 interface Role {
@@ -98,7 +97,12 @@ const filteredRoles = computed(() => {
           Manage roles and permissions for your staff
         </p>
       </div>
-      <VBtn color="primary" prepend-icon="tabler-plus" to="/roles/create" :disabled="!canManage('role')">
+      <VBtn
+        color="primary"
+        prepend-icon="tabler-plus"
+        to="/roles/create"
+        :disabled="!canManage('roles')"
+      >
         Add Role
       </VBtn>
     </div>
@@ -107,8 +111,16 @@ const filteredRoles = computed(() => {
     <VCard class="mb-6">
       <VCardText>
         <VRow>
-          <VCol cols="12" md="4">
-            <VTextField v-model="search" placeholder="Search roles..." prepend-inner-icon="tabler-search" clearable />
+          <VCol
+            cols="12"
+            md="4"
+          >
+            <VTextField
+              v-model="search"
+              placeholder="Search roles..."
+              prepend-inner-icon="tabler-search"
+              clearable
+            />
           </VCol>
         </VRow>
       </VCardText>
@@ -116,7 +128,12 @@ const filteredRoles = computed(() => {
 
     <!-- Data Table -->
     <VCard>
-      <VDataTable :headers="headers" :items="filteredRoles" :loading="loading" :items-per-page="-1">
+      <VDataTable
+        :headers="headers"
+        :items="filteredRoles"
+        :loading="loading"
+        :items-per-page="-1"
+      >
         <template #bottom>
           <!-- Hide pagination for roles as there are usually very few -->
         </template>
@@ -126,15 +143,30 @@ const filteredRoles = computed(() => {
         </template>
 
         <template #item.actions="{ item }">
-          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/roles/${item.id}/edit`"
-            :disabled="!canManage('role')" />
-          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="confirmDelete(item.id)"
-            :disabled="!canManage('role')" />
+          <VBtn
+            icon="tabler-edit"
+            variant="text"
+            size="small"
+            color="warning"
+            :to="`/roles/${item.id}/edit`"
+            :disabled="!canManage('roles')"
+          />
+          <VBtn
+            icon="tabler-trash"
+            variant="text"
+            size="small"
+            color="error"
+            :disabled="!canManage('roles')"
+            @click="confirmDelete(item.id)"
+          />
         </template>
       </VDataTable>
     </VCard>
 
-    <ConfirmDialog v-model:isDialogVisible="isDeleteDialogVisible"
-      confirmation-question="Are you sure you want to delete this role?" @confirm="handleDelete" />
+    <ConfirmDialog
+      v-model:is-dialog-visible="isDeleteDialogVisible"
+      confirmation-question="Are you sure you want to delete this role?"
+      @confirm="handleDelete"
+    />
   </div>
 </template>

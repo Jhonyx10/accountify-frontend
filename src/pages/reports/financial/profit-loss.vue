@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import MessageDialog from '@/components/dialogs/MessageDialog.vue'
 
 definePage({
   meta: {
@@ -27,6 +28,14 @@ const basis = ref('Accrual')
 const incomeData = ref<AccountGroup[]>([])
 const cogsData = ref<AccountGroup[]>([])
 const expensesData = ref<AccountGroup[]>([])
+
+const isMessageDialogVisible = ref(false)
+const messageContent = ref('')
+
+const showMessage = (message: string) => {
+  messageContent.value = message
+  isMessageDialogVisible.value = true
+}
 
 // Helper function to recursively compute group totals
 const computeGroupTotal = (group: AccountGroup): number => {
@@ -118,7 +127,7 @@ const printReport = () => {
 }
 
 const exportExcel = () => {
-  alert('Exporting to Excel (Mock)')
+  showMessage('Exporting to Excel (Mock)')
 }
 
 const formatCurrency = (value: number) => {
@@ -468,6 +477,11 @@ const formatCurrency = (value: number) => {
         </VTable>
       </VCard>
     </div>
+
+    <MessageDialog
+      v-model:is-dialog-visible="isMessageDialogVisible"
+      :message="messageContent"
+    />
   </div>
 </template>
 

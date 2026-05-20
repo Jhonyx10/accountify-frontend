@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { $api } from '@/utils/api'
+import { useSnackbar } from '@/composables/useSnackbar'
 import { useModulePermission } from '@/plugins/casl/index'
 import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
-
 definePage({
   meta: {
     title: 'Retainers',
@@ -12,6 +12,8 @@ definePage({
 
 
 const { canManage } = useModulePermission()
+const { showSnackbar } = useSnackbar()
+
 interface Retainer {
   id: number
   retainer_id: string
@@ -48,42 +50,17 @@ const fetchRetainers = async () => {
   try {
     loading.value = true
 
-    // TODO: Replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 500))
-
-    // Mock data
-    let data = [
-      {
-        id: 1,
-        retainer_id: '#RET00001',
-        customer_name: 'John Doe',
-        issue_date: '2024-03-01',
-        amount: 5000.00,
-        status: 'Accepted',
+    const response = await $api('/retainers', {
+      params: {
+        page: page.value,
+        per_page: itemsPerPage.value,
+        search: search.value,
+        status: selectedStatus.value && selectedStatus.value !== 'All' ? selectedStatus.value : undefined,
       },
-      {
-        id: 2,
-        retainer_id: '#RET00002',
-        customer_name: 'Tech Hardware Co',
-        issue_date: '2024-03-05',
-        amount: 2500.00,
-        status: 'Sent',
-      },
-      {
-        id: 3,
-        retainer_id: '#RET00003',
-        customer_name: 'ABC Supplies',
-        issue_date: '2024-03-10',
-        amount: 1500.00,
-        status: 'Draft',
-      },
-    ]
+    })
 
-    if (selectedStatus.value && selectedStatus.value !== 'All')
-      data = data.filter(r => r.status === selectedStatus.value)
-
-    retainers.value = data
-    totalItems.value = data.length
+    retainers.value = response.data || []
+    totalItems.value = response.meta?.total || 0
   }
   catch (error) {
     console.error('Error fetching retainers:', error)
@@ -110,8 +87,8 @@ const handleDelete = (id: number) => {
 const confirmDelete = async (confirmed: boolean) => {
   if (confirmed && retainerToDelete.value) {
     try {
-      // NOTE: Using $api as per other modules, assuming endpoint exists
       await $api(`/retainers/${retainerToDelete.value}`, { method: 'DELETE' })
+      showSnackbar('Retainer deleted successfully')
       fetchRetainers()
     }
     catch (error) {

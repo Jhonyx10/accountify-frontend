@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import { $api } from '@/utils/api'
 import { useModulePermission } from '@/plugins/casl/index'
 import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
+import MessageDialog from '@/components/dialogs/MessageDialog.vue'
 
 definePage({
   meta: {
@@ -10,7 +11,6 @@ definePage({
     layout: 'default',
   },
 })
-
 
 const { canManage } = useModulePermission()
 interface WriteCheck {
@@ -34,6 +34,14 @@ const totalItems = ref(0)
 const isDeleteDialogVisible = ref(false)
 const checkToDelete = ref<number | null>(null)
 
+const isMessageDialogVisible = ref(false)
+const messageContent = ref('')
+
+const showErrorMessage = (message: string) => {
+  messageContent.value = message
+  isMessageDialogVisible.value = true
+}
+
 const headers = [
   { title: 'Date', key: 'check_date', sortable: true },
   { title: 'Check #', key: 'check_number', sortable: true },
@@ -48,6 +56,7 @@ const headers = [
 const fetchWriteChecks = async () => {
   try {
     loading.value = true
+
     const response = await $api('/write-checks', {
       params: {
         page: page.value,
@@ -55,6 +64,7 @@ const fetchWriteChecks = async () => {
         search: search.value || undefined,
       },
     })
+
     writeChecks.value = response.data || []
     totalItems.value = response.meta?.total ?? writeChecks.value.length
   }
@@ -86,7 +96,7 @@ const confirmDelete = async (confirmed: boolean) => {
     }
     catch (error) {
       console.error('Delete failed:', error)
-      alert('Failed to delete check record.')
+      showErrorMessage('Failed to delete check record.')
     }
   }
 }
@@ -98,6 +108,7 @@ const getStatusColor = (status: string) => {
     Voided: 'error',
     Draft: 'warning',
   }
+
   return map[status] || 'secondary'
 }
 </script>
@@ -114,7 +125,12 @@ const getStatusColor = (status: string) => {
           Issue paper checks and track disbursements directly from your bank accounts
         </p>
       </div>
-      <VBtn color="primary" prepend-icon="tabler-plus" to="/write-checks/create" :disabled="!canManage('write checks')">
+      <VBtn
+        color="primary"
+        prepend-icon="tabler-plus"
+        to="/write-checks/create"
+        :disabled="!canManage('write checks')"
+      >
         Write Check
       </VBtn>
     </div>
@@ -123,13 +139,29 @@ const getStatusColor = (status: string) => {
     <VCard class="mb-6">
       <VCardText>
         <VRow>
-          <VCol cols="12" md="5">
-            <VTextField v-model="search" placeholder="Search check number or payee..."
-              prepend-inner-icon="tabler-search" clearable hide-details @keyup.enter="handleSearch"
-              @click:clear="handleSearch" />
+          <VCol
+            cols="12"
+            md="5"
+          >
+            <VTextField
+              v-model="search"
+              placeholder="Search check number or payee..."
+              prepend-inner-icon="tabler-search"
+              clearable
+              hide-details
+              @keyup.enter="handleSearch"
+              @click:clear="handleSearch"
+            />
           </VCol>
-          <VCol cols="12" md="2">
-            <VBtn color="primary" block @click="handleSearch">
+          <VCol
+            cols="12"
+            md="2"
+          >
+            <VBtn
+              color="primary"
+              block
+              @click="handleSearch"
+            >
               Search
             </VBtn>
           </VCol>
@@ -139,11 +171,21 @@ const getStatusColor = (status: string) => {
 
     <!-- Data Table -->
     <VCard>
-      <VDataTable :headers="headers as any" :items="writeChecks" :loading="loading" :items-per-page="itemsPerPage"
-        :page="page" :items-length="totalItems" @update:page="page = $event; fetchWriteChecks()"
-        @update:items-per-page="itemsPerPage = $event; fetchWriteChecks()">
+      <VDataTable
+        :headers="headers as any"
+        :items="writeChecks"
+        :loading="loading"
+        :items-per-page="itemsPerPage"
+        :page="page"
+        :items-length="totalItems"
+        @update:page="page = $event; fetchWriteChecks()"
+        @update:items-per-page="itemsPerPage = $event; fetchWriteChecks()"
+      >
         <template #item.check_number="{ item }">
-          <RouterLink :to="`/write-checks/${item.id}`" class="text-primary font-weight-medium text-decoration-none">
+          <RouterLink
+            :to="`/write-checks/${item.id}`"
+            class="text-primary font-weight-medium text-decoration-none"
+          >
             {{ item.check_number }}
           </RouterLink>
         </template>
@@ -157,17 +199,39 @@ const getStatusColor = (status: string) => {
         </template>
 
         <template #item.status="{ item }">
-          <VChip :color="getStatusColor(item.status)" size="small" class="text-uppercase">
+          <VChip
+            :color="getStatusColor(item.status)"
+            size="small"
+            class="text-uppercase"
+          >
             {{ item.status }}
           </VChip>
         </template>
 
         <template #item.actions="{ item }">
-          <VBtn icon="tabler-eye" variant="text" size="small" color="info" :to="`/write-checks/${item.id}`" />
-          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/write-checks/${item.id}/edit`"
-            :disabled="!canManage('write checks')" />
-          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="handleDelete(item.id)"
-            :disabled="!canManage('write checks')" />
+          <VBtn
+            icon="tabler-eye"
+            variant="text"
+            size="small"
+            color="info"
+            :to="`/write-checks/${item.id}`"
+          />
+          <VBtn
+            icon="tabler-edit"
+            variant="text"
+            size="small"
+            color="warning"
+            :to="`/write-checks/${item.id}/edit`"
+            :disabled="!canManage('write checks')"
+          />
+          <VBtn
+            icon="tabler-trash"
+            variant="text"
+            size="small"
+            color="error"
+            :disabled="!canManage('write checks')"
+            @click="handleDelete(item.id)"
+          />
         </template>
 
         <template #no-data>
@@ -180,7 +244,18 @@ const getStatusColor = (status: string) => {
       </VDataTable>
     </VCard>
 
-    <ConfirmDialog v-model:isDialogVisible="isDeleteDialogVisible"
-      confirmation-question="Are you sure you want to delete this check record?" @confirm="confirmDelete" />
+    <ConfirmDialog
+      v-model:is-dialog-visible="isDeleteDialogVisible"
+      confirmation-question="Are you sure you want to delete this check record?"
+      @confirm="confirmDelete"
+    />
+
+    <MessageDialog
+      v-model:is-dialog-visible="isMessageDialogVisible"
+      title="Error"
+      :message="messageContent"
+      color="error"
+      icon="tabler-alert-circle"
+    />
   </div>
 </template>

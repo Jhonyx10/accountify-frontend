@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { useDropZone, useFileDialog, useObjectUrl } from '@vueuse/core'
+import MessageDialog from '@/components/dialogs/MessageDialog.vue'
 
 const dropZoneRef = ref<HTMLDivElement>()
 interface FileData {
@@ -10,11 +11,18 @@ interface FileData {
 const fileData = ref<FileData[]>([])
 const { open, onChange } = useFileDialog({ accept: 'image/*' })
 
+const isMessageDialogVisible = ref(false)
+const messageContent = ref('')
+
+const showMessage = (message: string) => {
+  messageContent.value = message
+  isMessageDialogVisible.value = true
+}
+
 function onDrop(DroppedFiles: File[] | null) {
   DroppedFiles?.forEach(file => {
     if (file.type.slice(0, 6) !== 'image/') {
-      // eslint-disable-next-line no-alert
-      alert('Only image files are allowed')
+      showMessage('Only image files are allowed')
 
       return
     }
@@ -123,6 +131,13 @@ useDropZone(dropZoneRef, onDrop)
       </div>
     </div>
   </div>
+
+  <MessageDialog
+    v-model:is-dialog-visible="isMessageDialogVisible"
+    :message="messageContent"
+    color="error"
+    icon="tabler-alert-circle"
+  />
 </template>
 
 <style lang="scss" scoped>

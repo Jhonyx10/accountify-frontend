@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import MessageDialog from '@/components/dialogs/MessageDialog.vue'
 
 definePage({
   meta: {
@@ -25,6 +26,14 @@ const asOfDate = ref(new Date().toISOString().substring(0, 10))
 const assetsData = ref<AccountGroup[]>([])
 const liabilitiesData = ref<AccountGroup[]>([])
 const equityData = ref<AccountGroup[]>([])
+
+const isMessageDialogVisible = ref(false)
+const messageContent = ref('')
+
+const showMessage = (message: string) => {
+  messageContent.value = message
+  isMessageDialogVisible.value = true
+}
 
 // Helper function to recursively compute group totals
 const computeGroupTotal = (group: AccountGroup): number => {
@@ -139,7 +148,7 @@ const printReport = () => {
 }
 
 const exportExcel = () => {
-  alert('Exporting to Excel (Mock)')
+  showMessage('Exporting to Excel (Mock)')
 }
 
 const formatCurrency = (value: number) => {
@@ -342,7 +351,9 @@ const formatCurrency = (value: number) => {
             </tr>
 
             <!-- LIABILITIES AND EQUITY -->
-            <tr><td colspan="2" /></tr>
+            <tr>
+              <td colspan="2" />
+            </tr>
             <tr class="bg-var-theme-background">
               <td
                 colspan="2"
@@ -485,43 +496,52 @@ const formatCurrency = (value: number) => {
         </VTable>
       </VCard>
     </div>
+
+    <MessageDialog
+      v-model:is-dialog-visible="isMessageDialogVisible"
+      :message="messageContent"
+    />
   </div>
 </template>
 
 <style scoped>
 .qbo-table {
-    border-collapse: collapse;
+  border-collapse: collapse;
 }
 
 .border-t {
-    border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
+  border-top: 1px solid rgba(var(--v-border-color), var(--v-border-opacity));
 }
 
 .border-double-bottom {
-    border-bottom: 3px double rgba(var(--v-border-color), var(--v-border-opacity));
+  border-bottom: 3px double rgba(var(--v-border-color), var(--v-border-opacity));
 }
 
 /* Print CSS */
 @media print {
-    .d-print-none {
-        display: none !important;
-    }
-    .print-area {
-        padding: 0 !important;
-        margin: 0 !important;
-        width: 100%;
-    }
+  .d-print-none {
+    display: none !important;
+  }
 
-    body * {
-        visibility: hidden;
-    }
-    .print-area, .print-area * {
-        visibility: visible;
-    }
-    .print-area {
-        position: absolute;
-        left: 0;
-        top: 0;
-    }
+  .print-area {
+    padding: 0 !important;
+    margin: 0 !important;
+    width: 100%;
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  .print-area,
+  .print-area * {
+    visibility: visible;
+  }
+
+  .print-area {
+    position: absolute;
+    left: 0;
+    top: 0;
+  }
 }
 </style>

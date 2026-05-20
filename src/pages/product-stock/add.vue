@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useApi } from '@/composables/useApi'
+import MessageDialog from '@/components/dialogs/MessageDialog.vue'
 
 definePage({
   meta: {
@@ -24,12 +25,20 @@ const loadingForm = ref(false)
 const loadingSubmit = ref(false)
 const formRef = ref()
 
+const isMessageDialogVisible = ref(false)
+const messageContent = ref('')
+
+const showMessage = (message: string) => {
+  messageContent.value = message
+  isMessageDialogVisible.value = true
+}
+
 const rules = {
   required: (value: any) => !!value || 'Required.',
   nonzero: (value: number) => value !== 0 || 'Must not be zero.',
 }
 
-const products = ref<{ title: string, value: number, current_stock: number }[]>([])
+const products = ref<{ title: string; value: number; current_stock: number }[]>([])
 
 const reasons = [
   'Restock',
@@ -42,25 +51,27 @@ const reasons = [
 const preselectProduct = () => {
   if (route.query.product_id) {
     const id = Number(route.query.product_id)
-      form.value.product_id = id
+
+    form.value.product_id = id
   }
 }
 
 const fetchProducts = async () => {
-    try {
-        const { data } = await useApi('/product-stock/summary').get().json()
-        if (data.value && data.value.data) {
-            products.value = data.value.data.map((p: any) => ({
-                title: `${p.product_name} (${p.product_sku || 'No SKU'})`,
-                value: p.product_id,
-                current_stock: p.current_stock
-            }))
+  try {
+    const { data } = await useApi('/product-stock/summary').get().json()
+    if (data.value && data.value.data) {
+      products.value = data.value.data.map((p: any) => ({
+        title: `${p.product_name} (${p.product_sku || 'No SKU'})`,
+        value: p.product_id,
+        current_stock: p.current_stock,
+      }))
 
-            preselectProduct()
-        }
-    } catch (err) {
-        console.error('Error fetching products for stock:', err)
+      preselectProduct()
     }
+  }
+  catch (err) {
+    console.error('Error fetching products for stock:', err)
+  }
 }
 
 onMounted(() => {
@@ -74,19 +85,19 @@ const submitForm = async () => {
     loadingSubmit.value = true
     try {
       const payload = {
-          product_id: form.value.product_id,
-          quantity: form.value.quantity,
-          type: form.value.reason,
-          description: form.value.notes
+        product_id: form.value.product_id,
+        quantity: form.value.quantity,
+        type: form.value.reason,
+        description: form.value.notes,
       }
 
       await useApi('/product-stock').post(payload).json()
-      
+
       router.push('/product-stock')
     }
-    catch (error) {
+    catch (error: any) {
       console.error('Error adjusting stock:', error)
-      alert('Failed to adjust stock. Please check fields.')
+      showMessage(error?.response?._data?.message || 'Failed to adjust stock. Please check fields.')
     }
     finally {
       loadingSubmit.value = false
@@ -149,7 +160,8 @@ const submitForm = async () => {
                       icon="tabler-box"
                       size="14"
                     />
-                    Current Stock Base: <strong>{{ products.find(p => p.value === form.product_id)?.current_stock }}</strong>
+                    Current Stock Base: <strong>{{ products.find(p => p.value === form.product_id)?.current_stock
+                    }}</strong>
                   </div>
                 </VCol>
 
@@ -204,5 +216,12 @@ const submitForm = async () => {
         </VCard>
       </VCol>
     </VRow>
+
+    <MessageDialog
+      v-model:is-dialog-visible="isMessageDialogVisible"
+      :message="messageContent"
+      color="error"
+      icon="tabler-alert-circle"
+    />
   </div>
 </template>

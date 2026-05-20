@@ -6,8 +6,8 @@ import { $api } from '@/utils/api'
  * @returns Promise with response data
  */
 export const loginApi = async (credentials: any) => {
-    return await $api('/api/login', {
-        method: 'POST',
-        body: credentials,
-    })
+  return await $api('/api/login', {
+    method: 'POST',
+    body: credentials,
+  })
 }

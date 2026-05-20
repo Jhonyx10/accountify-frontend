@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { $api } from '@/utils/api'
 import { computed, onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { $api } from '@/utils/api'
+import MessageDialog from '@/components/dialogs/MessageDialog.vue'
 
 definePage({
   meta: {
@@ -13,6 +14,14 @@ definePage({
 
 const router = useRouter()
 const isSubmitting = ref(false)
+
+const isMessageDialogVisible = ref(false)
+const messageContent = ref('')
+
+const showMessage = (message: string) => {
+  messageContent.value = message
+  isMessageDialogVisible.value = true
+}
 
 interface JournalLine {
   id: number
@@ -38,12 +47,14 @@ const accounts = ref<any[]>([])
 onMounted(async () => {
   try {
     const response: any = await $api('/chart-of-accounts', { params: { per_page: -1 } })
-    const data = response.data || response;
+    const data = response.data || response
+
     accounts.value = data.map((a: any) => ({
-        title: a.code ? `${a.code} - ${a.name}` : a.name,
-        value: a.id
+      title: a.code ? `${a.code} - ${a.name}` : a.name,
+      value: a.id,
     }))
-  } catch(e) {
+  }
+  catch (e) {
     console.error('Error fetching accounts', e)
   }
 })
@@ -112,7 +123,7 @@ const submitForm = async () => {
 
   // Validate balance
   if (!isBalanced.value) {
-    alert('Journal entry is out of balance. Total debits must equal total credits.')
+    showMessage('Journal entry is out of balance. Total debits must equal total credits.')
 
     return
   }
@@ -121,15 +132,15 @@ const submitForm = async () => {
     isSubmitting.value = true
     try {
       const payload = {
-          date: form.value.date,
-          reference: form.value.reference,
-          description: form.value.description,
-          items: form.value.lines.map(line => ({
-              account: line.account_id,
-              description: line.description,
-              debit: Number(line.debit) || 0,
-              credit: Number(line.credit) || 0,
-          }))
+        date: form.value.date,
+        reference: form.value.reference,
+        description: form.value.description,
+        items: form.value.lines.map(line => ({
+          account: line.account_id,
+          description: line.description,
+          debit: Number(line.debit) || 0,
+          credit: Number(line.credit) || 0,
+        })),
       }
 
       await $api('/journal-entries', { method: 'POST', body: payload })
@@ -401,6 +412,13 @@ const submitForm = async () => {
         </VCardText>
       </VCard>
     </VForm>
+
+    <MessageDialog
+      v-model:is-dialog-visible="isMessageDialogVisible"
+      :message="messageContent"
+      color="error"
+      icon="tabler-alert-circle"
+    />
   </div>
 </template>
 

@@ -56,29 +56,24 @@ const login = async () => {
     ability.update(buildAbilityRules(user))
 
     const authStore = useAuthStore()
+
     authStore.setAuth(user)
 
     await router.push('/')
   }
   catch (error: any) {
-    if (error.status === 422) {
+    if (error.status === 422)
       errors.value = error._data?.errors || {}
-    }
-    else if (error.status === 401 || error.status === 403) {
+
+    else if (error.status === 401 || error.status === 403)
       errors.value = { email: [error._data?.message || 'Invalid credentials'] }
-    }
-    else {
+
+    else
       errors.value = { email: ['An unexpected error occurred. Please try again.'] }
-    }
   }
   finally {
     loading.value = false
   }
-}
-
-const quickLogin = (email: string) => {
-  form.value.email = email
-  form.value.password = 'password'
 }
 
 const authThemeImg = useGenerateImageVariant(
@@ -136,8 +131,7 @@ const authThemeMask = useGenerateImageVariant(authV2MaskLight, authV2MaskDark)
                 <VTextField v-model="form.password" label="Password" placeholder="············"
                   :type="isPasswordVisible ? 'text' : 'password'" autocomplete="current-password"
                   :append-inner-icon="isPasswordVisible ? 'tabler-eye-off' : 'tabler-eye'"
-                  @click:append-inner="isPasswordVisible = !isPasswordVisible" :error-messages="errors.password" />
-
+                  :error-messages="errors.password" @click:append-inner="isPasswordVisible = !isPasswordVisible" />
 
                 <div class="d-flex align-center flex-wrap justify-space-between my-6">
                   <VCheckbox v-model="form.remember" label="Remember me" />
@@ -149,18 +143,6 @@ const authThemeMask = useGenerateImageVariant(authV2MaskLight, authV2MaskDark)
                 <VBtn block type="submit" :loading="loading">
                   Login
                 </VBtn>
-
-                <!-- Quick Login -->
-                <div class="mt-4 d-flex gap-4">
-                  <VBtn variant="tonal" color="secondary" size="small" class="flex-grow-1"
-                    @click="quickLogin('superadmin@example.com')">
-                    Super Admin
-                  </VBtn>
-                  <VBtn variant="tonal" color="secondary" size="small" class="flex-grow-1"
-                    @click="quickLogin('company@example.com')">
-                    Company
-                  </VBtn>
-                </div>
               </VCol>
 
               <!-- create account -->
@@ -168,9 +150,9 @@ const authThemeMask = useGenerateImageVariant(authV2MaskLight, authV2MaskDark)
                 <span class="d-inline-block">
                   New on our platform?
                 </span>
-                <router-link class="text-primary ms-1 d-inline-block text-body-1" to="/register">
+                <RouterLink class="text-primary ms-1 d-inline-block text-body-1" to="/register">
                   Create an account
-                </router-link>
+                </RouterLink>
               </VCol>
 
               <VCol cols="12" class="d-flex align-center">

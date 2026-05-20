@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { $api } from '@/utils/api'
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { $api } from '@/utils/api'
 import { useModulePermission } from '@/composables/useModulePermission'
 
 definePage({
@@ -11,7 +11,6 @@ definePage({
     navActiveLink: 'journal-entries',
   },
 })
-
 
 const { canManage } = useModulePermission('journal entry')
 const router = useRouter()
@@ -36,15 +35,19 @@ const totalCredit = ref(0)
 onMounted(async () => {
   try {
     loading.value = true
+
     const response: any = await $api(`/journal-entries/${journalId}`)
-    entry.value = response.data || response;
+
+    entry.value = response.data || response
     if (entry.value && entry.value.items) {
       totalDebit.value = entry.value.items.reduce((sum: number, line: any) => sum + (Number(line.debit) || 0), 0)
       totalCredit.value = entry.value.items.reduce((sum: number, line: any) => sum + (Number(line.credit) || 0), 0)
     }
-  } catch (e) {
+  }
+  catch (e) {
     console.error('Error fetching journal entry:', e)
-  } finally {
+  }
+  finally {
     loading.value = false
   }
 })
@@ -58,7 +61,10 @@ onMounted(async () => {
           Journal Entry: {{ entry.journal_id }}
         </h2>
         <div class="d-flex gap-2 align-center">
-          <RouterLink to="/journal-entries" class="text-primary text-decoration-none font-weight-medium">
+          <RouterLink
+            to="/journal-entries"
+            class="text-primary text-decoration-none font-weight-medium"
+          >
             Journal Entries
           </RouterLink>
           <span class="text-medium-emphasis">/</span>
@@ -67,17 +73,34 @@ onMounted(async () => {
       </div>
 
       <div class="d-flex gap-4">
-        <VBtn variant="tonal" color="secondary" prepend-icon="tabler-arrow-left" to="/journal-entries">
+        <VBtn
+          variant="tonal"
+          color="secondary"
+          prepend-icon="tabler-arrow-left"
+          to="/journal-entries"
+        >
           Back to List
         </VBtn>
-        <VBtn color="warning" prepend-icon="tabler-edit" :to="`/journal-entries/${journalId}/edit`" v-if="canManage">
+        <VBtn
+          v-if="canManage"
+          color="warning"
+          prepend-icon="tabler-edit"
+          :to="`/journal-entries/${journalId}/edit`"
+        >
           Edit Entry
         </VBtn>
       </div>
     </div>
 
-    <VRow v-if="loading" justify="center" class="mt-10">
-      <VProgressCircular indeterminate color="primary" />
+    <VRow
+      v-if="loading"
+      justify="center"
+      class="mt-10"
+    >
+      <VProgressCircular
+        indeterminate
+        color="primary"
+      />
     </VRow>
 
     <template v-else>
@@ -85,7 +108,10 @@ onMounted(async () => {
       <VCard class="mb-6">
         <VCardText class="pa-6">
           <VRow>
-            <VCol cols="12" md="3">
+            <VCol
+              cols="12"
+              md="3"
+            >
               <div class="text-caption text-medium-emphasis mb-1">
                 Date
               </div>
@@ -93,7 +119,10 @@ onMounted(async () => {
                 {{ entry.date }}
               </div>
             </VCol>
-            <VCol cols="12" md="3">
+            <VCol
+              cols="12"
+              md="3"
+            >
               <div class="text-caption text-medium-emphasis mb-1">
                 Reference #
               </div>
@@ -101,15 +130,25 @@ onMounted(async () => {
                 {{ entry.reference || '—' }}
               </div>
             </VCol>
-            <VCol cols="12" md="2">
+            <VCol
+              cols="12"
+              md="2"
+            >
               <div class="text-caption text-medium-emphasis mb-1">
                 Status
               </div>
-              <VChip variant="tonal" color="success" size="small">
+              <VChip
+                variant="tonal"
+                color="success"
+                size="small"
+              >
                 Posted
               </VChip>
             </VCol>
-            <VCol cols="12" md="4">
+            <VCol
+              cols="12"
+              md="4"
+            >
               <div class="text-caption text-medium-emphasis mb-1">
                 Journal Description
               </div>
@@ -132,44 +171,66 @@ onMounted(async () => {
           <VTable class="text-no-wrap">
             <thead class="bg-var-theme-surface">
               <tr>
-                <th class="text-uppercase text-caption font-weight-bold" style="width: 35%;">
+                <th
+                  class="text-uppercase text-caption font-weight-bold"
+                  style="width: 35%;"
+                >
                   Account
                 </th>
-                <th class="text-uppercase text-caption font-weight-bold" style="width: 35%;">
+                <th
+                  class="text-uppercase text-caption font-weight-bold"
+                  style="width: 35%;"
+                >
                   Description
                 </th>
-                <th class="text-uppercase text-caption font-weight-bold text-right" style="width: 15%;">
+                <th
+                  class="text-uppercase text-caption font-weight-bold text-right"
+                  style="width: 15%;"
+                >
                   Debit
                 </th>
-                <th class="text-uppercase text-caption font-weight-bold text-right" style="width: 15%;">
+                <th
+                  class="text-uppercase text-caption font-weight-bold text-right"
+                  style="width: 15%;"
+                >
                   Credit
                 </th>
               </tr>
             </thead>
             <tbody>
-              <tr v-for="line in entry.items" :key="line.id">
+              <tr
+                v-for="line in entry.items"
+                :key="line.id"
+              >
                 <td class="py-3 px-4 font-weight-medium">
-                  {{ line.chart_of_account ? (line.chart_of_account.code + ' - ' + line.chart_of_account.name) :
-                  'Unknown' }}
+                  {{ line.chart_of_account ? (`${line.chart_of_account.code} - ${line.chart_of_account.name}`)
+                    : 'Unknown' }}
                 </td>
                 <td class="py-3 px-4 text-medium-emphasis">
                   {{ line.description || '—' }}
                 </td>
                 <td class="py-3 px-4 text-right">
-                  <span v-if="Number(line.debit) > 0">₱{{ Number(line.debit).toLocaleString('en-PH', {
-                    minimumFractionDigits: 2 }) }}</span>
-                  <span v-else class="text-medium-emphasis">—</span>
+                  <span v-if="Number(line.debit) > 0">₱{{ Number(line.debit).toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}</span>
+                  <span
+                    v-else
+                    class="text-medium-emphasis"
+                  >—</span>
                 </td>
                 <td class="py-3 px-4 text-right">
-                  <span v-if="Number(line.credit) > 0">₱{{ Number(line.credit).toLocaleString('en-PH', {
-                    minimumFractionDigits: 2 }) }}</span>
-                  <span v-else class="text-medium-emphasis">—</span>
+                  <span v-if="Number(line.credit) > 0">₱{{ Number(line.credit).toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}</span>
+                  <span
+                    v-else
+                    class="text-medium-emphasis"
+                  >—</span>
                 </td>
               </tr>
             </tbody>
             <tfoot class="bg-var-theme-surface">
               <tr>
-                <td colspan="2" class="text-right py-4 px-4 font-weight-bold text-uppercase">
+                <td
+                  colspan="2"
+                  class="text-right py-4 px-4 font-weight-bold text-uppercase"
+                >
                   Totals
                 </td>
                 <td class="text-right py-4 px-4 font-weight-bold">

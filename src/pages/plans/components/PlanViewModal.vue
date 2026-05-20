@@ -27,14 +27,16 @@ const emit = defineEmits<{
 }>()
 
 const formatLimit = (val: number | undefined) => {
-  if (val === undefined) return '0'
+  if (val === undefined)
+    return '0'
+
   return val < 0 ? 'Unlimited' : val
 }
 
-const isTrialEnabled = (plan: Plan | null) => 
+const isTrialEnabled = (plan: Plan | null) =>
   plan?.trial === '1' || plan?.trial === 'on'
 
-const isChatGptEnabled = (plan: Plan | null) => 
+const isChatGptEnabled = (plan: Plan | null) =>
   plan?.enable_chatgpt === '1' || plan?.enable_chatgpt === 'on'
 </script>
 
@@ -47,10 +49,18 @@ const isChatGptEnabled = (plan: Plan | null) =>
     <VCard v-if="selectedPlan">
       <VCardTitle class="pa-6 border-b d-flex justify-space-between align-center bg-light-primary">
         <div class="d-flex align-center gap-3">
-          <VIcon icon="tabler-package" color="primary" size="28" />
+          <VIcon
+            icon="tabler-package"
+            color="primary"
+            size="28"
+          />
           <div>
-            <div class="text-h6 font-weight-bold">{{ selectedPlan.name }}</div>
-            <div class="text-caption text-medium-emphasis">Plan Configuration Details</div>
+            <div class="text-h6 font-weight-bold">
+              {{ selectedPlan.name }}
+            </div>
+            <div class="text-caption text-medium-emphasis">
+              Plan Configuration Details
+            </div>
           </div>
         </div>
         <VBtn
@@ -64,13 +74,23 @@ const isChatGptEnabled = (plan: Plan | null) =>
 
       <VCardText class="pa-6">
         <VRow class="mb-4">
-          <VCol cols="12" sm="6">
+          <VCol
+            cols="12"
+            sm="6"
+          >
             <div class="pa-4 rounded border d-flex align-center">
-              <VAvatar color="primary" variant="tonal" class="me-4" rounded>
+              <VAvatar
+                color="primary"
+                variant="tonal"
+                class="me-4"
+                rounded
+              >
                 <VIcon icon="tabler-coin-peseta" />
               </VAvatar>
               <div>
-                <p class="text-caption mb-0 text-medium-emphasis">Pricing</p>
+                <p class="text-caption mb-0 text-medium-emphasis">
+                  Pricing
+                </p>
                 <h4 class="text-h5 font-weight-bold">
                   ₱{{ Number(selectedPlan.price).toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
                   <span class="text-caption">/ {{ selectedPlan.duration }}</span>
@@ -78,14 +98,28 @@ const isChatGptEnabled = (plan: Plan | null) =>
               </div>
             </div>
           </VCol>
-          <VCol cols="12" sm="6">
+          <VCol
+            cols="12"
+            sm="6"
+          >
             <div class="pa-4 rounded border d-flex align-center">
-              <VAvatar :color="selectedPlan.is_disable ? 'error' : 'success'" variant="tonal" class="me-4" rounded>
+              <VAvatar
+                :color="selectedPlan.is_disable ? 'error' : 'success'"
+                variant="tonal"
+                class="me-4"
+                rounded
+              >
                 <VIcon :icon="selectedPlan.is_disable ? 'tabler-circle-x' : 'tabler-circle-check'" />
               </VAvatar>
               <div>
-                <p class="text-caption mb-0 text-medium-emphasis">Status</p>
-                <VChip :color="selectedPlan.is_disable ? 'error' : 'success'" size="small" label>
+                <p class="text-caption mb-0 text-medium-emphasis">
+                  Status
+                </p>
+                <VChip
+                  :color="selectedPlan.is_disable ? 'error' : 'success'"
+                  size="small"
+                  label
+                >
                   {{ selectedPlan.is_disable ? 'Disabled' : 'Active' }}
                 </VChip>
               </div>
@@ -94,24 +128,41 @@ const isChatGptEnabled = (plan: Plan | null) =>
         </VRow>
 
         <h3 class="text-subtitle-1 font-weight-bold mb-3 d-flex align-center">
-          <VIcon icon="tabler-adjustments-horizontal" size="18" class="me-2" />
+          <VIcon
+            icon="tabler-adjustments-horizontal"
+            size="18"
+            class="me-2"
+          />
           Usage Limits
         </h3>
-        
+
         <VRow class="mb-6">
-          <VCol v-for="(limit, index) in [
-            { label: 'Users', val: formatLimit(selectedPlan.max_users), icon: 'tabler-users' },
-            { label: 'Customers', val: formatLimit(selectedPlan.max_customers), icon: 'tabler-user-heart' },
-            { label: 'Vendors', val: formatLimit(selectedPlan.max_venders), icon: 'tabler-building-store' },
-            { label: 'Invoices', val: formatLimit(selectedPlan.max_invoices), icon: 'tabler-file-invoice' },
-            { label: 'Storage', val: `${formatLimit(selectedPlan.storage_limit)} GB`, icon: 'tabler-database' },
-            { label: 'Trial', val: isTrialEnabled(selectedPlan) ? `${selectedPlan.trial_days} Days` : 'None', icon: 'tabler-clock-play' }
-          ]" :key="index" cols="6" md="4">
+          <VCol
+            v-for="(limit, index) in [
+              { label: 'Users', val: formatLimit(selectedPlan.max_users), icon: 'tabler-users' },
+              { label: 'Customers', val: formatLimit(selectedPlan.max_customers), icon: 'tabler-user-heart' },
+              { label: 'Vendors', val: formatLimit(selectedPlan.max_venders), icon: 'tabler-building-store' },
+              { label: 'Invoices', val: formatLimit(selectedPlan.max_invoices), icon: 'tabler-file-invoice' },
+              { label: 'Storage', val: `${formatLimit(selectedPlan.storage_limit)} GB`, icon: 'tabler-database' },
+              { label: 'Trial', val: isTrialEnabled(selectedPlan) ? `${selectedPlan.trial_days} Days` : 'None', icon: 'tabler-clock-play' },
+            ]"
+            :key="index"
+            cols="6"
+            md="4"
+          >
             <div class="d-flex align-center">
-              <VIcon :icon="limit.icon" size="16" class="me-2 text-primary" />
+              <VIcon
+                :icon="limit.icon"
+                size="16"
+                class="me-2 text-primary"
+              />
               <div>
-                <div class="text-caption text-medium-emphasis">{{ limit.label }}</div>
-                <div class="text-body-2 font-weight-medium">{{ limit.val }}</div>
+                <div class="text-caption text-medium-emphasis">
+                  {{ limit.label }}
+                </div>
+                <div class="text-body-2 font-weight-medium">
+                  {{ limit.val }}
+                </div>
               </div>
             </div>
           </VCol>
@@ -121,11 +172,16 @@ const isChatGptEnabled = (plan: Plan | null) =>
 
         <div class="mb-4">
           <div class="d-flex align-center mb-2">
-            <VIcon icon="tabler-robot" class="me-2" size="20" :color="isChatGptEnabled(selectedPlan) ? 'info' : 'secondary'" />
+            <VIcon
+              icon="tabler-robot"
+              class="me-2"
+              size="20"
+              :color="isChatGptEnabled(selectedPlan) ? 'info' : 'secondary'"
+            />
             <span class="font-weight-medium">ChatGPT Integration:</span>
-            <VChip 
-              class="ms-2" 
-              :color="isChatGptEnabled(selectedPlan) ? 'info' : 'secondary'" 
+            <VChip
+              class="ms-2"
+              :color="isChatGptEnabled(selectedPlan) ? 'info' : 'secondary'"
               size="x-small"
               variant="flat"
             >
@@ -135,8 +191,12 @@ const isChatGptEnabled = (plan: Plan | null) =>
         </div>
 
         <div class="bg-light rounded pa-4">
-          <div class="text-subtitle-2 font-weight-bold mb-1 text-uppercase text-caption">Description</div>
-          <p class="text-body-2 mb-0">{{ selectedPlan.description || 'No description provided for this plan.' }}</p>
+          <div class="text-subtitle-2 font-weight-bold mb-1 text-uppercase text-caption">
+            Description
+          </div>
+          <p class="text-body-2 mb-0">
+            {{ selectedPlan.description || 'No description provided for this plan.' }}
+          </p>
         </div>
       </VCardText>
     </VCard>

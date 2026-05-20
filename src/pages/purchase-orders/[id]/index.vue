@@ -3,6 +3,7 @@ import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { $api } from '@/utils/api'
 import { useModulePermission } from '@/composables/useModulePermission'
+import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
 
 definePage({
   meta: {
@@ -11,15 +12,25 @@ definePage({
   },
 })
 
-
-const { canManage } = useModulePermission('purchase order')
+const { canManage } = useModulePermission()
 const route = useRoute()
 const router = useRouter()
 const poId = route.params.id
-
-const loading = ref(true)
 const actionLoading = ref(false)
+const loading = ref(true)
 const snackbar = ref({ show: false, message: '', color: 'success' })
+
+const isConfirmDialogVisible = ref(false)
+const confirmMessage = ref('')
+const confirmCallback = ref<(() => Promise<void>) | null>(null)
+
+const handleConfirm = async (confirmed: boolean) => {
+  if (confirmed && confirmCallback.value)
+    await confirmCallback.value()
+
+  confirmCallback.value = null
+  isConfirmDialogVisible.value = false
+}
 
 interface PoItem {
   id: number
@@ -58,7 +69,9 @@ const grandTotal = computed(() => subTotal.value + totalTax.value)
 const fetchPO = async () => {
   try {
     loading.value = true
+
     const response = await $api(`/purchase-orders/${poId}`)
+
     purchaseOrder.value = response.data ?? response
   }
   catch (error) {
@@ -80,6 +93,7 @@ const getStatusColor = (status: string) => {
     Draft: 'secondary',
     Canceled: 'error',
   }
+
   return map[status] || 'secondary'
 }
 
@@ -89,47 +103,53 @@ const showSnack = (message: string, color = 'success') => {
   snackbar.value = { show: true, message, color }
 }
 
-const cancelOrder = async () => {
-  if (!confirm('Are you sure you want to cancel this purchase order?'))
-    return
-  try {
-    actionLoading.value = true
-    await $api(`/purchase-orders/${poId}`, {
-      method: 'PUT',
-      body: { status: 3 }, // 3 = Canceled
-    })
-    await fetchPO()
-    showSnack('Purchase order cancelled.')
+const cancelOrder = () => {
+  confirmMessage.value = 'Are you sure you want to cancel this purchase order?'
+  confirmCallback.value = async () => {
+    try {
+      actionLoading.value = true
+      await $api(`/purchase-orders/${poId}`, {
+        method: 'PUT',
+        body: { status: 3 }, // 3 = Canceled
+      })
+      await fetchPO()
+      showSnack('Purchase order cancelled.')
+    }
+    catch (error) {
+      console.error(error)
+      showSnack('Failed to cancel order.', 'error')
+    }
+    finally {
+      actionLoading.value = false
+    }
   }
-  catch (error) {
-    console.error(error)
-    showSnack('Failed to cancel order.', 'error')
-  }
-  finally {
-    actionLoading.value = false
-  }
+  isConfirmDialogVisible.value = true
 }
 
-const convertToBill = async () => {
-  if (!confirm('Convert this PO to a Bill? This will create a new bill from the PO items.'))
-    return
-  try {
-    actionLoading.value = true
-    const response = await $api(`/purchase-orders/${poId}/convert-to-bill`, { method: 'POST' })
-    const billId = response.data?.id ?? response.id
-    showSnack('Purchase Order converted to Bill!')
-    if (billId)
-      router.push(`/bills/${billId}`)
-    else
-      router.push('/bills')
+const convertToBill = () => {
+  confirmMessage.value = 'Convert this PO to a Bill? This will create a new bill from the PO items.'
+  confirmCallback.value = async () => {
+    try {
+      actionLoading.value = true
+
+      const response = await $api(`/purchase-orders/${poId}/convert-to-bill`, { method: 'POST' })
+      const billId = response.data?.id ?? response.id
+
+      showSnack('Purchase Order converted to Bill!')
+      if (billId)
+        router.push(`/bills/${billId}`)
+      else
+        router.push('/bills')
+    }
+    catch (error) {
+      console.error(error)
+      showSnack('Failed to convert to bill.', 'error')
+    }
+    finally {
+      actionLoading.value = false
+    }
   }
-  catch (error) {
-    console.error(error)
-    showSnack('Failed to convert to bill.', 'error')
-  }
-  finally {
-    actionLoading.value = false
-  }
+  isConfirmDialogVisible.value = true
 }
 </script>
 
@@ -161,7 +181,7 @@ const convertToBill = async () => {
             Print
           </VBtn>
           <VBtn color="primary" prepend-icon="tabler-edit" :to="`/purchase-orders/${poId}/edit`"
-            :disabled="!canManage('purchase order')">
+            :disabled="canManage">
             Edit Order
           </VBtn>
         </div>
@@ -239,7 +259,8 @@ const convertToBill = async () => {
                   </td>
                   <td class="text-end font-weight-medium">
                     ₱{{ ((item.quantity * item.price) * (1 + (item.tax ?? 0) / 100)).toLocaleString('en-PH', {
-                    minimumFractionDigits: 2 }) }}
+                      minimumFractionDigits: 2,
+                    }) }}
                   </td>
                 </tr>
               </tbody>
@@ -337,6 +358,9 @@ const convertToBill = async () => {
     <VSnackbar v-model="snackbar.show" :color="snackbar.color" location="bottom right" :timeout="3000">
       {{ snackbar.message }}
     </VSnackbar>
+
+    <ConfirmDialog v-model:is-dialog-visible="isConfirmDialogVisible" :confirmation-question="confirmMessage"
+      @confirm="handleConfirm" />
   </div>
 </template>
 

@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { useModulePermission } from '@/composables/useModulePermission'
+import { useModulePermission } from '@/plugins/casl/index'
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -10,8 +11,7 @@ definePage({
   },
 })
 
-
-const { canManage } = useModulePermission('credit note')
+const { canManage } = useModulePermission()
 const route = useRoute()
 const loading = ref(true)
 
@@ -34,21 +34,19 @@ const fetchCreditNoteDetails = async () => {
     loading.value = true
 
     const creditNoteId = route.params.id
+    const response = await $api(`/credit-notes/${creditNoteId}`)
+    const data = response.data
 
-    // TODO: Replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 500))
-
-    // Mock data
     creditNote.value = {
-      id: Number(creditNoteId),
-      date: '2024-03-24',
-      reference: 'CN-0001',
-      customer: 'Wayne Enterprises',
-      customer_id: 101,
-      amount: 500.00,
-      status: 'Applied',
-      description: 'Refund for overpayment on project milestone',
-      created_at: '2024-03-24T14:20:00Z',
+      id: data.id,
+      date: data.date,
+      reference: data.reference || `#CN${String(data.id).padStart(5, '0')}`,
+      customer: data.customer_data?.name || 'N/A',
+      customer_id: data.customer,
+      amount: parseFloat(data.amount),
+      status: data.status,
+      description: data.description || '',
+      created_at: data.created_at,
     }
   }
   catch (error) {
@@ -87,7 +85,7 @@ const getStatusColor = (status: string) => {
         </p>
       </div>
       <div class="d-flex gap-4">
-        <VBtn v-if="creditNote && canManage" color="warning" variant="tonal" prepend-icon="tabler-edit"
+        <VBtn v-if="creditNote && canManage('credit notes')" color="warning" variant="tonal" prepend-icon="tabler-edit"
           :to="`/credit-notes/${creditNote.id}/edit`">
           Edit Note
         </VBtn>

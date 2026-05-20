@@ -60,6 +60,7 @@ declare module 'vue-router/auto-routes' {
     'debit-notes-create': RouteRecordInfo<'debit-notes-create', '/debit-notes/create', Record<never, never>, Record<never, never>>,
     'invoices': RouteRecordInfo<'invoices', '/invoices', Record<never, never>, Record<never, never>>,
     'invoices-id': RouteRecordInfo<'invoices-id', '/invoices/:id', { id: ParamValue<true> }, { id: ParamValue<false> }>,
+    'invoices-id-edit': RouteRecordInfo<'invoices-id-edit', '/invoices/:id/edit', { id: ParamValue<true> }, { id: ParamValue<false> }>,
     'invoices-create': RouteRecordInfo<'invoices-create', '/invoices/create', Record<never, never>, Record<never, never>>,
     'journal-entries': RouteRecordInfo<'journal-entries', '/journal-entries', Record<never, never>, Record<never, never>>,
     'journal-entries-id': RouteRecordInfo<'journal-entries-id', '/journal-entries/:id', { id: ParamValue<true> }, { id: ParamValue<false> }>,

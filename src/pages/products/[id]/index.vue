@@ -11,7 +11,6 @@ definePage({
   },
 })
 
-
 const { canManage } = useModulePermission('product')
 const route = useRoute()
 const loading = ref(true)
@@ -35,6 +34,7 @@ const product = ref<Product | null>(null)
 const fetchProductDetails = async () => {
   try {
     loading.value = true
+
     const productId = route.params.id
 
     const { data, error } = await useApi(`/products/${productId}`).get().json()
@@ -42,9 +42,8 @@ const fetchProductDetails = async () => {
     if (error.value)
       throw new Error('Failed to fetch product details')
 
-    if (data.value && data.value.data) {
+    if (data.value && data.value.data)
       product.value = data.value.data
-    }
   }
   catch (error) {
     console.error('Error fetching product details:', error)
@@ -76,11 +75,21 @@ const getTypeColor = (type: string) => {
         </p>
       </div>
       <div class="d-flex gap-4">
-        <VBtn v-if="product && canManage" color="warning" variant="tonal" prepend-icon="tabler-edit"
-          :to="`/products/${product.id}/edit`">
+        <VBtn
+          v-if="product && canManage"
+          color="warning"
+          variant="tonal"
+          prepend-icon="tabler-edit"
+          :to="`/products/${product.id}/edit`"
+        >
           Edit Item
         </VBtn>
-        <VBtn color="secondary" variant="tonal" prepend-icon="tabler-arrow-left" to="/products">
+        <VBtn
+          color="secondary"
+          variant="tonal"
+          prepend-icon="tabler-arrow-left"
+          to="/products"
+        >
           Back
         </VBtn>
       </div>
@@ -88,8 +97,14 @@ const getTypeColor = (type: string) => {
 
     <!-- Content Skeleton -->
     <VRow v-if="loading">
-      <VCol cols="12" class="text-center">
-        <VProgressCircular indeterminate color="primary" />
+      <VCol
+        cols="12"
+        class="text-center"
+      >
+        <VProgressCircular
+          indeterminate
+          color="primary"
+        />
       </VCol>
     </VRow>
 
@@ -99,8 +114,16 @@ const getTypeColor = (type: string) => {
         <VCard>
           <VCardText class="d-flex align-center justify-space-between flex-wrap gap-4">
             <div class="d-flex align-center gap-4">
-              <VAvatar size="64" color="primary" variant="tonal" rounded>
-                <VIcon :icon="product.type.toLowerCase() === 'product' ? 'tabler-box' : 'tabler-briefcase'" size="32" />
+              <VAvatar
+                size="64"
+                color="primary"
+                variant="tonal"
+                rounded
+              >
+                <VIcon
+                  :icon="product.type.toLowerCase() === 'product' ? 'tabler-box' : 'tabler-briefcase'"
+                  size="32"
+                />
               </VAvatar>
               <div>
                 <h3 class="text-h5 font-weight-bold mb-1">
@@ -108,7 +131,12 @@ const getTypeColor = (type: string) => {
                 </h3>
                 <div class="d-flex align-center gap-2">
                   <span class="text-body-2 text-medium-emphasis">SKU: {{ product.sku }}</span>
-                  <VChip :color="getTypeColor(product.type)" size="x-small" variant="tonal" class="text-capitalize">
+                  <VChip
+                    :color="getTypeColor(product.type)"
+                    size="x-small"
+                    variant="tonal"
+                    class="text-capitalize"
+                  >
                     {{ product.type }}
                   </VChip>
                 </div>
@@ -138,11 +166,21 @@ const getTypeColor = (type: string) => {
       </VCol>
 
       <!-- Detailed Info Base -->
-      <VCol cols="12" md="8">
-        <VCard title="Classification & Description" class="h-100">
+      <VCol
+        cols="12"
+        md="8"
+      >
+        <VCard
+          title="Classification & Description"
+          class="h-100"
+        >
           <VCardText>
             <VRow>
-              <VCol cols="12" sm="6" md="4">
+              <VCol
+                cols="12"
+                sm="6"
+                md="4"
+              >
                 <div class="text-caption text-medium-emphasis">
                   Category
                 </div>
@@ -150,7 +188,11 @@ const getTypeColor = (type: string) => {
                   {{ product.category?.name || '-' }}
                 </div>
               </VCol>
-              <VCol cols="12" sm="6" md="4">
+              <VCol
+                cols="12"
+                sm="6"
+                md="4"
+              >
                 <div class="text-caption text-medium-emphasis">
                   Unit of Measurement
                 </div>
@@ -158,7 +200,11 @@ const getTypeColor = (type: string) => {
                   {{ product.unit?.name || '-' }}
                 </div>
               </VCol>
-              <VCol cols="12" sm="6" md="4">
+              <VCol
+                cols="12"
+                sm="6"
+                md="4"
+              >
                 <div class="text-caption text-medium-emphasis">
                   Tax Status
                 </div>
@@ -166,7 +212,10 @@ const getTypeColor = (type: string) => {
                   {{ product.tax_id ? 'Taxable' : 'No Tax' }}
                 </div>
               </VCol>
-              <VCol cols="12" class="mt-4">
+              <VCol
+                cols="12"
+                class="mt-4"
+              >
                 <div class="text-caption text-medium-emphasis mb-2">
                   Description
                 </div>
@@ -180,13 +229,23 @@ const getTypeColor = (type: string) => {
       </VCol>
 
       <!-- Meta & Insights -->
-      <VCol cols="12" md="4">
-        <VCard title="Insights" class="h-100">
+      <VCol
+        cols="12"
+        md="4"
+      >
+        <VCard
+          title="Insights"
+          class="h-100"
+        >
           <VCardText>
             <VList lines="two">
               <VListItem v-if="product.type.toLowerCase() === 'product'">
                 <template #prepend>
-                  <VIcon icon="tabler-chart-pie" color="info" class="me-3" />
+                  <VIcon
+                    icon="tabler-chart-pie"
+                    color="info"
+                    class="me-3"
+                  />
                 </template>
                 <VListItemTitle class="font-weight-medium">
                   Profit Margin
@@ -203,7 +262,11 @@ const getTypeColor = (type: string) => {
 
               <VListItem>
                 <template #prepend>
-                  <VIcon icon="tabler-calendar-plus" color="secondary" class="me-3" />
+                  <VIcon
+                    icon="tabler-calendar-plus"
+                    color="secondary"
+                    class="me-3"
+                  />
                 </template>
                 <VListItemTitle class="font-weight-medium">
                   Created Date
@@ -219,7 +282,11 @@ const getTypeColor = (type: string) => {
     <!-- Error State -->
     <VRow v-else>
       <VCol cols="12">
-        <VAlert color="error" variant="tonal" icon="tabler-alert-circle">
+        <VAlert
+          color="error"
+          variant="tonal"
+          icon="tabler-alert-circle"
+        >
           Item not found.
         </VAlert>
       </VCol>

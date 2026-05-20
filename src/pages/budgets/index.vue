@@ -11,7 +11,6 @@ definePage({
   },
 })
 
-
 const { canManage } = useModulePermission()
 interface Budget {
   id: number
@@ -77,9 +76,10 @@ const filteredBudgets = computed(() => {
   // Search filter
   if (search.value) {
     const q = search.value.toLowerCase()
+
     result = result.filter(b =>
-      b.name.toLowerCase().includes(q) ||
-      (b.from && b.from.toLowerCase().includes(q))
+      b.name.toLowerCase().includes(q)
+      || (b.from && b.from.toLowerCase().includes(q)),
     )
   }
 
@@ -89,7 +89,6 @@ const filteredBudgets = computed(() => {
 onMounted(() => {
   fetchBudgets()
 })
-
 
 const handleDelete = (id: number) => {
   budgetToDelete.value = id
@@ -137,7 +136,12 @@ const getPeriodColor = (period: string) => {
           Plan and forecast income and expenses over various periods.
         </p>
       </div>
-      <VBtn color="primary" prepend-icon="tabler-plus" to="/budgets/create" :disabled="!canManage('budget')">
+      <VBtn
+        color="primary"
+        prepend-icon="tabler-plus"
+        to="/budgets/create"
+        :disabled="!canManage('budgets')"
+      >
         Create Budget
       </VBtn>
     </div>
@@ -146,13 +150,28 @@ const getPeriodColor = (period: string) => {
     <VCard class="mb-6">
       <VCardText>
         <VRow>
-          <VCol cols="12" md="6">
-            <VTextField v-model="search" placeholder="Search budget name or year..." prepend-inner-icon="tabler-search"
-              clearable />
+          <VCol
+            cols="12"
+            md="6"
+          >
+            <VTextField
+              v-model="search"
+              placeholder="Search budget name or year..."
+              prepend-inner-icon="tabler-search"
+              clearable
+            />
           </VCol>
-          <VCol cols="12" md="6">
-            <VSelect v-model="selectedPeriod" :items="['All', ...periods]" label="Period" placeholder="All Periods"
-              clearable />
+          <VCol
+            cols="12"
+            md="6"
+          >
+            <VSelect
+              v-model="selectedPeriod"
+              :items="['All', ...periods]"
+              label="Period"
+              placeholder="All Periods"
+              clearable
+            />
           </VCol>
         </VRow>
       </VCardText>
@@ -160,16 +179,29 @@ const getPeriodColor = (period: string) => {
 
     <!-- Data Table -->
     <VCard>
-      <VDataTable :headers="headers as any" :items="filteredBudgets" :loading="loading" :items-per-page="itemsPerPage"
-        v-model:page="page">
+      <VDataTable
+        v-model:page="page"
+        :headers="headers as any"
+        :items="filteredBudgets"
+        :loading="loading"
+        :items-per-page="itemsPerPage"
+      >
         <template #item.name="{ item }">
-          <RouterLink :to="`/budgets/${item.id}`" class="text-medium-emphasis font-weight-medium text-decoration-none">
+          <RouterLink
+            :to="`/budgets/${item.id}`"
+            class="text-medium-emphasis font-weight-medium text-decoration-none"
+          >
             {{ item.name }}
           </RouterLink>
         </template>
 
         <template #item.period="{ item }">
-          <VChip :color="getPeriodColor(item.period)" size="small" class="text-capitalize" variant="tonal">
+          <VChip
+            :color="getPeriodColor(item.period)"
+            size="small"
+            class="text-capitalize"
+            variant="tonal"
+          >
             {{ item.period }}
           </VChip>
         </template>
@@ -185,18 +217,38 @@ const getPeriodColor = (period: string) => {
         </template>
 
         <template #item.actions="{ item }">
-          <VBtn icon="tabler-eye" variant="text" size="small" color="info" :to="`/budgets/${item.id}`" />
-          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/budgets/${item.id}/edit`"
-            :disabled="!canManage('budget')" />
-          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="handleDelete(item.id)"
-            :disabled="!canManage('budget')" />
+          <VBtn
+            icon="tabler-eye"
+            variant="text"
+            size="small"
+            color="info"
+            :to="`/budgets/${item.id}`"
+          />
+          <VBtn
+            icon="tabler-edit"
+            variant="text"
+            size="small"
+            color="warning"
+            :to="`/budgets/${item.id}/edit`"
+            :disabled="!canManage('budgets')"
+          />
+          <VBtn
+            icon="tabler-trash"
+            variant="text"
+            size="small"
+            color="error"
+            :disabled="!canManage('budgets')"
+            @click="handleDelete(item.id)"
+          />
         </template>
       </VDataTable>
     </VCard>
 
     <!-- Delete Confirmation Dialog -->
-    <ConfirmDialog v-model:isDialogVisible="isDeleteDialogVisible"
+    <ConfirmDialog
+      v-model:is-dialog-visible="isDeleteDialogVisible"
       confirmation-question="Are you sure you want to delete this budget plan? This action cannot be undone."
-      @confirm="confirmDelete" />
+      @confirm="confirmDelete"
+    />
   </div>
 </template>

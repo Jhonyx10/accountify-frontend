@@ -2,6 +2,9 @@
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { $api } from '@/utils/api'
+import { useSnackbar } from '@/composables/useSnackbar'
+
+const { showSnackbar } = useSnackbar()
 
 definePage({
   meta: {
@@ -98,10 +101,13 @@ const submitForm = async () => {
       })
 
       // Navigate back to vendor details or list
+      showSnackbar('Vendor updated successfully!')
       router.push(`/vendors/${route.params.id}`)
+
     }
     catch (error) {
       console.error('Error updating vendor:', error)
+      showSnackbar('Failed to update vendor.', 'error')
     }
     finally {
       loadingSubmit.value = false
@@ -136,83 +142,38 @@ onMounted(() => {
           Update the profile and addresses for this supplier
         </p>
       </div>
-      <VBtn
-        color="secondary"
-        variant="tonal"
-        prepend-icon="tabler-arrow-left"
-        to="/vendors"
-      >
+      <VBtn color="secondary" variant="tonal" prepend-icon="tabler-arrow-left" to="/vendors">
         Back to Vendors
       </VBtn>
     </div>
 
     <!-- Loading Skeleton -->
     <VRow v-if="loadingForm">
-      <VCol
-        cols="12"
-        class="text-center"
-      >
-        <VProgressCircular
-          indeterminate
-          color="primary"
-        />
+      <VCol cols="12" class="text-center">
+        <VProgressCircular indeterminate color="primary" />
       </VCol>
     </VRow>
 
     <!-- Form -->
-    <VForm
-      v-else
-      ref="formRef"
-      @submit.prevent="submitForm"
-    >
+    <VForm v-else ref="formRef" @submit.prevent="submitForm">
       <VRow>
         <!-- Basic Info -->
         <VCol cols="12">
           <VCard title="Basic Information">
             <VCardText>
               <VRow>
-                <VCol
-                  cols="12"
-                  md="6"
-                >
-                  <VTextField
-                    v-model="form.name"
-                    label="Name"
-                    :rules="[rules.required]"
-                    required
-                  />
+                <VCol cols="12" md="6">
+                  <VTextField v-model="form.name" label="Name" :rules="[rules.required]" required />
                 </VCol>
-                <VCol
-                  cols="12"
-                  md="6"
-                >
-                  <VTextField
-                    v-model="form.contact"
-                    label="Contact Number"
-                    :rules="[rules.required]"
-                    required
-                  />
+                <VCol cols="12" md="6">
+                  <VTextField v-model="form.contact" label="Contact Number" :rules="[rules.required]" required />
                 </VCol>
-                <VCol
-                  cols="12"
-                  md="6"
-                >
-                  <VTextField
-                    v-model="form.email"
-                    label="Email"
-                    type="email"
-                    :rules="[rules.required, rules.email]"
-                    required
-                  />
+                <VCol cols="12" md="6">
+                  <VTextField v-model="form.email" label="Email" type="email" :rules="[rules.required, rules.email]"
+                    required />
                 </VCol>
-                <VCol
-                  cols="12"
-                  md="6"
-                >
-                  <VTextField
-                    v-model="form.tax_number"
-                    label="Tax Number"
-                  />
+                <VCol cols="12" md="6">
+                  <VTextField v-model="form.tax_number" label="Tax Number" />
                 </VCol>
               </VRow>
             </VCardText>
@@ -220,171 +181,67 @@ onMounted(() => {
         </VCol>
 
         <!-- Billing & Shipping Details -->
-        <VCol
-          cols="12"
-          md="6"
-        >
+        <VCol cols="12" md="6">
           <VCard title="Billing Address">
             <VCardText>
               <VRow>
-                <VCol
-                  cols="12"
-                  md="6"
-                >
-                  <VTextField
-                    v-model="form.billing_name"
-                    label="Name"
-                    :rules="[rules.required]"
-                    required
-                  />
+                <VCol cols="12" md="6">
+                  <VTextField v-model="form.billing_name" label="Name" :rules="[rules.required]" required />
                 </VCol>
-                <VCol
-                  cols="12"
-                  md="6"
-                >
-                  <VTextField
-                    v-model="form.billing_phone"
-                    label="Phone"
-                    :rules="[rules.required]"
-                    required
-                  />
+                <VCol cols="12" md="6">
+                  <VTextField v-model="form.billing_phone" label="Phone" :rules="[rules.required]" required />
                 </VCol>
                 <VCol cols="12">
-                  <VTextarea
-                    v-model="form.billing_address"
-                    label="Address"
-                    rows="3"
-                    :rules="[rules.required]"
-                    required
-                  />
+                  <VTextarea v-model="form.billing_address" label="Address" rows="3" :rules="[rules.required]"
+                    required />
                 </VCol>
-                <VCol
-                  cols="12"
-                  md="6"
-                >
-                  <VTextField
-                    v-model="form.billing_city"
-                    label="City"
-                    :rules="[rules.required]"
-                    required
-                  />
+                <VCol cols="12" md="6">
+                  <VTextField v-model="form.billing_city" label="City" :rules="[rules.required]" required />
                 </VCol>
-                <VCol
-                  cols="12"
-                  md="6"
-                >
-                  <VTextField
-                    v-model="form.billing_state"
-                    label="State"
-                    :rules="[rules.required]"
-                    required
-                  />
+                <VCol cols="12" md="6">
+                  <VTextField v-model="form.billing_state" label="State" :rules="[rules.required]" required />
                 </VCol>
-                <VCol
-                  cols="12"
-                  md="6"
-                >
-                  <VTextField
-                    v-model="form.billing_country"
-                    label="Country"
-                    :rules="[rules.required]"
-                    required
-                  />
+                <VCol cols="12" md="6">
+                  <VTextField v-model="form.billing_country" label="Country" :rules="[rules.required]" required />
                 </VCol>
-                <VCol
-                  cols="12"
-                  md="6"
-                >
-                  <VTextField
-                    v-model="form.billing_zip"
-                    label="Zip Code"
-                    :rules="[rules.required]"
-                    required
-                  />
+                <VCol cols="12" md="6">
+                  <VTextField v-model="form.billing_zip" label="Zip Code" :rules="[rules.required]" required />
                 </VCol>
               </VRow>
             </VCardText>
           </VCard>
         </VCol>
 
-        <VCol
-          cols="12"
-          md="6"
-        >
+        <VCol cols="12" md="6">
           <VCard>
             <VCardHeader class="d-flex justify-space-between align-center">
               <VCardTitle>Shipping Address</VCardTitle>
-              <VBtn
-                size="small"
-                variant="tonal"
-                prepend-icon="tabler-copy"
-                @click="copyBillingToShipping"
-              >
+              <VBtn size="small" variant="tonal" prepend-icon="tabler-copy" @click="copyBillingToShipping">
                 Copy Billing
               </VBtn>
             </VCardHeader>
             <VCardText>
               <VRow>
-                <VCol
-                  cols="12"
-                  md="6"
-                >
-                  <VTextField
-                    v-model="form.shipping_name"
-                    label="Name"
-                  />
+                <VCol cols="12" md="6">
+                  <VTextField v-model="form.shipping_name" label="Name" />
                 </VCol>
-                <VCol
-                  cols="12"
-                  md="6"
-                >
-                  <VTextField
-                    v-model="form.shipping_phone"
-                    label="Phone"
-                  />
+                <VCol cols="12" md="6">
+                  <VTextField v-model="form.shipping_phone" label="Phone" />
                 </VCol>
                 <VCol cols="12">
-                  <VTextarea
-                    v-model="form.shipping_address"
-                    label="Address"
-                    rows="3"
-                  />
+                  <VTextarea v-model="form.shipping_address" label="Address" rows="3" />
                 </VCol>
-                <VCol
-                  cols="12"
-                  md="6"
-                >
-                  <VTextField
-                    v-model="form.shipping_city"
-                    label="City"
-                  />
+                <VCol cols="12" md="6">
+                  <VTextField v-model="form.shipping_city" label="City" />
                 </VCol>
-                <VCol
-                  cols="12"
-                  md="6"
-                >
-                  <VTextField
-                    v-model="form.shipping_state"
-                    label="State"
-                  />
+                <VCol cols="12" md="6">
+                  <VTextField v-model="form.shipping_state" label="State" />
                 </VCol>
-                <VCol
-                  cols="12"
-                  md="6"
-                >
-                  <VTextField
-                    v-model="form.shipping_country"
-                    label="Country"
-                  />
+                <VCol cols="12" md="6">
+                  <VTextField v-model="form.shipping_country" label="Country" />
                 </VCol>
-                <VCol
-                  cols="12"
-                  md="6"
-                >
-                  <VTextField
-                    v-model="form.shipping_zip"
-                    label="Zip Code"
-                  />
+                <VCol cols="12" md="6">
+                  <VTextField v-model="form.shipping_zip" label="Zip Code" />
                 </VCol>
               </VRow>
             </VCardText>
@@ -392,22 +249,11 @@ onMounted(() => {
         </VCol>
 
         <!-- Submit Button -->
-        <VCol
-          cols="12"
-          class="d-flex gap-4"
-        >
-          <VBtn
-            type="submit"
-            color="primary"
-            :loading="loadingSubmit"
-          >
+        <VCol cols="12" class="d-flex gap-4">
+          <VBtn type="submit" color="primary" :loading="loadingSubmit">
             Update Vendor
           </VBtn>
-          <VBtn
-            color="secondary"
-            variant="tonal"
-            :to="`/vendors/${route.params.id}`"
-          >
+          <VBtn color="secondary" variant="tonal" :to="`/vendors/${route.params.id}`">
             Cancel
           </VBtn>
         </VCol>

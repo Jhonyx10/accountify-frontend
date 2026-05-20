@@ -8,7 +8,6 @@ definePage({
   },
 })
 
-
 const { canManage } = useModulePermission()
 const loading = ref(false)
 const search = ref('')
@@ -33,10 +32,13 @@ const fetchContractTypes = async () => {
   loading.value = true
   try {
     const res = await $api('/contract-types')
+
     contractTypes.value = res.data || res
-  } catch (err) {
+  }
+  catch (err) {
     console.error(err)
-  } finally {
+  }
+  finally {
     loading.value = false
   }
 }
@@ -69,7 +71,8 @@ const saveType = async () => {
         method: 'PUT',
         body: form.value,
       })
-    } else {
+    }
+    else {
       await $api('/contract-types', {
         method: 'POST',
         body: form.value,
@@ -77,18 +80,21 @@ const saveType = async () => {
     }
     isDialogVisible.value = false
     fetchContractTypes()
-  } catch (err) {
+  }
+  catch (err) {
     console.error(err)
   }
 }
 
 const deleteType = async () => {
-  if (!itemToDelete.value) return
+  if (!itemToDelete.value)
+    return
   try {
     await $api(`/contract-types/${itemToDelete.value.id}`, { method: 'DELETE' })
     isDeleteDialogOpen.value = false
     fetchContractTypes()
-  } catch (err) {
+  }
+  catch (err) {
     console.error(err)
   }
 }
@@ -108,8 +114,9 @@ const deleteType = async () => {
       <VBtn
         color="primary"
         prepend-icon="tabler-plus"
+        :disabled="!canManage('contract type')"
         @click="openCreateDialog"
-       :disabled="!canManage('contract type')">
+      >
         Add Type
       </VBtn>
     </div>
@@ -136,19 +143,27 @@ const deleteType = async () => {
         hover
       >
         <template #item.contracts_count="{ item }">
-          <VChip size="small" color="info" variant="tonal">
+          <VChip
+            size="small"
+            color="info"
+            variant="tonal"
+          >
             {{ item.contracts_count || 0 }} Contracts
           </VChip>
         </template>
-        
+
         <template #item.actions="{ item }">
-          <IconBtn @click="editType(item)" :disabled="!canManage('contract types')">
+          <IconBtn
+            :disabled="!canManage('contract types')"
+            @click="editType(item)"
+          >
             <VIcon icon="tabler-edit" />
           </IconBtn>
           <IconBtn
             color="error"
+            :disabled="!canManage('contract types')"
             @click="confirmDelete(item)"
-           :disabled="!canManage('contract types')">
+          >
             <VIcon icon="tabler-trash" />
           </IconBtn>
         </template>
@@ -200,8 +215,15 @@ const deleteType = async () => {
     >
       <VCard>
         <VCardText class="text-center pt-6">
-          <VIcon icon="tabler-alert-circle" size="64" color="error" class="mb-4" />
-          <h4 class="text-h5 mb-4">Are you sure?</h4>
+          <VIcon
+            icon="tabler-alert-circle"
+            size="64"
+            color="error"
+            class="mb-4"
+          />
+          <h4 class="text-h5 mb-4">
+            Are you sure?
+          </h4>
           <p>You won't be able to revert this! If this type is assigned to any contract, those contracts might become unlinked or deleted depending on database constraints.</p>
         </VCardText>
 

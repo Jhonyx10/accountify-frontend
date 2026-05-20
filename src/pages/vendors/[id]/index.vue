@@ -10,7 +10,6 @@ definePage({
   },
 })
 
-
 const { canManage } = useModulePermission()
 const route = useRoute()
 const loading = ref(true)
@@ -52,6 +51,7 @@ const fetchVendorDetails = async () => {
     const vendorId = route.params.id
 
     const response = await $api(`/venders/${vendorId}`)
+
     vendor.value = response.data
   }
   catch (error) {
@@ -68,9 +68,11 @@ onMounted(() => {
 
 // Format date securely to current time zone
 const formatDate = (dateString: string) => {
-  if (!dateString) return ''
-  const parsedStr = dateString.includes('T') ? dateString : dateString.replace(' ', 'T') + 'Z'
+  if (!dateString)
+    return ''
+  const parsedStr = dateString.includes('T') ? dateString : `${dateString.replace(' ', 'T')}Z`
   const date = new Date(parsedStr)
+
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')} ${date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}`
 }
 </script>
@@ -210,7 +212,10 @@ const formatDate = (dateString: string) => {
                       {{ vendor.billing?.city }}<span v-if="vendor.billing?.city && vendor.billing?.state">, </span>{{ vendor.billing?.state }} {{ vendor.billing?.zip }}
                     </div>
                     <div>{{ vendor.billing?.country }}</div>
-                    <div class="mt-2 text-medium-emphasis" v-if="vendor.billing?.phone">
+                    <div
+                      v-if="vendor.billing?.phone"
+                      class="mt-2 text-medium-emphasis"
+                    >
                       <VIcon
                         icon="tabler-phone"
                         size="16"
@@ -239,7 +244,10 @@ const formatDate = (dateString: string) => {
                       {{ vendor.shipping?.city }}<span v-if="vendor.shipping?.city && vendor.shipping?.state">, </span>{{ vendor.shipping?.state }} {{ vendor.shipping?.zip }}
                     </div>
                     <div>{{ vendor.shipping?.country }}</div>
-                    <div class="mt-2 text-medium-emphasis" v-if="vendor.shipping?.phone">
+                    <div
+                      v-if="vendor.shipping?.phone"
+                      class="mt-2 text-medium-emphasis"
+                    >
                       <VIcon
                         icon="tabler-phone"
                         size="16"

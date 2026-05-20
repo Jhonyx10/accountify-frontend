@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { $api } from '@/utils/api'
+import { useSnackbar } from '@/composables/useSnackbar'
+import MessageDialog from '@/components/dialogs/MessageDialog.vue'
 
 definePage({
   meta: {
@@ -9,9 +12,9 @@ definePage({
   },
 })
 
-
 const router = useRouter()
 const route = useRoute()
+const { showSnackbar } = useSnackbar()
 
 const form = ref({
   customer_id: null as number | null,
@@ -31,6 +34,14 @@ const items = ref<LineItem[]>([])
 const loadingForm = ref(true)
 const loadingSubmit = ref(false)
 const formRef = ref()
+
+const isMessageDialogVisible = ref(false)
+const messageContent = ref('')
+
+const showMessage = (message: string) => {
+  messageContent.value = message
+  isMessageDialogVisible.value = true
+}
 
 const rules = {
   required: (value: any) => !!value || 'Required.',
@@ -57,20 +68,17 @@ const fetchRetainerData = async () => {
 
     const retainerId = route.params.id
 
-    // TODO: Replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 500))
+    const response = await $api(`/retainers/${retainerId}`)
+    const data = response.data || response
 
-    // Mock data population
     form.value = {
-      customer_id: 1, // John Doe
-      issue_date: '2024-03-01',
-      status: 'Accepted',
-      notes: 'Initial retainer for Q2 marketing engagement.',
+      customer_id: data.customer_id,
+      issue_date: data.issue_date?.split('T')[0] || data.issue_date,
+      status: data.status,
+      notes: data.notes || '',
     }
 
-    items.value = [
-      { id: Date.now() + 1, description: 'Marketing Retainer Fee', price: 5000, tax_rate: 5 },
-    ]
+    items.value = data.items || []
   }
   catch (error) {
     console.error('Error fetching retainer data:', error)
@@ -115,7 +123,7 @@ const submitForm = async () => {
 
   if (valid) {
     if (items.value.some(i => !i.description || i.price <= 0)) {
-      alert('Please ensure all line items have a description and valid price.')
+      showMessage('Please ensure all line items have a description and valid price.')
 
       return
     }
@@ -130,16 +138,14 @@ const submitForm = async () => {
         grand_total: grandTotal.value,
       }
 
-      // TODO: Replace with actual API call
-      console.log('Submitting updated retainer:', payload)
+      await $api(`/retainers/${route.params.id}`, { method: 'PUT', body: payload })
 
-      // Simulate API delay
-      await new Promise(resolve => setTimeout(resolve, 500))
-
+      showSnackbar('Retainer updated successfully')
       router.push(`/retainers/${route.params.id}`)
     }
-    catch (error) {
+    catch (error: any) {
       console.error('Error updating retainer:', error)
+      alert(error.response?.data?.message || 'Error updating retainer')
     }
     finally {
       loadingSubmit.value = false
@@ -164,75 +170,34 @@ onMounted(() => {
           Modify retainer agreement details and amounts
         </p>
       </div>
-      <VBtn
-        color="secondary"
-        variant="tonal"
-        prepend-icon="tabler-arrow-left"
-        to="/retainers"
-      >
+      <VBtn color="secondary" variant="tonal" prepend-icon="tabler-arrow-left" to="/retainers">
         Back
       </VBtn>
     </div>
 
     <!-- Skeleton -->
     <VRow v-if="loadingForm">
-      <VCol
-        cols="12"
-        class="text-center"
-      >
-        <VProgressCircular
-          indeterminate
-          color="primary"
-        />
+      <VCol cols="12" class="text-center">
+        <VProgressCircular indeterminate color="primary" />
       </VCol>
     </VRow>
 
-    <VForm
-      v-else
-      ref="formRef"
-      @submit.prevent="submitForm"
-    >
+    <VForm v-else ref="formRef" @submit.prevent="submitForm">
       <VRow>
         <!-- Top Section -->
         <VCol cols="12">
           <VCard title="Retainer Details">
             <VCardText>
               <VRow>
-                <VCol
-                  cols="12"
-                  md="4"
-                >
-                  <VSelect
-                    v-model="form.customer_id"
-                    :items="customers"
-                    label="Customer"
-                    placeholder="Select Customer"
-                    :rules="[rules.required]"
-                    required
-                  />
+                <VCol cols="12" md="4">
+                  <VSelect v-model="form.customer_id" :items="customers" label="Customer" placeholder="Select Customer"
+                    :rules="[rules.required]" required />
                 </VCol>
-                <VCol
-                  cols="12"
-                  md="4"
-                >
-                  <VSelect
-                    v-model="form.status"
-                    :items="statuses"
-                    label="Status"
-                    :rules="[rules.required]"
-                    required
-                  />
+                <VCol cols="12" md="4">
+                  <VSelect v-model="form.status" :items="statuses" label="Status" :rules="[rules.required]" required />
                 </VCol>
-                <VCol
-                  cols="12"
-                  md="4"
-                >
-                  <AppDateTimePicker
-                    v-model="form.issue_date"
-                    label="Issue Date"
-                    :rules="[rules.required]"
-                    required
-                  />
+                <VCol cols="12" md="4">
+                  <AppDateTimePicker v-model="form.issue_date" label="Issue Date" :rules="[rules.required]" required />
                 </VCol>
               </VRow>
             </VCardText>
@@ -243,65 +208,29 @@ onMounted(() => {
         <VCol cols="12">
           <VCard title="Retainer Items">
             <VCardText>
-              <div
-                v-for="(item, index) in items"
-                :key="item.id"
-                class="d-flex flex-column mb-4 border rounded pa-4 bg-var-theme-background"
-              >
+              <div v-for="(item, index) in items" :key="item.id"
+                class="d-flex flex-column mb-4 border rounded pa-4 bg-var-theme-background">
                 <div class="d-flex justify-space-between align-center mb-3">
                   <span class="text-subtitle-1 font-weight-bold">Item #{{ index + 1 }}</span>
-                  <VBtn
-                    icon="tabler-trash"
-                    variant="text"
-                    color="error"
-                    size="small"
-                    :disabled="items.length === 1"
-                    @click="removeItem(index)"
- />
+                  <VBtn icon="tabler-trash" variant="text" color="error" size="small" :disabled="items.length === 1"
+                    @click="removeItem(index)" />
                 </div>
 
                 <VRow>
-                  <VCol
-                    cols="12"
-                    md="4"
-                  >
-                    <VTextField
-                      v-model="item.description"
-                      label="Description"
-                      :rules="[rules.required]"
-                    />
+                  <VCol cols="12" md="4">
+                    <VTextField v-model="item.description" label="Description" :rules="[rules.required]" />
                   </VCol>
 
-                  <VCol
-                    cols="12"
-                    md="3"
-                  >
-                    <VTextField
-                      v-model.number="item.price"
-                      label="Amount"
-                      type="number"
-                      prefix="₱"
-                      min="0.01"
-                      step="0.01"
-                    />
+                  <VCol cols="12" md="3">
+                    <VTextField v-model.number="item.price" label="Amount" type="number" prefix="₱" min="0.01"
+                      step="0.01" />
                   </VCol>
 
-                  <VCol
-                    cols="12"
-                    md="3"
-                  >
-                    <VSelect
-                      v-model="item.tax_rate"
-                      :items="taxes"
-                      label="Tax"
-                    />
+                  <VCol cols="12" md="3">
+                    <VSelect v-model="item.tax_rate" :items="taxes" label="Tax" />
                   </VCol>
 
-                  <VCol
-                    cols="12"
-                    md="2"
-                    class="d-flex align-center justify-end"
-                  >
+                  <VCol cols="12" md="2" class="d-flex align-center justify-end">
                     <span class="text-h6 font-weight-bold">
                       ₱{{ (item.price * (1 + (item.tax_rate / 100))).toFixed(2) }}
                     </span>
@@ -309,13 +238,7 @@ onMounted(() => {
                 </VRow>
               </div>
 
-              <VBtn
-                color="primary"
-                variant="tonal"
-                prepend-icon="tabler-plus"
-                class="mt-2"
-                @click="addItem"
->
+              <VBtn color="primary" variant="tonal" prepend-icon="tabler-plus" class="mt-2" @click="addItem">
                 Add Row
               </VBtn>
             </VCardText>
@@ -323,29 +246,16 @@ onMounted(() => {
         </VCol>
 
         <!-- Calculations & Notes -->
-        <VCol
-          cols="12"
-          md="6"
-        >
-          <VCard
-            title="Additional Notes"
-            class="h-100"
-          >
+        <VCol cols="12" md="6">
+          <VCard title="Additional Notes" class="h-100">
             <VCardText>
-              <VTextarea
-                v-model="form.notes"
-                placeholder="Notes or terms and conditions for this retainer..."
-                rows="5"
-                hide-details
-              />
+              <VTextarea v-model="form.notes" placeholder="Notes or terms and conditions for this retainer..." rows="5"
+                hide-details />
             </VCardText>
           </VCard>
         </VCol>
 
-        <VCol
-          cols="12"
-          md="6"
-        >
+        <VCol cols="12" md="6">
           <VCard class="h-100">
             <VCardText class="pa-6">
               <div class="d-flex justify-space-between mb-4">
@@ -366,28 +276,18 @@ onMounted(() => {
         </VCol>
 
         <!-- Submit Button -->
-        <VCol
-          cols="12"
-          class="d-flex gap-4 mt-6"
-        >
-          <VBtn
-            type="submit"
-            color="primary"
-            size="large"
-            :loading="loadingSubmit"
-          >
+        <VCol cols="12" class="d-flex gap-4 mt-6">
+          <VBtn type="submit" color="primary" size="large" :loading="loadingSubmit">
             Update Retainer
           </VBtn>
-          <VBtn
-            color="secondary"
-            variant="tonal"
-            size="large"
-            :to="`/retainers/${route.params.id}`"
-          >
+          <VBtn color="secondary" variant="tonal" size="large" :to="`/retainers/${route.params.id}`">
             Cancel
           </VBtn>
         </VCol>
       </VRow>
     </VForm>
+
+    <MessageDialog v-model:is-dialog-visible="isMessageDialogVisible" :message="messageContent" color="error"
+      icon="tabler-alert-circle" />
   </div>
 </template>

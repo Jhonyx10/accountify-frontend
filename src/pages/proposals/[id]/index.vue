@@ -4,13 +4,14 @@ import { useRoute, useRouter } from 'vue-router'
 import { useApi } from '@/composables/useApi'
 import { useModulePermission } from '@/composables/useModulePermission'
 
+import { $api } from '@/utils/api'
+
 definePage({
   meta: {
     layout: 'default',
     title: 'Proposal Details',
   },
 })
-
 
 const { canManage } = useModulePermission('proposal')
 const route = useRoute()
@@ -61,8 +62,6 @@ interface Proposal {
 }
 
 const proposal = ref<Proposal | null>(null)
-
-import { $api } from '@/utils/api'
 
 const fetchProposalDetails = async () => {
   try {
@@ -132,7 +131,8 @@ const canReopen = computed(() => proposal.value?.status === 3) // Declined
 const canConvert = computed(() => proposal.value?.status === 2 && !proposal.value?.is_convert) // Accepted & not converted
 
 const updateStatus = async (newStatus: number, label: string) => {
-  if (!proposal.value) return
+  if (!proposal.value)
+    return
 
   statusLoading.value = true
   try {
@@ -144,7 +144,9 @@ const updateStatus = async (newStatus: number, label: string) => {
 
     if (error.value) {
       const errData = data.value
+
       showSnackbar(errData?.message || `Failed to mark as ${label}`, 'error')
+
       return
     }
 
@@ -161,7 +163,8 @@ const updateStatus = async (newStatus: number, label: string) => {
 }
 
 const convertToInvoice = async () => {
-  if (!proposal.value) return
+  if (!proposal.value)
+    return
 
   convertLoading.value = true
   try {
@@ -172,11 +175,14 @@ const convertToInvoice = async () => {
 
     if (error.value) {
       const errData = data.value
+
       showSnackbar(errData?.message || 'Failed to convert to invoice', 'error')
+
       return
     }
 
     const result = data.value
+
     showSnackbar('Proposal converted to invoice successfully!', 'success')
     convertDialog.value = false
 
@@ -213,16 +219,29 @@ const formatProposalNumber = (id: number) => {
         <h2 class="text-h4 font-weight-bold mb-1">
           Proposal {{ proposal ? formatProposalNumber(proposal.proposal_id) : '' }}
         </h2>
-        <p v-if="proposal" class="text-body-2 text-medium-emphasis">
+        <p
+          v-if="proposal"
+          class="text-body-2 text-medium-emphasis"
+        >
           Created {{ proposal.created_at }}
         </p>
       </div>
       <div class="d-flex gap-2 flex-wrap">
-        <VBtn v-if="proposal && !proposal.is_convert && canManage" color="warning" variant="tonal"
-          prepend-icon="tabler-edit" :to="`/proposals/${proposal.id}/edit`">
+        <VBtn
+          v-if="proposal && !proposal.is_convert && canManage"
+          color="warning"
+          variant="tonal"
+          prepend-icon="tabler-edit"
+          :to="`/proposals/${proposal.id}/edit`"
+        >
           Edit
         </VBtn>
-        <VBtn color="secondary" variant="tonal" prepend-icon="tabler-arrow-left" to="/proposals">
+        <VBtn
+          color="secondary"
+          variant="tonal"
+          prepend-icon="tabler-arrow-left"
+          to="/proposals"
+        >
           Back
         </VBtn>
       </div>
@@ -230,8 +249,14 @@ const formatProposalNumber = (id: number) => {
 
     <!-- Content Skeleton -->
     <VRow v-if="loading">
-      <VCol cols="12" class="text-center py-12">
-        <VProgressCircular indeterminate color="primary" />
+      <VCol
+        cols="12"
+        class="text-center py-12"
+      >
+        <VProgressCircular
+          indeterminate
+          color="primary"
+        />
       </VCol>
     </VRow>
 
@@ -242,49 +267,93 @@ const formatProposalNumber = (id: number) => {
           <div class="d-flex align-center justify-space-between flex-wrap gap-4">
             <div class="d-flex align-center gap-3">
               <span class="text-body-1 font-weight-medium">Current Status:</span>
-              <VChip :color="getStatusColor(proposal.status_label)" size="large"
-                class="text-uppercase font-weight-bold">
+              <VChip
+                :color="getStatusColor(proposal.status_label)"
+                size="large"
+                class="text-uppercase font-weight-bold"
+              >
                 {{ proposal.status_label }}
               </VChip>
-              <VChip v-if="proposal.is_convert" color="success" variant="outlined" size="small">
-                <VIcon start icon="tabler-check" />
+              <VChip
+                v-if="proposal.is_convert"
+                color="success"
+                variant="outlined"
+                size="small"
+              >
+                <VIcon
+                  start
+                  icon="tabler-check"
+                />
                 Converted to Invoice
               </VChip>
             </div>
 
             <div class="d-flex gap-2 flex-wrap">
               <!-- Send: Draft -> Sent -->
-              <VBtn v-if="canSend" color="info" variant="tonal" prepend-icon="tabler-send" :loading="statusLoading"
-                @click="updateStatus(1, 'Sent')">
+              <VBtn
+                v-if="canSend"
+                color="info"
+                variant="tonal"
+                prepend-icon="tabler-send"
+                :loading="statusLoading"
+                @click="updateStatus(1, 'Sent')"
+              >
                 Mark as Sent
               </VBtn>
 
               <!-- Accept: Sent -> Accepted -->
-              <VBtn v-if="canAccept" color="success" prepend-icon="tabler-check" :loading="statusLoading"
-                @click="updateStatus(2, 'Accepted')">
+              <VBtn
+                v-if="canAccept"
+                color="success"
+                prepend-icon="tabler-check"
+                :loading="statusLoading"
+                @click="updateStatus(2, 'Accepted')"
+              >
                 Accept
               </VBtn>
 
               <!-- Decline: Sent -> Declined -->
-              <VBtn v-if="canDecline" color="error" variant="tonal" prepend-icon="tabler-x" :loading="statusLoading"
-                @click="updateStatus(3, 'Declined')">
+              <VBtn
+                v-if="canDecline"
+                color="error"
+                variant="tonal"
+                prepend-icon="tabler-x"
+                :loading="statusLoading"
+                @click="updateStatus(3, 'Declined')"
+              >
                 Decline
               </VBtn>
 
               <!-- Reopen: Declined -> Draft -->
-              <VBtn v-if="canReopen" color="secondary" variant="tonal" prepend-icon="tabler-rotate"
-                :loading="statusLoading" @click="updateStatus(0, 'Draft')">
+              <VBtn
+                v-if="canReopen"
+                color="secondary"
+                variant="tonal"
+                prepend-icon="tabler-rotate"
+                :loading="statusLoading"
+                @click="updateStatus(0, 'Draft')"
+              >
                 Re-open as Draft
               </VBtn>
 
               <!-- Convert to Invoice: Accepted & Not Converted -->
-              <VBtn v-if="canConvert" color="primary" prepend-icon="tabler-file-invoice" @click="convertDialog = true">
+              <VBtn
+                v-if="canConvert"
+                color="primary"
+                prepend-icon="tabler-file-invoice"
+                @click="convertDialog = true"
+              >
                 Convert to Invoice
               </VBtn>
 
               <!-- View Converted Invoice -->
-              <VBtn v-if="proposal.is_convert && proposal.converted_invoice_id" color="primary" variant="tonal"
-                prepend-icon="tabler-file-invoice" :to="`/invoices/${proposal.converted_invoice_id}`">
+              <VBtn
+                v-if="proposal.is_convert && proposal.converted_invoice_id"
+                color="primary"
+                variant="tonal"
+                prepend-icon="tabler-file-invoice"
+                :to="`/invoices/${proposal.converted_invoice_id}`"
+              >
                 View Invoice
               </VBtn>
             </div>
@@ -294,14 +363,20 @@ const formatProposalNumber = (id: number) => {
 
       <!-- Customer & Summary Cards -->
       <VRow>
-        <VCol cols="12" md="4">
+        <VCol
+          cols="12"
+          md="4"
+        >
           <VCard class="h-100">
             <VCardText>
               <h6 class="text-h6 mb-4">
                 Customer Details
               </h6>
               <div class="d-flex align-center gap-3 mb-4">
-                <VAvatar color="primary" variant="tonal">
+                <VAvatar
+                  color="primary"
+                  variant="tonal"
+                >
                   <span class="font-weight-bold">{{ proposal.customer?.name?.charAt(0) || '?' }}</span>
                 </VAvatar>
                 <div>
@@ -315,11 +390,17 @@ const formatProposalNumber = (id: number) => {
           </VCard>
         </VCol>
 
-        <VCol cols="12" md="8">
+        <VCol
+          cols="12"
+          md="8"
+        >
           <VCard class="h-100">
             <VCardText>
               <VRow>
-                <VCol cols="6" sm="3">
+                <VCol
+                  cols="6"
+                  sm="3"
+                >
                   <div class="text-caption text-medium-emphasis">
                     Issue Date
                   </div>
@@ -327,7 +408,10 @@ const formatProposalNumber = (id: number) => {
                     {{ proposal.issue_date || 'N/A' }}
                   </div>
                 </VCol>
-                <VCol cols="6" sm="3">
+                <VCol
+                  cols="6"
+                  sm="3"
+                >
                   <div class="text-caption text-medium-emphasis">
                     Valid Until
                   </div>
@@ -335,7 +419,10 @@ const formatProposalNumber = (id: number) => {
                     {{ proposal.due_date || 'N/A' }}
                   </div>
                 </VCol>
-                <VCol cols="6" sm="3">
+                <VCol
+                  cols="6"
+                  sm="3"
+                >
                   <div class="text-caption text-medium-emphasis">
                     Category
                   </div>
@@ -343,7 +430,10 @@ const formatProposalNumber = (id: number) => {
                     {{ proposal.category?.name || 'N/A' }}
                   </div>
                 </VCol>
-                <VCol cols="6" sm="3">
+                <VCol
+                  cols="6"
+                  sm="3"
+                >
                   <div class="text-caption text-medium-emphasis">
                     Grand Total
                   </div>
@@ -360,13 +450,20 @@ const formatProposalNumber = (id: number) => {
       <!-- Products Table -->
       <VCard class="mt-6">
         <VCardTitle>Products & Services Details</VCardTitle>
-        <VDataTable :headers="headers as any" :items="proposal.products || []" :items-per-page="-1" hide-default-footer
-          class="elevation-0 border-t">
+        <VDataTable
+          :headers="headers as any"
+          :items="proposal.products || []"
+          :items-per-page="-1"
+          hide-default-footer
+          class="elevation-0 border-t"
+        >
           <template #item.description="{ item }">
             <div>
               <span class="font-weight-medium">{{ item.product?.name || item.description || 'N/A' }}</span>
-              <div v-if="item.description && item.product?.name && item.description !== item.product.name"
-                class="text-body-2 text-medium-emphasis">
+              <div
+                v-if="item.description && item.product?.name && item.description !== item.product.name"
+                class="text-body-2 text-medium-emphasis"
+              >
                 {{ item.description }}
               </div>
             </div>
@@ -407,7 +504,10 @@ const formatProposalNumber = (id: number) => {
       </VCard>
 
       <!-- Notes -->
-      <VCard v-if="proposal.notes" class="mt-6">
+      <VCard
+        v-if="proposal.notes"
+        class="mt-6"
+      >
         <VCardTitle>Notes / Terms</VCardTitle>
         <VCardText class="text-body-1">
           {{ proposal.notes }}
@@ -418,17 +518,28 @@ const formatProposalNumber = (id: number) => {
     <!-- Error State -->
     <VRow v-else>
       <VCol cols="12">
-        <VAlert color="error" variant="tonal" icon="tabler-alert-circle">
+        <VAlert
+          color="error"
+          variant="tonal"
+          icon="tabler-alert-circle"
+        >
           Proposal not found.
         </VAlert>
       </VCol>
     </VRow>
 
     <!-- Convert to Invoice Dialog -->
-    <VDialog v-model="convertDialog" max-width="500">
+    <VDialog
+      v-model="convertDialog"
+      max-width="500"
+    >
       <VCard>
         <VCardTitle class="text-h5 pa-6">
-          <VIcon start icon="tabler-file-invoice" color="primary" />
+          <VIcon
+            start
+            icon="tabler-file-invoice"
+            color="primary"
+          />
           Convert to Invoice
         </VCardTitle>
         <VCardText>
@@ -440,16 +551,29 @@ const formatProposalNumber = (id: number) => {
             <li>Same customer and category</li>
             <li>Reference number linked to this proposal</li>
           </ul>
-          <VAlert color="info" variant="tonal" icon="tabler-info-circle" density="compact">
+          <VAlert
+            color="info"
+            variant="tonal"
+            icon="tabler-info-circle"
+            density="compact"
+          >
             The proposal will be marked as converted and can no longer be edited.
           </VAlert>
         </VCardText>
         <VCardActions class="pa-6 pt-0">
           <VSpacer />
-          <VBtn color="secondary" variant="tonal" @click="convertDialog = false">
+          <VBtn
+            color="secondary"
+            variant="tonal"
+            @click="convertDialog = false"
+          >
             Cancel
           </VBtn>
-          <VBtn color="primary" :loading="convertLoading" @click="convertToInvoice">
+          <VBtn
+            color="primary"
+            :loading="convertLoading"
+            @click="convertToInvoice"
+          >
             Convert Now
           </VBtn>
         </VCardActions>
@@ -457,7 +581,11 @@ const formatProposalNumber = (id: number) => {
     </VDialog>
 
     <!-- Snackbar -->
-    <VSnackbar v-model="snackbar" :color="snackbarColor" :timeout="3000">
+    <VSnackbar
+      v-model="snackbar"
+      :color="snackbarColor"
+      :timeout="3000"
+    >
       {{ snackbarText }}
     </VSnackbar>
   </div>

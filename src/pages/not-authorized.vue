@@ -10,7 +10,11 @@ definePage({
 <template>
   <div class="misc-wrapper">
     <div class="misc-avatar w-100 text-center">
-      <VIcon icon="tabler-lock" size="120" color="warning" />
+      <VIcon
+        icon="tabler-lock"
+        size="120"
+        color="warning"
+      />
     </div>
     <div class="misc-content text-center">
       <h4 class="text-h4 mb-2">

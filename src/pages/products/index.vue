@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { $api } from '@/utils/api'
 import { useApi } from '@/composables/useApi'
+import { useSnackbar } from '@/composables/useSnackbar'
 import { useModulePermission } from '@/plugins/casl/index'
 import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
 
@@ -11,8 +11,8 @@ definePage({
   },
 })
 
-
 const { canManage } = useModulePermission()
+const { showSnackbar } = useSnackbar()
 interface Product {
   id: number
   name: string
@@ -44,7 +44,7 @@ const headers = [
   { title: 'Type', key: 'type', sortable: true },
   { title: 'Sale Price', key: 'sale_price', sortable: true },
   { title: 'Purchase Price', key: 'purchase_price', sortable: true },
-  { title: 'Category', key: 'category', sortable: false },
+  { title: 'Category', key: 'category.name', sortable: false },
   { title: 'Actions', key: 'actions', sortable: false },
 ]
 
@@ -100,9 +100,13 @@ const confirmDelete = async (confirmed: boolean) => {
   if (confirmed && productToDelete.value) {
     try {
       const { error } = await useApi(`/products/${productToDelete.value}`).delete().json()
-      if (error.value) throw new Error('Failed to delete item')
+      if (error.value)
+        throw new Error('Failed to delete item')
+
+      showSnackbar('Item deleted successfully')
       fetchProducts()
-    } catch (err) {
+    }
+    catch (err) {
       console.error('Delete item error:', err)
     }
   }
@@ -129,7 +133,7 @@ const getTypeColor = (type: string) => {
         <VBtn color="secondary" variant="tonal" prepend-icon="tabler-file-import">
           Import
         </VBtn>
-        <VBtn color="primary" prepend-icon="tabler-plus" to="/products/create" :disabled="!canManage('product')">
+        <VBtn color="primary" prepend-icon="tabler-plus" to="/products/create" :disabled="!canManage('products')">
           Add Item
         </VBtn>
       </div>
@@ -174,7 +178,7 @@ const getTypeColor = (type: string) => {
         </template>
 
         <template #item.category="{ item }">
-          {{ item.category?.name || '-' }}
+          <span>{{ item.category && item.category.name ? item.category.name : '-' }}</span>
         </template>
 
         <template #item.sale_price="{ item }">
@@ -190,14 +194,14 @@ const getTypeColor = (type: string) => {
         <template #item.actions="{ item }">
           <VBtn icon="tabler-eye" variant="text" size="small" color="info" :to="`/products/${item.id}`" />
           <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/products/${item.id}/edit`"
-            :disabled="!canManage('product')" />
-          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="handleDelete(item.id)"
-            :disabled="!canManage('product')" />
+            :disabled="!canManage('products')" />
+          <VBtn icon="tabler-trash" variant="text" size="small" color="error" :disabled="!canManage('products')"
+            @click="handleDelete(item.id)" />
         </template>
       </VDataTable>
     </VCard>
 
-    <ConfirmDialog v-model:isDialogVisible="isDeleteDialogVisible"
+    <ConfirmDialog v-model:is-dialog-visible="isDeleteDialogVisible"
       confirmation-question="Are you sure you want to delete this item?" @confirm="confirmDelete" />
   </div>
 </template>

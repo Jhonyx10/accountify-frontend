@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
+import MessageDialog from '@/components/dialogs/MessageDialog.vue'
 
 definePage({
     meta: {
@@ -18,6 +19,14 @@ const startDate = ref(new Date(new Date().getFullYear(), new Date().getMonth(), 
 const endDate = ref(new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).toISOString().substring(0, 10))
 
 const balances = ref<VendorBalanceItem[]>([])
+
+const isMessageDialogVisible = ref(false)
+const messageContent = ref('')
+
+const showMessage = (message: string) => {
+    messageContent.value = message
+    isMessageDialogVisible.value = true
+}
 
 const headers = [
     { title: 'Vendor', key: 'vendorName', sortable: true },
@@ -50,7 +59,7 @@ const printReport = () => {
 }
 
 const exportExcel = () => {
-    alert("Exporting to Excel (Mock)")
+    showMessage("Exporting to Excel (Mock)")
 }
 
 const formatCurrency = (value: number) => {
@@ -80,7 +89,8 @@ const totalBalance = computed(() => filteredBalances.value.reduce((sum, item) =>
                 </p>
             </div>
             <div>
-                <VBtn color="secondary" prepend-icon="tabler-download" @click="exportExcel" variant="tonal" class="mr-2">
+                <VBtn color="secondary" prepend-icon="tabler-download" @click="exportExcel" variant="tonal"
+                    class="mr-2">
                     Export
                 </VBtn>
                 <VBtn color="primary" prepend-icon="tabler-printer" @click="printReport" variant="tonal">
@@ -93,7 +103,8 @@ const totalBalance = computed(() => filteredBalances.value.reduce((sum, item) =>
             <VCardText>
                 <VRow align="center">
                     <VCol cols="12" md="4">
-                        <VTextField v-model="searchVendor" label="Search Vendor" variant="outlined" hide-details clearable prepend-inner-icon="tabler-search" />
+                        <VTextField v-model="searchVendor" label="Search Vendor" variant="outlined" hide-details
+                            clearable prepend-inner-icon="tabler-search" />
                     </VCol>
                     <VCol cols="12" md="3">
                         <AppDateTimePicker v-model="startDate" label="Start Date" variant="outlined" hide-details />
@@ -134,10 +145,12 @@ const totalBalance = computed(() => filteredBalances.value.reduce((sum, item) =>
         </div>
 
         <!-- Data Table -->
-        <VCard flat class="border" :class="{'d-print-border-none': false}" v-if="!loading">
-            <VDataTable :headers="headers" :items="filteredBalances" hover items-per-page="-1" hide-default-footer class="qbo-table position-relative">
+        <VCard flat class="border" :class="{ 'd-print-border-none': false }" v-if="!loading">
+            <VDataTable :headers="headers" :items="filteredBalances" hover items-per-page="-1" hide-default-footer
+                class="qbo-table position-relative">
                 <template #item.balance="{ item }">
-                    <span :class="{'text-medium-emphasis': item.balance === 0, 'font-weight-bold text-error': item.balance > 0}">
+                    <span
+                        :class="{ 'text-medium-emphasis': item.balance === 0, 'font-weight-bold text-error': item.balance > 0 }">
                         {{ formatCurrency(item.balance) }}
                     </span>
                 </template>
@@ -145,11 +158,14 @@ const totalBalance = computed(() => filteredBalances.value.reduce((sum, item) =>
                 <template #body.append v-if="filteredBalances.length > 0">
                     <tr class="bg-error-lighten-4 font-weight-bold">
                         <td class="text-h6 pt-4 pb-4 px-6 text-uppercase">Total</td>
-                        <td class="text-right border-double-bottom pt-4 pb-4 px-4 text-error text-h6">{{ formatCurrency(totalBalance) }}</td>
+                        <td class="text-right border-double-bottom pt-4 pb-4 px-4 text-error text-h6">{{
+                            formatCurrency(totalBalance) }}</td>
                     </tr>
                 </template>
             </VDataTable>
         </VCard>
+
+        <MessageDialog v-model:isDialogVisible="isMessageDialogVisible" :message="messageContent" />
     </div>
 </template>
 
@@ -162,17 +178,22 @@ const totalBalance = computed(() => filteredBalances.value.reduce((sum, item) =>
     .d-print-none {
         display: none !important;
     }
+
     .print-area {
         position: absolute;
         left: 0;
         top: 0;
         width: 100%;
-        background-color: white; /* Ensure white background on print */
+        background-color: white;
+        /* Ensure white background on print */
     }
+
     body * {
         visibility: hidden;
     }
-    .print-area, .print-area * {
+
+    .print-area,
+    .print-area * {
         visibility: visible;
     }
 }

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
 import { $api } from '@/utils/api'
 import { useApi } from '@/composables/useApi'
 import { useModulePermission } from '@/plugins/casl/index'
@@ -10,7 +10,6 @@ definePage({
     title: 'Units',
   },
 })
-
 
 const { canManage } = useModulePermission()
 interface Unit {
@@ -34,6 +33,7 @@ const formData = ref({
   id: 0,
   name: '',
 })
+
 const isDeleteDialogVisible = ref(false)
 const unitToDelete = ref<Unit | null>(null)
 
@@ -45,15 +45,18 @@ const headers = [
 const fetchUnits = async () => {
   try {
     loading.value = true
+
     const { data } = await useApi(`/product-units?page=${page.value}&per_page=${itemsPerPage.value}&search=${search.value}`).get().json()
 
     if (data.value) {
       units.value = data.value.data || []
       totalItems.value = data.value.meta?.total || 0
     }
-  } catch (err) {
+  }
+  catch (err) {
     console.error('Error fetching units:', err)
-  } finally {
+  }
+  finally {
     loading.value = false
   }
 }
@@ -84,20 +87,23 @@ const editUnit = (item: Unit) => {
 
 const saveUnit = async () => {
   const { valid } = await formRef.value.validate()
-  if (!valid) return
+  if (!valid)
+    return
 
   try {
     saving.value = true
-    if (isEditing.value) {
+    if (isEditing.value)
       await useApi(`/product-units/${formData.value.id}`).put(formData.value)
-    } else {
+    else
       await useApi('/product-units').post(formData.value)
-    }
+
     isDialogVisible.value = false
     fetchUnits()
-  } catch (err) {
+  }
+  catch (err) {
     console.error('Error saving unit:', err)
-  } finally {
+  }
+  finally {
     saving.value = false
   }
 }
@@ -112,7 +118,8 @@ const confirmDelete = async (confirmed: boolean) => {
     try {
       await $api(`/product-units/${unitToDelete.value.id}`, { method: 'DELETE' })
       fetchUnits()
-    } catch (err) {
+    }
+    catch (err) {
       console.error('Error deleting unit:', err)
     }
   }
@@ -130,7 +137,12 @@ const confirmDelete = async (confirmed: boolean) => {
           Manage measurement units for your products and services.
         </p>
       </div>
-      <VBtn color="primary" prepend-icon="tabler-plus" @click="openCreateDialog" :disabled="!canManage('units')">
+      <VBtn
+        color="primary"
+        prepend-icon="tabler-plus"
+        :disabled="!canManage('units')"
+        @click="openCreateDialog"
+      >
         Add Unit
       </VBtn>
     </div>
@@ -138,18 +150,42 @@ const confirmDelete = async (confirmed: boolean) => {
     <VCard>
       <VCardText class="d-flex align-center justify-end">
         <div style="width: 300px;">
-          <VTextField v-model="search" label="Search" variant="outlined" hide-details prepend-inner-icon="tabler-search"
-            density="compact" clearable @keyup.enter="handleSearch" @click:clear="handleSearch" />
+          <VTextField
+            v-model="search"
+            label="Search"
+            variant="outlined"
+            hide-details
+            prepend-inner-icon="tabler-search"
+            density="compact"
+            clearable
+            @keyup.enter="handleSearch"
+            @click:clear="handleSearch"
+          />
         </div>
       </VCardText>
 
-      <VDataTableServer v-model:items-per-page="itemsPerPage" v-model:page="page" :headers="headers" :items="units"
-        :items-length="totalItems" :loading="loading" hover @update:options="fetchUnits">
+      <VDataTableServer
+        v-model:items-per-page="itemsPerPage"
+        v-model:page="page"
+        :headers="headers"
+        :items="units"
+        :items-length="totalItems"
+        :loading="loading"
+        hover
+        @update:options="fetchUnits"
+      >
         <template #item.actions="{ item }">
-          <IconBtn @click="editUnit(item)" :disabled="!canManage('units')">
+          <IconBtn
+            :disabled="!canManage('units')"
+            @click="editUnit(item)"
+          >
             <VIcon icon="tabler-edit" />
           </IconBtn>
-          <IconBtn color="error" @click="deleteUnit(item)" :disabled="!canManage('units')">
+          <IconBtn
+            color="error"
+            :disabled="!canManage('units')"
+            @click="deleteUnit(item)"
+          >
             <VIcon icon="tabler-trash" />
           </IconBtn>
         </template>
@@ -157,30 +193,53 @@ const confirmDelete = async (confirmed: boolean) => {
     </VCard>
 
     <!-- Create/Edit Dialog -->
-    <VDialog v-model="isDialogVisible" max-width="500">
+    <VDialog
+      v-model="isDialogVisible"
+      max-width="500"
+    >
       <VCard :title="isEditing ? 'Edit Unit' : 'Add Unit'">
         <VCardText>
-          <VForm ref="formRef" @submit.prevent="saveUnit">
+          <VForm
+            ref="formRef"
+            @submit.prevent="saveUnit"
+          >
             <VRow>
               <VCol cols="12">
-                <VTextField v-model="formData.name" label="Name" :rules="[v => !!v || 'Name is required']" required />
+                <VTextField
+                  v-model="formData.name"
+                  label="Name"
+                  :rules="[v => !!v || 'Name is required']"
+                  required
+                />
               </VCol>
             </VRow>
           </VForm>
         </VCardText>
         <VCardActions>
           <VSpacer />
-          <VBtn color="secondary" variant="text" @click="isDialogVisible = false">
+          <VBtn
+            color="secondary"
+            variant="text"
+            @click="isDialogVisible = false"
+          >
             Cancel
           </VBtn>
-          <VBtn color="primary" variant="elevated" :loading="saving" @click="saveUnit">
+          <VBtn
+            color="primary"
+            variant="elevated"
+            :loading="saving"
+            @click="saveUnit"
+          >
             Save
           </VBtn>
         </VCardActions>
       </VCard>
     </VDialog>
 
-    <ConfirmDialog v-model:isDialogVisible="isDeleteDialogVisible"
-      :confirmation-question="`Are you sure you want to delete ${unitToDelete?.name}?`" @confirm="confirmDelete" />
+    <ConfirmDialog
+      v-model:is-dialog-visible="isDeleteDialogVisible"
+      :confirmation-question="`Are you sure you want to delete ${unitToDelete?.name}?`"
+      @confirm="confirmDelete"
+    />
   </div>
 </template>

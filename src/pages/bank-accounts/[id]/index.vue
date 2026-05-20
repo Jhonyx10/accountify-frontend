@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { $api } from '@/utils/api'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { $api } from '@/utils/api'
 import { useModulePermission } from '@/plugins/casl/index'
 
 definePage({
@@ -10,7 +10,6 @@ definePage({
     title: 'Account Details',
   },
 })
-
 
 const { canManage } = useModulePermission('bank accounts')
 const route = useRoute()
@@ -45,17 +44,20 @@ const transactions = ref<any[]>([])
 const fetchAccountDetails = async () => {
   try {
     loading.value = true
+
     const response: any = await $api(`/bank-accounts/${route.params.id}`)
+
     account.value = response.data || response
 
     // Load journal items as transaction history via chart account
     if (account.value?.chart_account_id) {
       const jeResponse: any = await $api('/journal-items', {
-        params: { account: account.value.chart_account_id, per_page: 10 }
+        params: { account: account.value.chart_account_id, per_page: 10 },
       }).catch(() => null)
 
       if (jeResponse) {
         const items = jeResponse.data || jeResponse
+
         transactions.value = items.map((item: any) => ({
           id: item.id,
           date: item.created_at || '',
@@ -87,6 +89,7 @@ const transactionHeaders = [
 ]
 
 const totalBalance = computed(() => account.value?.current_balance ?? 0)
+
 const getStatusColor = (status: string) => {
   return status === 'Active' ? 'success' : 'warning'
 }
@@ -183,7 +186,10 @@ const getStatusColor = (status: string) => {
                 <div class="text-caption text-medium-emphasis text-uppercase font-weight-medium mb-1">
                   Available Balance
                 </div>
-                <div class="text-h3 font-weight-bold" :class="totalBalance >= 0 ? 'text-success' : 'text-error'">
+                <div
+                  class="text-h3 font-weight-bold"
+                  :class="totalBalance >= 0 ? 'text-success' : 'text-error'"
+                >
                   ₱{{ Number(account.current_balance).toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
                 </div>
               </div>

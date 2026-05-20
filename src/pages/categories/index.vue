@@ -3,13 +3,15 @@ import { onMounted, ref } from 'vue'
 import { $api } from '@/utils/api'
 import { useModulePermission } from '@/plugins/casl/index'
 import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
+import { useSnackbar } from '@/composables/useSnackbar'
+
+const { showSnackbar } = useSnackbar()
 
 definePage({
   meta: {
     title: 'Categories',
   },
 })
-
 
 const { canManage } = useModulePermission()
 interface Category {
@@ -27,9 +29,8 @@ const fetchCategories = async () => {
   loading.value = true
   try {
     const response = await $api('/categories')
-    if (response.success) {
+    if (response.success)
       categories.value = response.data
-    }
   }
   catch (error) {
     console.error('Error fetching categories:', error)
@@ -49,6 +50,7 @@ const headers = [
   { title: 'Color', key: 'color', sortable: false },
   { title: 'Actions', key: 'actions', sortable: false, align: 'center' as const },
 ]
+
 const page = ref(1)
 const itemsPerPage = ref(10)
 const totalItems = ref(0)
@@ -85,20 +87,27 @@ const editCategory = (item: Category) => {
 
 const saveCategory = async () => {
   const { valid } = await formRef.value.validate()
-  if (!valid) return
+  if (!valid)
+    return
 
   try {
     saving.value = true
     if (isEditing.value) {
-      await useApi(`/product-categories/${formData.value.id}`).put(formData.value)
-    } else {
-      await useApi('/product-categories').post(formData.value)
+      await $api(`/product-categories/${formData.value.id}`, { method: 'PUT', body: formData.value })
+      showSnackbar('Category updated successfully!')
     }
+    else {
+      await $api('/product-categories', { method: 'POST', body: formData.value })
+      showSnackbar('Category created successfully!')
+    }
+
     isDialogVisible.value = false
     fetchCategories()
-  } catch (err) {
+  }
+  catch (err) {
     console.error('Error saving category:', err)
-  } finally {
+  }
+  finally {
     saving.value = false
   }
 }
@@ -112,8 +121,11 @@ const confirmDelete = async (confirmed: boolean) => {
   if (confirmed && categoryToDelete.value) {
     try {
       await $api(`/product-categories/${categoryToDelete.value.id}`, { method: 'DELETE' })
+      showSnackbar('Category deleted successfully!')
       fetchCategories()
-    } catch (err) {
+
+    }
+    catch (err) {
       console.error('Error deleting category:', err)
     }
   }
@@ -128,7 +140,6 @@ const resolveTypeColor = (type: string) => {
     default: return 'secondary'
   }
 }
-
 </script>
 
 <template>
@@ -142,7 +153,7 @@ const resolveTypeColor = (type: string) => {
           Classify your income, expenses, and products.
         </p>
       </div>
-      <VBtn color="primary" prepend-icon="tabler-plus" @click="openCreateDialog" :disabled="!canManage('category')">
+      <VBtn color="primary" prepend-icon="tabler-plus" :disabled="!canManage('categories')" @click="openCreateDialog">
         Add Category
       </VBtn>
     </div>
@@ -164,15 +175,15 @@ const resolveTypeColor = (type: string) => {
         <template #item.color="{ item }">
           <div class="d-flex align-center gap-2">
             <span
-              :style="{ backgroundColor: item.color, width: '16px', height: '16px', borderRadius: '50%', display: 'inline-block' }"></span>
+              :style="{ backgroundColor: item.color, width: '16px', height: '16px', borderRadius: '50%', display: 'inline-block' }" />
             {{ item.color }}
           </div>
         </template>
         <template #item.actions="{ item }">
-          <IconBtn @click="editCategory(item)" :disabled="!canManage('category')">
+          <IconBtn :disabled="!canManage('categories')" @click="editCategory(item)">
             <VIcon icon="tabler-edit" />
           </IconBtn>
-          <IconBtn color="error" @click="deleteCategory(item)" :disabled="!canManage('category')">
+          <IconBtn color="error" :disabled="!canManage('categories')" @click="deleteCategory(item)">
             <VIcon icon="tabler-trash" />
           </IconBtn>
         </template>
@@ -211,7 +222,7 @@ const resolveTypeColor = (type: string) => {
       </VCard>
     </VDialog>
 
-    <ConfirmDialog v-model:isDialogVisible="isDeleteDialogVisible"
+    <ConfirmDialog v-model:is-dialog-visible="isDeleteDialogVisible"
       :confirmation-question="`Are you sure you want to delete ${categoryToDelete?.name}?`" @confirm="confirmDelete" />
   </div>
 </template>

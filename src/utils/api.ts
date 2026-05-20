@@ -6,20 +6,23 @@ export const $api = ofetch.create({
     // Need to use localStorage as fallback because the token is stored there
     const cookieToken = useCookie('accessToken').value
     const accessToken = cookieToken || (typeof localStorage !== 'undefined' ? localStorage.getItem('accessToken') : null)
-    
+
     if (accessToken) {
       options.headers = options.headers || {}
       if (options.headers instanceof Headers) {
         options.headers.append('Authorization', `Bearer ${accessToken}`)
         options.headers.append('Accept', 'application/json')
-      } else {
+      }
+      else {
         options.headers['Authorization'] = `Bearer ${accessToken}`
         options.headers['Accept'] = 'application/json'
       }
-    } else {
+    }
+    else {
       if (options.headers instanceof Headers) {
         options.headers.append('Accept', 'application/json')
-      } else {
+      }
+      else {
         options.headers = options.headers || {}
         options.headers['Accept'] = 'application/json'
       }

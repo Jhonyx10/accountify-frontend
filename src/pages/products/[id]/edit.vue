@@ -1,7 +1,9 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import MessageDialog from '@/components/dialogs/MessageDialog.vue'
 import CustomFieldsForm from '@/components/CustomFieldsForm.vue'
+import { useSnackbar } from '@/composables/useSnackbar'
 
 definePage({
   meta: {
@@ -12,6 +14,7 @@ definePage({
 
 const router = useRouter()
 const route = useRoute()
+const { showSnackbar } = useSnackbar()
 
 const form = ref({
   name: '',
@@ -30,6 +33,14 @@ const loadingForm = ref(true)
 const loadingSubmit = ref(false)
 const formRef = ref()
 
+const isMessageDialogVisible = ref(false)
+const messageContent = ref('')
+
+const showMessage = (message: string) => {
+  messageContent.value = message
+  isMessageDialogVisible.value = true
+}
+
 const rules = {
   required: (value: any) => !!value || 'Required.',
   positiveNumber: (value: number) => value >= 0 || 'Must be 0 or greater.',
@@ -37,41 +48,55 @@ const rules = {
 
 const itemTypes = [
   { title: 'Product', value: 'product' },
-  { title: 'Service', value: 'service' }
+  { title: 'Service', value: 'service' },
 ]
-const categories = ref<{ title: string, value: number }[]>([])
-const units = ref<{ title: string, value: number }[]>([])
-const taxes = ref<{ title: string, value: number }[]>([])
+
+const categories = ref<{ title: string; value: number }[]>([])
+const units = ref<{ title: string; value: number }[]>([])
+const taxes = ref<{ title: string; value: number }[]>([])
 
 const fetchProductData = async () => {
   try {
     loadingForm.value = true
+
     const productId = route.params.id
 
     const [productRes, catRes, unitRes, taxRes] = await Promise.all([
       useApi(`/products/${productId}`).get().json(),
       useApi('/product-categories?per_page=100').get().json(),
       useApi('/product-units?per_page=100').get().json(),
-      useApi('/taxes?per_page=100').get().json()
+      useApi('/taxes?per_page=100').get().json(),
     ])
 
-    // Mock data population
-    form.value = {
-      name: 'Server Hosting (Year)',
-      sku: 'SRV-HST-01',
-      type: 'Service',
-      sale_price: 1200.00,
-      purchase_price: null,
-      tax_rate: 5,
-      category: 'Hosting',
-      unit: 'Year',
-      description: 'Annual dedicated server hosting with 99.9% uptime SLA.',
-      custom_fields: {},
+    if (catRes.data.value?.data)
+      categories.value = catRes.data.value.data.map((c: any) => ({ title: c.name, value: c.id }))
+
+    if (unitRes.data.value?.data)
+      units.value = unitRes.data.value.data.map((u: any) => ({ title: u.name, value: u.id }))
+
+    if (taxRes.data.value?.data)
+      taxes.value = taxRes.data.value.data.map((t: any) => ({ title: `${t.name} (${t.rate}%)`, value: t.id }))
+
+    if (productRes.data.value?.data) {
+      const p = productRes.data.value.data
+
+      form.value = {
+        name: p.name || '',
+        sku: p.sku || '',
+        type: p.type || 'product',
+        sale_price: Number(p.sale_price) || 0,
+        purchase_price: p.purchase_price ? Number(p.purchase_price) : null,
+        tax_id: p.tax_id || null,
+        category_id: p.category_id || null,
+        unit_id: p.unit_id || null,
+        description: p.description || '',
+        custom_fields: p.custom_fields || {},
+      }
     }
   }
-  catch (error) {
+  catch (error: any) {
     console.error('Error fetching component data:', error)
-    alert(error)
+    showMessage(error?.message || 'Failed to fetch product data')
   }
   finally {
     loadingForm.value = false
@@ -86,9 +111,8 @@ const submitForm = async () => {
     try {
       const payload = { ...form.value }
 
-      if (payload.type === 'service') {
+      if (payload.type === 'service')
         payload.purchase_price = 0
-      }
 
       const { data, error } = await useApi(`/products/${route.params.id}`).put(payload).json()
 
@@ -98,11 +122,12 @@ const submitForm = async () => {
         throw new Error(firstErrorMsg)
       }
 
+      showSnackbar('Item updated successfully')
       router.push(`/products/${route.params.id}`)
     }
-    catch (error) {
+    catch (error: any) {
       console.error('Error updating item:', error)
-      alert(error)
+      showMessage(error?.message || 'Failed to update item')
     }
     finally {
       loadingSubmit.value = false
@@ -127,89 +152,41 @@ onMounted(() => {
           Modify catalogue and pricing information
         </p>
       </div>
-      <VBtn
-        color="secondary"
-        variant="tonal"
-        prepend-icon="tabler-arrow-left"
-        to="/products"
-      >
+      <VBtn color="secondary" variant="tonal" prepend-icon="tabler-arrow-left" to="/products">
         Back
       </VBtn>
     </div>
 
     <!-- Skeleton -->
     <VRow v-if="loadingForm">
-      <VCol
-        cols="12"
-        class="text-center"
-      >
-        <VProgressCircular
-          indeterminate
-          color="primary"
-        />
+      <VCol cols="12" class="text-center">
+        <VProgressCircular indeterminate color="primary" />
       </VCol>
     </VRow>
 
     <!-- Form -->
-    <VForm
-      v-else
-      ref="formRef"
-      @submit.prevent="submitForm"
-    >
+    <VForm v-else ref="formRef" @submit.prevent="submitForm">
       <VRow>
-        <VCol
-          cols="12"
-          md="8"
-        >
-          <VCard
-            title="General Information"
-            class="mb-6"
-          >
+        <VCol cols="12" md="8">
+          <VCard title="General Information" class="mb-6">
             <VCardText>
               <VRow>
                 <VCol cols="12">
-                  <VTextField
-                    v-model="form.name"
-                    label="Name"
-                    :rules="[rules.required]"
-                    required
-                  />
+                  <VTextField v-model="form.name" label="Name" :rules="[rules.required]" required />
                 </VCol>
 
-                <VCol
-                  cols="12"
-                  sm="6"
-                >
-                  <VTextField
-                    v-model="form.sku"
-                    label="SKU (Stock Keeping Unit)"
-                    :rules="[rules.required]"
-                    required
-                  />
+                <VCol cols="12" sm="6">
+                  <VTextField v-model="form.sku" label="SKU (Stock Keeping Unit)" :rules="[rules.required]" required />
                 </VCol>
 
-                <VCol
-                  cols="12"
-                  sm="6"
-                >
-                  <VSelect
-                    v-model="form.type"
-                    :items="itemTypes"
-                    item-title="title"
-                    item-value="value"
-                    label="Item Type"
-                    :rules="[rules.required]"
-                    required
-                  />
+                <VCol cols="12" sm="6">
+                  <VSelect v-model="form.type" :items="itemTypes" item-title="title" item-value="value"
+                    label="Item Type" :rules="[rules.required]" required />
                 </VCol>
 
                 <VCol cols="12">
-                  <VTextarea
-                    v-model="form.description"
-                    label="Description"
-                    rows="4"
-                    placeholder="Provide a detailed description of the item..."
-                  />
+                  <VTextarea v-model="form.description" label="Description" rows="4"
+                    placeholder="Provide a detailed description of the item..." />
                 </VCol>
               </VRow>
             </VCardText>
@@ -218,114 +195,50 @@ onMounted(() => {
           <VCard title="Pricing & Tax">
             <VCardText>
               <VRow>
-                <VCol
-                  cols="12"
-                  sm="6"
-                >
-                  <VTextField
-                    v-model.number="form.sale_price"
-                    label="Sale Price"
-                    type="number"
-                    prefix="₱"
-                    min="0"
-                    step="0.01"
-                    :rules="[rules.required, rules.positiveNumber]"
-                    required
-                  />
+                <VCol cols="12" sm="6">
+                  <VTextField v-model.number="form.sale_price" label="Sale Price" type="number" prefix="₱" min="0"
+                    step="0.01" :rules="[rules.required, rules.positiveNumber]" required />
                 </VCol>
 
-                <VCol
-                  cols="12"
-                  sm="6"
-                >
-                  <VTextField
-                    v-model.number="form.purchase_price"
-                    label="Purchase Price (Cost)"
-                    type="number"
-                    prefix="₱"
-                    min="0"
-                    step="0.01"
-                    :disabled="form.type === 'service'"
-                    :hint="form.type === 'service' ? 'Not applicable for services' : ''"
-                    persistent-hint
-                  />
+                <VCol cols="12" sm="6">
+                  <VTextField v-model.number="form.purchase_price" label="Purchase Price (Cost)" type="number"
+                    prefix="₱" min="0" step="0.01" :disabled="form.type === 'service'"
+                    :hint="form.type === 'service' ? 'Not applicable for services' : ''" persistent-hint />
                 </VCol>
 
                 <VCol cols="12">
-                  <VSelect
-                    v-model="form.tax_id"
-                    :items="taxes"
-                    item-title="title"
-                    item-value="value"
-                    label="Applicable Tax Rate"
-                    :rules="[rules.required]"
-                    required
-                  />
+                  <VSelect v-model="form.tax_id" :items="taxes" item-title="title" item-value="value"
+                    label="Applicable Tax Rate" :rules="[rules.required]" required />
                 </VCol>
               </VRow>
             </VCardText>
           </VCard>
 
-          <CustomFieldsForm
-            moduleName="Product"
-            v-model="form.custom_fields"
-          />
+          <CustomFieldsForm v-model="form.custom_fields" module-name="Product" />
         </VCol>
 
         <!-- Sidebar Config -->
-        <VCol
-          cols="12"
-          md="4"
-        >
-          <VCard
-            title="Classification"
-            class="h-100"
-          >
+        <VCol cols="12" md="4">
+          <VCard title="Classification" class="h-100">
             <VCardText>
               <VRow>
                 <VCol cols="12">
-                  <VSelect
-                    v-model="form.category_id"
-                    :items="categories"
-                    item-title="title"
-                    item-value="value"
-                    label="Category"
-                    :rules="[rules.required]"
-                    required
-                  />
+                  <VSelect v-model="form.category_id" :items="categories" item-title="title" item-value="value"
+                    label="Category" :rules="[rules.required]" required />
                 </VCol>
 
                 <VCol cols="12">
-                  <VSelect
-                    v-model="form.unit_id"
-                    :items="units"
-                    item-title="title"
-                    item-value="value"
-                    label="Unit of Measurement"
-                    :rules="[rules.required]"
-                    required
-                  />
+                  <VSelect v-model="form.unit_id" :items="units" item-title="title" item-value="value"
+                    label="Unit of Measurement" :rules="[rules.required]" required />
                 </VCol>
               </VRow>
 
               <div class="mt-8">
-                <VBtn
-                  type="submit"
-                  color="primary"
-                  block
-                  size="large"
-                  :loading="loadingSubmit"
-                >
+                <VBtn type="submit" color="primary" block size="large" :loading="loadingSubmit">
                   Update Item
                 </VBtn>
-                <VBtn
-                  color="secondary"
-                  variant="tonal"
-                  block
-                  size="large"
-                  class="mt-4"
-                  :to="`/products/${route.params.id}`"
-                >
+                <VBtn color="secondary" variant="tonal" block size="large" class="mt-4"
+                  :to="`/products/${route.params.id}`">
                   Cancel
                 </VBtn>
               </div>
@@ -334,5 +247,8 @@ onMounted(() => {
         </VCol>
       </VRow>
     </VForm>
+
+    <MessageDialog v-model:is-dialog-visible="isMessageDialogVisible" :message="messageContent" color="error"
+      icon="tabler-alert-circle" />
   </div>
 </template>

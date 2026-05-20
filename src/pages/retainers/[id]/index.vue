@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { $api } from '@/utils/api'
 import { useModulePermission } from '@/composables/useModulePermission'
 
 definePage({
@@ -9,7 +10,6 @@ definePage({
     title: 'Retainer Details',
   },
 })
-
 
 const { canManage } = useModulePermission('retainer')
 const route = useRoute()
@@ -44,23 +44,13 @@ const fetchRetainerDetails = async () => {
 
     const retainerId = route.params.id
 
-    // TODO: Replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 500))
+    const response = await $api(`/retainers/${retainerId}`)
+    const data = response.data || response
 
-    // Mock data
     retainer.value = {
-      id: Number(retainerId),
-      retainer_id: '#RET00001',
-      customer_name: 'John Doe',
-      issue_date: '2024-03-01',
-      status: 'Accepted',
-      subtotal: 5000.00,
-      total_tax: 250.00,
-      grand_total: 5250.00,
-      notes: 'Initial retainer for Q2 marketing engagement.',
-      items: [
-        { id: 1, description: 'Marketing Retainer Fee', price: 5000.00, tax_amount: 250.00, total: 5250.00 },
-      ],
+      ...data,
+      issue_date: data.issue_date?.split('T')[0] || data.issue_date,
+      customer_name: data.customer?.name || data.customer_name || 'Unknown Customer',
     }
   }
   catch (error) {
@@ -104,7 +94,7 @@ const headers = [
         </h2>
       </div>
       <div class="d-flex gap-4">
-        <VBtn v-if="retainer && canManage('retainer')" color="warning" variant="tonal" prepend-icon="tabler-edit"
+        <VBtn v-if="retainer && canManage" color="warning" variant="tonal" prepend-icon="tabler-edit"
           :to="`/retainers/${retainer.id}/edit`">
           Edit
         </VBtn>

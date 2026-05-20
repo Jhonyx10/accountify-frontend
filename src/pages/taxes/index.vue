@@ -4,6 +4,9 @@ import { $api } from '@/utils/api'
 import AddEditTaxDialog from '@/components/dialogs/AddEditTaxDialog.vue'
 import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
 import { useModulePermission } from '@/plugins/casl/index'
+import { useSnackbar } from '@/composables/useSnackbar'
+
+const { showSnackbar } = useSnackbar()
 
 const search = ref('')
 const page = ref(1)
@@ -28,8 +31,8 @@ definePage({
   },
 })
 
-
 const { canManage } = useModulePermission()
+
 const fetchTaxes = async () => {
   try {
     loading.value = true
@@ -86,7 +89,9 @@ const handleConfirmDelete = async (confirmed: boolean) => {
   if (confirmed && selectedTax.value?.id) {
     try {
       await $api(`/taxes/${selectedTax.value.id}`, { method: 'DELETE' })
+      showSnackbar('Tax deleted successfully!')
       fetchTaxes()
+
     }
     catch (error) {
       console.error('Error deleting tax:', error)
@@ -101,12 +106,14 @@ const handleTaxSubmit = async (taxData: Tax) => {
         method: 'PUT',
         body: taxData,
       })
+      showSnackbar('Tax updated successfully!')
     }
     else {
       await $api('/taxes', {
         method: 'POST',
         body: taxData,
       })
+      showSnackbar('Tax created successfully!')
     }
     isDialogVisible.value = false
     fetchTaxes()
@@ -128,44 +135,82 @@ const handleTaxSubmit = async (taxData: Tax) => {
           Manage your system taxes.
         </p>
       </div>
-      <VBtn color="primary" prepend-icon="tabler-plus" @click="openCreateDialog" :disabled="!canManage('tax')">
+      <VBtn
+        color="primary"
+        prepend-icon="tabler-plus"
+        :disabled="!canManage('taxes')"
+        @click="openCreateDialog"
+      >
         Add Tax
       </VBtn>
     </div>
 
     <VCard>
       <VCardText class="d-flex align-center justify-end">
-        <div class="d-flex gap-4" style="width: 400px;">
-          <VTextField v-model="search" label="Search" variant="outlined" hide-details prepend-inner-icon="tabler-search"
-            density="compact" @keyup.enter="handleSearch" />
-          <VBtn color="primary" @click="handleSearch">
+        <div
+          class="d-flex gap-4"
+          style="width: 400px;"
+        >
+          <VTextField
+            v-model="search"
+            label="Search"
+            variant="outlined"
+            hide-details
+            prepend-inner-icon="tabler-search"
+            density="compact"
+            @keyup.enter="handleSearch"
+          />
+          <VBtn
+            color="primary"
+            @click="handleSearch"
+          >
             Search
           </VBtn>
         </div>
       </VCardText>
 
-      <VDataTable :headers="headers" :items="taxes" :loading="loading" hover :items-per-page="itemsPerPage" :page="page"
-        :items-length="totalItems" @update:page="page = $event; fetchTaxes()"
-        @update:items-per-page="itemsPerPage = $event; fetchTaxes()">
+      <VDataTable
+        :headers="headers"
+        :items="taxes"
+        :loading="loading"
+        hover
+        :items-per-page="itemsPerPage"
+        :page="page"
+        :items-length="totalItems"
+        @update:page="page = $event; fetchTaxes()"
+        @update:items-per-page="itemsPerPage = $event; fetchTaxes()"
+      >
         <template #item.rate="{ item }">
           {{ item.rate }}%
         </template>
         <template #item.actions="{ item }">
-          <IconBtn @click="editTax(item)" :disabled="!canManage('tax')">
+          <IconBtn
+            :disabled="!canManage('taxes')"
+            @click="editTax(item)"
+          >
             <VIcon icon="tabler-edit" />
           </IconBtn>
-          <IconBtn color="error" @click="deleteTax(item)" :disabled="!canManage('tax')">
+          <IconBtn
+            color="error"
+            :disabled="!canManage('taxes')"
+            @click="deleteTax(item)"
+          >
             <VIcon icon="tabler-trash" />
           </IconBtn>
         </template>
       </VDataTable>
     </VCard>
 
-    <AddEditTaxDialog v-model:is-dialog-visible="isDialogVisible" :tax="selectedTax" @submit="handleTaxSubmit" />
+    <AddEditTaxDialog
+      v-model:is-dialog-visible="isDialogVisible"
+      :tax="selectedTax"
+      @submit="handleTaxSubmit"
+    />
 
-    <ConfirmDialog v-model:is-dialog-visible="isConfirmDialogVisible"
+    <ConfirmDialog
+      v-model:is-dialog-visible="isConfirmDialogVisible"
       confirmation-question="Are you sure you want to delete this tax? This action cannot be undone."
-      confirm-title="Deleted!" confirm-msg="Tax has been deleted successfully." cancel-title="Cancelled"
-      cancel-msg="Tax deletion cancelled." suppress-aftermath @confirm="handleConfirmDelete" />
+      @confirm="handleConfirmDelete"
+    />
   </div>
 </template>

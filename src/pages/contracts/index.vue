@@ -10,7 +10,6 @@ definePage({
   },
 })
 
-
 const { canManage } = useModulePermission()
 interface Contract {
   id: number
@@ -84,6 +83,7 @@ const fetchContracts = async () => {
 
     // Fetch all records for frontend filtering
     const params = new URLSearchParams()
+
     params.append('per_page', '1000') // Fetch a large batch to simulate "all"
 
     const endpoint = `/contracts?${params.toString()}`
@@ -124,17 +124,17 @@ const filteredContracts = computed(() => {
   // Search filter
   if (search.value) {
     const query = search.value.toLowerCase()
+
     result = result.filter(item =>
-      item.subject.toLowerCase().includes(query) ||
-      item.customer_name.toLowerCase().includes(query) ||
-      item.type_name.toLowerCase().includes(query)
+      item.subject.toLowerCase().includes(query)
+      || item.customer_name.toLowerCase().includes(query)
+      || item.type_name.toLowerCase().includes(query),
     )
   }
 
   // Status filter
-  if (selectedStatus.value) {
+  if (selectedStatus.value)
     result = result.filter(item => item.edit_status === selectedStatus.value)
-  }
 
   // Customer filter
   if (selectedCustomer.value) {
@@ -144,19 +144,20 @@ const filteredContracts = computed(() => {
   }
 
   // Type filter
-  if (selectedType.value) {
+  if (selectedType.value)
     result = result.filter(item => item.type_id === selectedType.value)
-  }
 
   return result
 })
 
 const customerSearch = ref('')
+
 const filteredCustomers = computed(() => {
-  if (!customerSearch.value) return customers.value
+  if (!customerSearch.value)
+    return customers.value
 
   return customers.value.filter(customer =>
-    customer.title.toLowerCase().includes(customerSearch.value.toLowerCase())
+    customer.title.toLowerCase().includes(customerSearch.value.toLowerCase()),
   )
 })
 
@@ -177,13 +178,13 @@ const handleDelete = (id: number) => {
 }
 
 const confirmDelete = async (confirmed: boolean) => {
-  if (!confirmed || !contractIdToDelete.value) return
+  if (!confirmed || !contractIdToDelete.value)
+    return
 
   try {
     const { error } = await useApi(`/contracts/${contractIdToDelete.value}`).delete().json()
-    if (!error.value) {
+    if (!error.value)
       fetchContracts()
-    }
   }
   catch (e) {
     console.error('Delete error:', e)
@@ -221,7 +222,7 @@ const handleFilter = () => {
           Manage service agreements and customer contracts.
         </p>
       </div>
-      <VBtn color="primary" prepend-icon="tabler-plus" to="/contracts/create" :disabled="!canManage('contract')">
+      <VBtn color="primary" prepend-icon="tabler-plus" to="/contracts/create" :disabled="!canManage('contracts')">
         Create Contract
       </VBtn>
     </div>
@@ -230,10 +231,10 @@ const handleFilter = () => {
     <VCard class="mb-6">
       <VCardText>
         <VRow>
-          <VCol cols="12" md="3">
+          <VCol cols="12" md="4">
             <VTextField v-model="search" placeholder="Search locally..." prepend-inner-icon="tabler-search" clearable />
           </VCol>
-          <VCol cols="12" md="3">
+          <VCol cols="12" md="4">
             <VSelect v-model="selectedCustomer" :items="filteredCustomers" label="Customer" placeholder="All Customers"
               clearable :menu-props="{ closeOnContentClick: false }">
               <template #prepend-item>
@@ -253,11 +254,6 @@ const handleFilter = () => {
             <VSelect v-model="selectedStatus" :items="statusOptions" label="Status" placeholder="All Statuses"
               clearable />
           </VCol>
-          <VCol cols="12" md="2">
-            <VBtn color="primary" block class="mt-1" @click="fetchContracts">
-              Refresh
-            </VBtn>
-          </VCol>
         </VRow>
       </VCardText>
     </VCard>
@@ -270,8 +266,8 @@ const handleFilter = () => {
 
     <!-- Data Table -->
     <VCard>
-      <VDataTable :headers="headers as any" :items="filteredContracts" :loading="loading"
-        v-model:items-per-page="itemsPerPage" v-model:page="page">
+      <VDataTable v-model:items-per-page="itemsPerPage" v-model:page="page" :headers="headers as any"
+        :items="filteredContracts" :loading="loading">
         <template #item.subject="{ item }">
           <div class="d-flex flex-column">
             <RouterLink :to="`/contracts/${item.id}`" class="text-primary font-weight-medium text-decoration-none">
@@ -304,8 +300,10 @@ const handleFilter = () => {
 
         <template #item.actions="{ item }">
           <VBtn icon="tabler-eye" variant="text" size="small" color="info" :to="`/contracts/${item.id}`" />
-          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/contracts/${item.id}/edit`" :disabled="!canManage('contract')" />
-          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="handleDelete(item.id)" :disabled="!canManage('contract')" />
+          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/contracts/${item.id}/edit`"
+            :disabled="!canManage('contracts')" />
+          <VBtn icon="tabler-trash" variant="text" size="small" color="error" :disabled="!canManage('contracts')"
+            @click="handleDelete(item.id)" />
         </template>
       </VDataTable>
     </VCard>

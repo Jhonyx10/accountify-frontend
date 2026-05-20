@@ -11,7 +11,6 @@ definePage({
   },
 })
 
-
 const { canManage } = useModulePermission('write checks')
 const route = useRoute()
 const loading = ref(true)
@@ -33,7 +32,6 @@ interface WriteCheck {
   payee_id: number | null
   amount: number
   amount_in_words: string
-  address: string
   bank_account: string
   bank_account_id: number
   status: string
@@ -47,8 +45,10 @@ const check = ref<WriteCheck | null>(null)
 const fetchCheckDetails = async () => {
   try {
     loading.value = true
+
     const response = await $api(`/write-checks/${route.params.id}`)
     const data = response.data ?? response
+
     check.value = {
       ...data,
       splits: (data.items || []).map((i: any) => ({
@@ -78,6 +78,7 @@ const getStatusColor = (status: string) => {
     Voided: 'error',
     Draft: 'warning',
   }
+
   return map[status] || 'secondary'
 }
 
@@ -184,14 +185,6 @@ const printCheck = () => window.print()
                   </div>
                 </VCol>
 
-                <VCol cols="12" md="6">
-                  <div class="text-caption text-medium-emphasis mb-1">
-                    Address
-                  </div>
-                  <div class="text-body-1" style="white-space: pre-wrap;">
-                    {{ check.address || '—' }}
-                  </div>
-                </VCol>
                 <VCol cols="12" md="6">
                   <div class="text-caption text-medium-emphasis mb-1">
                     Description / Memo
@@ -325,9 +318,6 @@ const printCheck = () => window.print()
                 <div class="payee-name">
                   {{ check.payee || '—' }}
                 </div>
-                <div class="payee-address">
-                  {{ check.address || '' }}
-                </div>
               </td>
               <td class="cv-label">
                 DATE:
@@ -373,7 +363,7 @@ const printCheck = () => window.print()
                 ₱{{ Number(split.amount).toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
               </td>
             </tr>
-            <tr v-for="n in Math.max(0, 3 - (check.splits?.length || 0))" :key="'empty-' + n">
+            <tr v-for="n in Math.max(0, 3 - (check.splits?.length || 0))" :key="`empty-${n}`">
               <td>&nbsp;</td>
               <td />
               <td />

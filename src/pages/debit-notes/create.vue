@@ -2,6 +2,11 @@
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { $api } from '@/utils/api'
+import { useSnackbar } from '@/composables/useSnackbar'
+
+const { showSnackbar } = useSnackbar()
+
+import MessageDialog from '@/components/dialogs/MessageDialog.vue'
 
 definePage({
   meta: {
@@ -24,6 +29,14 @@ const loading = ref(false)
 const loadingBills = ref(false)
 const formRef = ref()
 
+const isMessageDialogVisible = ref(false)
+const messageContent = ref('')
+
+const showMessage = (message: string) => {
+  messageContent.value = message
+  isMessageDialogVisible.value = true
+}
+
 const vendors = ref<{ title: string; value: number }[]>([])
 const bills = ref<{ title: string; value: number }[]>([])
 
@@ -36,6 +49,7 @@ const rules = {
 onMounted(async () => {
   try {
     const res = await $api('/venders', { params: { per_page: 200 } })
+
     vendors.value = (res.data || []).map((v: any) => ({ title: v.name, value: v.id }))
   }
   catch (e) {
@@ -51,7 +65,9 @@ const handleVendorChange = async () => {
     return
   try {
     loadingBills.value = true
+
     const res = await $api('/bills', { params: { vender_id: form.value.vendor_id, per_page: 200 } })
+
     bills.value = (res.data || []).map((b: any) => ({
       title: `Bill #${b.bill_id ?? b.id} — ₱${Number(b.total_amount || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 })}`,
       value: b.id,
@@ -82,11 +98,14 @@ const submitForm = async () => {
         description: form.value.description,
       },
     })
+
+    showSnackbar('Debit note created successfully!')
     router.push('/debit-notes')
   }
-  catch (error) {
+
+  catch (error: any) {
     console.error('Error creating debit note:', error)
-    alert('Failed to save debit note. Please check all fields and try again.')
+    showMessage(error?.response?._data?.message || 'Failed to save debit note. Please check all fields and try again.')
   }
   finally {
     loading.value = false
@@ -106,125 +125,55 @@ const submitForm = async () => {
           Signal a vendor that you've deducted an amount from their payable balance
         </p>
       </div>
-      <VBtn
-        color="secondary"
-        variant="tonal"
-        prepend-icon="tabler-arrow-left"
-        to="/debit-notes"
-      >
+      <VBtn color="secondary" variant="tonal" prepend-icon="tabler-arrow-left" to="/debit-notes">
         Back to List
       </VBtn>
     </div>
 
     <!-- Form -->
     <VRow justify="center">
-      <VCol
-        cols="12"
-        md="10"
-        lg="8"
-      >
+      <VCol cols="12" md="10" lg="8">
         <VCard>
           <VCardText class="pa-6">
-            <VForm
-              ref="formRef"
-              @submit.prevent="submitForm"
-            >
+            <VForm ref="formRef" @submit.prevent="submitForm">
               <VRow>
                 <!-- Vendor -->
-                <VCol
-                  cols="12"
-                  md="6"
-                >
-                  <VSelect
-                    v-model="form.vendor_id"
-                    :items="vendors"
-                    label="Vendor"
-                    :rules="[rules.required]"
-                    required
-                    prepend-inner-icon="tabler-building-store"
-                    @update:model-value="handleVendorChange"
-                  />
+                <VCol cols="12" md="6">
+                  <VSelect v-model="form.vendor_id" :items="vendors" label="Vendor" :rules="[rules.required]" required
+                    prepend-inner-icon="tabler-building-store" @update:model-value="handleVendorChange" />
                 </VCol>
 
                 <!-- Bill Reference (optional) -->
-                <VCol
-                  cols="12"
-                  md="6"
-                >
-                  <VSelect
-                    v-model="form.bill_id"
-                    :items="bills"
-                    :loading="loadingBills"
-                    label="Link to Bill (optional)"
-                    placeholder="Select a bill..."
-                    clearable
-                    prepend-inner-icon="tabler-file-invoice"
-                    :disabled="!form.vendor_id"
-                  />
+                <VCol cols="12" md="6">
+                  <VSelect v-model="form.bill_id" :items="bills" :loading="loadingBills" label="Link to Bill (optional)"
+                    placeholder="Select a bill..." clearable prepend-inner-icon="tabler-file-invoice"
+                    :disabled="!form.vendor_id" />
                 </VCol>
 
                 <!-- Date -->
-                <VCol
-                  cols="12"
-                  md="4"
-                >
-                  <AppDateTimePicker
-                    v-model="form.date"
-                    label="Issue Date"
-                    :rules="[rules.required]"
-                    required
-                    prepend-inner-icon="tabler-calendar"
-                  />
+                <VCol cols="12" md="4">
+                  <AppDateTimePicker v-model="form.date" label="Issue Date" :rules="[rules.required]" required
+                    prepend-inner-icon="tabler-calendar" />
                 </VCol>
 
                 <!-- Amount -->
-                <VCol
-                  cols="12"
-                  md="4"
-                >
-                  <VTextField
-                    v-model.number="form.amount"
-                    label="Debit Amount"
-                    type="number"
-                    prefix="₱"
-                    step="0.01"
-                    :rules="[rules.required, rules.positiveNumber]"
-                    required
-                  />
+                <VCol cols="12" md="4">
+                  <VTextField v-model.number="form.amount" label="Debit Amount" type="number" prefix="₱" step="0.01"
+                    :rules="[rules.required, rules.positiveNumber]" required />
                 </VCol>
 
                 <!-- Description -->
                 <VCol cols="12">
-                  <VTextarea
-                    v-model="form.description"
-                    label="Reason / Description"
-                    rows="3"
+                  <VTextarea v-model="form.description" label="Reason / Description" rows="3"
                     placeholder="Provide details on why this debit is being applied to the vendor..."
-                    :rules="[rules.required]"
-                    required
-                  />
+                    :rules="[rules.required]" required />
                 </VCol>
 
-                <VCol
-                  cols="12"
-                  class="mt-4 d-flex justify-end gap-4"
-                >
-                  <VBtn
-                    color="secondary"
-                    variant="tonal"
-                    size="large"
-                    to="/debit-notes"
-                    min-width="120"
-                  >
+                <VCol cols="12" class="mt-4 d-flex justify-end gap-4">
+                  <VBtn color="secondary" variant="tonal" size="large" to="/debit-notes" min-width="120">
                     Cancel
                   </VBtn>
-                  <VBtn
-                    type="submit"
-                    color="primary"
-                    size="large"
-                    :loading="loading"
-                    min-width="150"
-                  >
+                  <VBtn type="submit" color="primary" size="large" :loading="loading" min-width="150">
                     Save Debit Note
                   </VBtn>
                 </VCol>
@@ -234,5 +183,8 @@ const submitForm = async () => {
         </VCard>
       </VCol>
     </VRow>
+
+    <MessageDialog v-model:is-dialog-visible="isMessageDialogVisible" :message="messageContent" color="error"
+      icon="tabler-alert-circle" />
   </div>
 </template>

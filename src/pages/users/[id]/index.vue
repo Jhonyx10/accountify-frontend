@@ -10,8 +10,7 @@ definePage({
   },
 })
 
-
-const { canManage } = useModulePermission('user')
+const { canManage } = useModulePermission('users')
 const route = useRoute()
 const loading = ref(true)
 
@@ -72,7 +71,7 @@ onMounted(() => {
         </p>
       </div>
       <div class="d-flex gap-4">
-        <VBtn v-if="user && canManage('user')" color="warning" variant="tonal" prepend-icon="tabler-edit"
+        <VBtn v-if="user && canManage" color="warning" variant="tonal" prepend-icon="tabler-edit"
           :to="`/users/${user.id}/edit`">
           Edit
         </VBtn>

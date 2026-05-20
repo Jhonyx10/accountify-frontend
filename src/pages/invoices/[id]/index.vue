@@ -1,9 +1,10 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { useApi } from '@/composables/useApi'
 import { API_BASE_URL } from '@/utils/constants'
 import { useModulePermission } from '@/composables/useModulePermission'
+
+import { $api } from '@/utils/api'
 
 const route = useRoute()
 
@@ -73,8 +74,6 @@ const paymentForm = ref({
   description: '',
 })
 
-import { $api } from '@/utils/api'
-
 const fetchInvoice = async (id: string) => {
   loading.value = true
   try {
@@ -82,27 +81,19 @@ const fetchInvoice = async (id: string) => {
     const data = response.data
 
     invoice.value = {
-      id: data.id,
-      invoice_id: data.invoice_id,
-      customer_name: data.customer?.name || 'N/A',
-      issue_date: data.issue_date,
-      due_date: data.due_date,
-      status: data.status,
-      notes: data.notes || '',
-      items: (data.items || []).map((item: any) => ({
+      ...data,
+      products: (data.products || []).map((item: any) => ({
         id: item.id,
-        description: item.product?.name || item.name || 'N/A',
+        description: item.description || 'N/A',
         quantity: item.quantity,
         price: item.price,
-        total: item.price * item.quantity,
+        tax: item.tax || '0',
       })),
-      subtotal: data.subtotal || 0,
-      tax_total: data.tax_total || 0,
-      grand_total: data.total_amount || 0,
     }
   }
   catch (error) {
     console.error('Error fetching invoice:', error)
+    showSnackbar('Failed to load invoice details', 'error')
   }
   finally {
     loading.value = false
@@ -110,85 +101,83 @@ const fetchInvoice = async (id: string) => {
 }
 
 const downloadPDF = async () => {
-  if (!invoice.value) return
+  if (!invoice.value)
+    return
 
   try {
     const token = localStorage.getItem('accessToken') || ''
 
     // Create an invisible anchor to download
     const anchor = document.createElement('a')
+
     anchor.href = `${API_BASE_URL}/pdf/invoice/${invoice.value.id}?token=${token}`
     anchor.target = '_blank'
     anchor.download = `Invoice-${invoice.value.invoice_id}.pdf`
     anchor.click()
-  } catch (error) {
+  }
+  catch (error) {
     showSnackbar('Failed to download PDF', 'error')
   }
 }
 
 const sendEmail = async () => {
-  if (!invoice.value) return
+  if (!invoice.value)
+    return
 
   try {
-    const { error } = await useApi(`/invoices/${invoice.value.id}/send`, {
-      method: 'POST'
-    }).json()
+    await $api(`/invoices/${invoice.value.id}/send`, {
+      method: 'POST',
+    })
 
-    if (error.value) {
-      showSnackbar('Failed to send invoice', 'error')
-      return
-    }
-
-    showSnackbar('Invoice sent successfully to the customer!', 'success')
     showSnackbar('Invoice sent successfully to the customer!', 'success')
     fetchInvoice(route.params.id as string) // Refresh to see updated status
-  } catch (err) {
+  }
+  catch (err) {
+    console.error('Error sending invoice:', err)
     showSnackbar('Failed to send invoice', 'error')
   }
 }
 
 const fetchBankAccounts = async () => {
   try {
-    const { data, error } = await useApi('/bank-accounts?per_page=100').json()
-    if (!error.value && data.value) {
-      bankAccounts.value = data.value.data || []
-    }
-  } catch (err) {
+    const response = await $api('/bank-accounts?per_page=100')
+    bankAccounts.value = response.data || []
+  }
+  catch (err) {
     console.error('Error fetching bank accounts:', err)
   }
 }
 
 const openPaymentDialog = () => {
-  if (invoice.value) {
+  if (invoice.value)
     paymentForm.value.amount = invoice.value.balance_due
-  }
+
   paymentDialog.value = true
 }
 
 const recordPayment = async () => {
   if (!paymentForm.value.account_id || !paymentForm.value.amount || !paymentForm.value.date) {
     showSnackbar('Please fill in all required fields', 'error')
+
     return
   }
 
   savingPayment.value = true
   try {
-    const { error } = await useApi(`/invoices/${invoice.value?.id}/payments`, {
+    await $api(`/invoices/${invoice.value?.id}/payments`, {
       method: 'POST',
-      json: paymentForm.value
-    }).json()
-
-    if (error.value) {
-      showSnackbar('Failed to record payment', 'error')
-      return
-    }
+      body: paymentForm.value,
+    })
 
     showSnackbar('Payment recorded successfully', 'success')
     paymentDialog.value = false
     fetchInvoice(route.params.id as string) // Refresh
-  } catch (err) {
+  }
+  catch (err) {
+    console.error('Error recording payment:', err)
     showSnackbar('Failed to record payment', 'error')
-  } finally {
+  }
+  finally {
     savingPayment.value = false
   }
 }
@@ -214,6 +203,7 @@ const getStatusLabel = (status: number) => {
     2: 'Paid',
     3: 'Partially Paid',
   }
+
   return map[status] || 'Unknown'
 }
 
@@ -224,6 +214,7 @@ const getStatusColor = (status: number) => {
     2: 'success',
     3: 'warning',
   }
+
   return colors[status] || 'secondary'
 }
 
@@ -407,16 +398,26 @@ const showSnackbar = (text: string, color: string = 'success') => {
       <VTable>
         <thead>
           <tr>
-            <th class="font-weight-bold">Date</th>
-            <th class="font-weight-bold">Amount</th>
-            <th class="font-weight-bold">Account</th>
-            <th class="font-weight-bold">Reference</th>
+            <th class="font-weight-bold">
+              Date
+            </th>
+            <th class="font-weight-bold">
+              Amount
+            </th>
+            <th class="font-weight-bold">
+              Account
+            </th>
+            <th class="font-weight-bold">
+              Reference
+            </th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="payment in invoice.payments" :key="payment.id">
             <td>{{ new Date(payment.date).toLocaleDateString() }}</td>
-            <td class="font-weight-bold text-success">{{ formatCurrency(payment.amount) }}</td>
+            <td class="font-weight-bold text-success">
+              {{ formatCurrency(payment.amount) }}
+            </td>
             <td>{{ payment.account?.bank_name || 'N/A' }}</td>
             <td>{{ payment.reference || '-' }}</td>
           </tr>
@@ -431,16 +432,26 @@ const showSnackbar = (text: string, color: string = 'success') => {
       <VTable>
         <thead>
           <tr>
-            <th class="font-weight-bold">Date</th>
-            <th class="font-weight-bold">Amount</th>
-            <th class="font-weight-bold">Reference</th>
-            <th class="font-weight-bold">Description</th>
+            <th class="font-weight-bold">
+              Date
+            </th>
+            <th class="font-weight-bold">
+              Amount
+            </th>
+            <th class="font-weight-bold">
+              Reference
+            </th>
+            <th class="font-weight-bold">
+              Description
+            </th>
           </tr>
         </thead>
         <tbody>
           <tr v-for="credit in invoice.credit_notes" :key="credit.id">
             <td>{{ new Date(credit.date).toLocaleDateString() }}</td>
-            <td class="font-weight-bold text-info">{{ formatCurrency(credit.amount) }}</td>
+            <td class="font-weight-bold text-info">
+              {{ formatCurrency(credit.amount) }}
+            </td>
             <td>{{ credit.reference || 'N/A' }}</td>
             <td>{{ credit.description || '-' }}</td>
           </tr>

@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import { $api } from '@/utils/api'
 import { onMounted, ref } from 'vue'
+import { $api } from '@/utils/api'
 import { useModulePermission } from '@/plugins/casl/index'
 import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
+import { useSnackbar } from '@/composables/useSnackbar'
+
+const { showSnackbar } = useSnackbar()
 
 // Define route meta
 definePage({
@@ -10,7 +13,6 @@ definePage({
     title: 'Customers',
   },
 })
-
 
 const { canManage } = useModulePermission()
 interface Customer {
@@ -33,10 +35,6 @@ const totalItems = ref(0)
 const isDeleteDialogVisible = ref(false)
 const customerToDelete = ref<number | null>(null)
 
-// Snackbar
-const snackbar = ref(false)
-const snackbarText = ref('')
-const snackbarColor = ref('success')
 
 // Table headers
 const headers = [
@@ -53,6 +51,7 @@ const headers = [
 const fetchCustomers = async () => {
   try {
     loading.value = true
+
     const response = await $api('/customers', {
       query: {
         page: page.value,
@@ -64,15 +63,14 @@ const fetchCustomers = async () => {
     // Process addresses directly if provided by the resource inside nested objects
     customers.value = response.data.map((c: any) => ({
       ...c,
-      billing_address: c.billing?.address || ''
+      billing_address: c.billing?.address || '',
     }))
     totalItems.value = response.meta.total
   }
   catch (error) {
     console.error('Error fetching customers:', error)
-    snackbarText.value = 'Failed to load customers.'
-    snackbarColor.value = 'error'
-    snackbar.value = true
+    showSnackbar('Failed to load customers.', 'error')
+
   }
   finally {
     loading.value = false
@@ -98,8 +96,11 @@ const confirmDelete = async (confirmed: boolean) => {
   if (confirmed && customerToDelete.value) {
     try {
       await $api(`/customers/${customerToDelete.value}`, { method: 'DELETE' })
+      showSnackbar('Customer deleted successfully!')
       fetchCustomers()
-    } catch (error) {
+
+    }
+    catch (error) {
       console.error('Delete customer error:', error)
     }
   }
@@ -118,7 +119,7 @@ const confirmDelete = async (confirmed: boolean) => {
           Manage your customers
         </p>
       </div>
-      <VBtn color="primary" prepend-icon="tabler-plus" to="/customers/create" :disabled="!canManage('customer')">
+      <VBtn color="primary" prepend-icon="tabler-plus" to="/customers/create" :disabled="!canManage('customers')">
         Add Customer
       </VBtn>
     </div>
@@ -148,21 +149,18 @@ const confirmDelete = async (confirmed: boolean) => {
         <template #item.actions="{ item }">
           <VBtn icon="tabler-eye" variant="text" size="small" color="info" :to="`/customers/${item.id}`" />
           <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/customers/${item.id}/edit`"
-            :disabled="!canManage('customer')" />
-          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="handleDelete(item.id)"
-            :disabled="!canManage('customer')" />
+            :disabled="!canManage('customers')" />
+          <VBtn icon="tabler-trash" variant="text" size="small" color="error" :disabled="!canManage('customers')"
+            @click="handleDelete(item.id)" />
         </template>
       </VDataTable>
     </VCard>
 
     <!-- Delete Confirmation Dialog -->
-    <ConfirmDialog v-model:isDialogVisible="isDeleteDialogVisible"
+    <ConfirmDialog v-model:is-dialog-visible="isDeleteDialogVisible"
       confirmation-question="Are you sure you want to delete this customer? This action cannot be undone."
       @confirm="confirmDelete" />
 
-    <!-- Snackbar -->
-    <VSnackbar v-model="snackbar" :color="snackbarColor" :timeout="3000">
-      {{ snackbarText }}
-    </VSnackbar>
+
   </div>
 </template>

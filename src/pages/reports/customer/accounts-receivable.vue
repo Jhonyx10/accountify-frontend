@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
+import MessageDialog from '@/components/dialogs/MessageDialog.vue'
 
 definePage({
   meta: {
@@ -22,6 +23,14 @@ const searchCustomer = ref('')
 const asOfDate = ref(new Date().toISOString().substring(0, 10))
 
 const receivables = ref<ReceivableItem[]>([])
+
+const isMessageDialogVisible = ref(false)
+const messageContent = ref('')
+
+const showMessage = (message: string) => {
+  messageContent.value = message
+  isMessageDialogVisible.value = true
+}
 
 const headers = [
   { title: 'Customer', key: 'customerName', sortable: true },
@@ -57,7 +66,7 @@ const printReport = () => {
 }
 
 const exportExcel = () => {
-  alert('Exporting to Excel (Mock)')
+  showMessage('Exporting to Excel (Mock)')
 }
 
 const formatCurrency = (value: number) => {
@@ -202,13 +211,16 @@ const grandTotals = computed(() => {
           <span :class="{ 'text-medium-emphasis': item.days1To30 === 0 }">{{ formatCurrency(item.days1To30) }}</span>
         </template>
         <template #item.days31To60="{ item }">
-          <span :class="{ 'text-medium-emphasis': item.days31To60 === 0, 'text-warning font-weight-bold': item.days31To60 > 0 }">{{ formatCurrency(item.days31To60) }}</span>
+          <span :class="{ 'text-medium-emphasis': item.days31To60 === 0, 'text-warning font-weight-bold': item.days31To60 > 0 }">{{
+            formatCurrency(item.days31To60) }}</span>
         </template>
         <template #item.days61To90="{ item }">
-          <span :class="{ 'text-medium-emphasis': item.days61To90 === 0, 'text-error font-weight-bold': item.days61To90 > 0 }">{{ formatCurrency(item.days61To90) }}</span>
+          <span :class="{ 'text-medium-emphasis': item.days61To90 === 0, 'text-error font-weight-bold': item.days61To90 > 0 }">{{
+            formatCurrency(item.days61To90) }}</span>
         </template>
         <template #item.over90="{ item }">
-          <span :class="{ 'text-medium-emphasis': item.over90 === 0, 'text-error font-weight-black': item.over90 > 0 }">{{ formatCurrency(item.over90) }}</span>
+          <span :class="{ 'text-medium-emphasis': item.over90 === 0, 'text-error font-weight-black': item.over90 > 0 }">{{
+            formatCurrency(item.over90) }}</span>
         </template>
         <template #item.total="{ item }">
           <span class="font-weight-bold">{{ formatCurrency(item.total) }}</span>
@@ -244,30 +256,40 @@ const grandTotals = computed(() => {
         </template>
       </VDataTable>
     </VCard>
+
+    <MessageDialog
+      v-model:is-dialog-visible="isMessageDialogVisible"
+      :message="messageContent"
+    />
   </div>
 </template>
 
 <style scoped>
 .border-double-bottom {
-    border-bottom: 3px double rgba(var(--v-border-color), var(--v-border-opacity));
+  border-bottom: 3px double rgba(var(--v-border-color), var(--v-border-opacity));
 }
 
 @media print {
-    .d-print-none {
-        display: none !important;
-    }
-    .print-area {
-        position: absolute;
-        left: 0;
-        top: 0;
-        width: 100%;
-        background-color: white; /* Ensure white background on print */
-    }
-    body * {
-        visibility: hidden;
-    }
-    .print-area, .print-area * {
-        visibility: visible;
-    }
+  .d-print-none {
+    display: none !important;
+  }
+
+  .print-area {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    background-color: white;
+    /* Ensure white background on print */
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  .print-area,
+  .print-area * {
+    visibility: visible;
+  }
 }
 </style>

@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
+import MessageDialog from '@/components/dialogs/MessageDialog.vue'
 
 definePage({
     meta: {
@@ -22,6 +23,14 @@ const searchVendor = ref('')
 const asOfDate = ref(new Date().toISOString().substring(0, 10))
 
 const payables = ref<PayableItem[]>([])
+
+const isMessageDialogVisible = ref(false)
+const messageContent = ref('')
+
+const showMessage = (message: string) => {
+    messageContent.value = message
+    isMessageDialogVisible.value = true
+}
 
 const headers = [
     { title: 'Vendor', key: 'vendorName', sortable: true },
@@ -58,7 +67,7 @@ const printReport = () => {
 }
 
 const exportExcel = () => {
-    alert("Exporting to Excel (Mock)")
+    showMessage("Exporting to Excel (Mock)")
 }
 
 const formatCurrency = (value: number) => {
@@ -99,7 +108,8 @@ const grandTotals = computed(() => {
                 </p>
             </div>
             <div>
-                <VBtn color="secondary" prepend-icon="tabler-download" @click="exportExcel" variant="tonal" class="mr-2">
+                <VBtn color="secondary" prepend-icon="tabler-download" @click="exportExcel" variant="tonal"
+                    class="mr-2">
                     Export
                 </VBtn>
                 <VBtn color="primary" prepend-icon="tabler-printer" @click="printReport" variant="tonal">
@@ -112,7 +122,8 @@ const grandTotals = computed(() => {
             <VCardText>
                 <VRow align="center">
                     <VCol cols="12" md="4">
-                        <VTextField v-model="searchVendor" label="Search Vendor" variant="outlined" hide-details clearable prepend-inner-icon="tabler-search" />
+                        <VTextField v-model="searchVendor" label="Search Vendor" variant="outlined" hide-details
+                            clearable prepend-inner-icon="tabler-search" />
                     </VCol>
                     <VCol cols="12" md="3">
                         <AppDateTimePicker v-model="asOfDate" label="As of Date" variant="outlined" hide-details />
@@ -134,40 +145,57 @@ const grandTotals = computed(() => {
         </div>
 
         <!-- Data Table -->
-        <VCard flat class="border" :class="{'d-print-border-none': false}">
-            <VDataTable :headers="headers" :items="filteredPayables" :loading="loading" hover items-per-page="-1" hide-default-footer class="qbo-table position-relative">
+        <VCard flat class="border" :class="{ 'd-print-border-none': false }">
+            <VDataTable :headers="headers" :items="filteredPayables" :loading="loading" hover items-per-page="-1"
+                hide-default-footer class="qbo-table position-relative">
                 <template #item.current="{ item }">
-                    <span :class="{'text-medium-emphasis': item.current === 0}">{{ formatCurrency(item.current) }}</span>
+                    <span :class="{ 'text-medium-emphasis': item.current === 0 }">{{ formatCurrency(item.current)
+                        }}</span>
                 </template>
                 <template #item.days1To30="{ item }">
-                    <span :class="{'text-medium-emphasis': item.days1To30 === 0}">{{ formatCurrency(item.days1To30) }}</span>
+                    <span :class="{ 'text-medium-emphasis': item.days1To30 === 0 }">{{ formatCurrency(item.days1To30)
+                        }}</span>
                 </template>
                 <template #item.days31To60="{ item }">
-                    <span :class="{'text-medium-emphasis': item.days31To60 === 0, 'text-warning font-weight-bold': item.days31To60 > 0}">{{ formatCurrency(item.days31To60) }}</span>
+                    <span
+                        :class="{ 'text-medium-emphasis': item.days31To60 === 0, 'text-warning font-weight-bold': item.days31To60 > 0 }">{{
+                            formatCurrency(item.days31To60) }}</span>
                 </template>
                 <template #item.days61To90="{ item }">
-                    <span :class="{'text-medium-emphasis': item.days61To90 === 0, 'text-error font-weight-bold': item.days61To90 > 0}">{{ formatCurrency(item.days61To90) }}</span>
+                    <span
+                        :class="{ 'text-medium-emphasis': item.days61To90 === 0, 'text-error font-weight-bold': item.days61To90 > 0 }">{{
+                            formatCurrency(item.days61To90) }}</span>
                 </template>
                 <template #item.over90="{ item }">
-                    <span :class="{'text-medium-emphasis': item.over90 === 0, 'text-error font-weight-black': item.over90 > 0}">{{ formatCurrency(item.over90) }}</span>
+                    <span
+                        :class="{ 'text-medium-emphasis': item.over90 === 0, 'text-error font-weight-black': item.over90 > 0 }">{{
+                        formatCurrency(item.over90) }}</span>
                 </template>
                 <template #item.total="{ item }">
                     <span class="font-weight-bold">{{ formatCurrency(item.total) }}</span>
                 </template>
-                
+
                 <template #body.append v-if="filteredPayables.length > 0">
                     <tr class="bg-primary-lighten-4 font-weight-bold">
                         <td class="text-h6 pt-4 pb-4 px-6">TOTAL</td>
-                        <td class="text-right border-double-bottom pt-4 pb-4 px-4">{{ formatCurrency(grandTotals.current) }}</td>
-                        <td class="text-right border-double-bottom pt-4 pb-4 px-4">{{ formatCurrency(grandTotals.days1To30) }}</td>
-                        <td class="text-right border-double-bottom pt-4 pb-4 px-4">{{ formatCurrency(grandTotals.days31To60) }}</td>
-                        <td class="text-right border-double-bottom pt-4 pb-4 px-4">{{ formatCurrency(grandTotals.days61To90) }}</td>
-                        <td class="text-right border-double-bottom pt-4 pb-4 px-4">{{ formatCurrency(grandTotals.over90) }}</td>
-                        <td class="text-right border-double-bottom pt-4 pb-4 px-4 text-primary text-h6">{{ formatCurrency(grandTotals.total) }}</td>
+                        <td class="text-right border-double-bottom pt-4 pb-4 px-4">{{
+                            formatCurrency(grandTotals.current) }}</td>
+                        <td class="text-right border-double-bottom pt-4 pb-4 px-4">{{
+                            formatCurrency(grandTotals.days1To30) }}</td>
+                        <td class="text-right border-double-bottom pt-4 pb-4 px-4">{{
+                            formatCurrency(grandTotals.days31To60) }}</td>
+                        <td class="text-right border-double-bottom pt-4 pb-4 px-4">{{
+                            formatCurrency(grandTotals.days61To90) }}</td>
+                        <td class="text-right border-double-bottom pt-4 pb-4 px-4">{{ formatCurrency(grandTotals.over90)
+                            }}</td>
+                        <td class="text-right border-double-bottom pt-4 pb-4 px-4 text-primary text-h6">{{
+                            formatCurrency(grandTotals.total) }}</td>
                     </tr>
                 </template>
             </VDataTable>
         </VCard>
+
+        <MessageDialog v-model:isDialogVisible="isMessageDialogVisible" :message="messageContent" />
     </div>
 </template>
 
@@ -180,17 +208,22 @@ const grandTotals = computed(() => {
     .d-print-none {
         display: none !important;
     }
+
     .print-area {
         position: absolute;
         left: 0;
         top: 0;
         width: 100%;
-        background-color: white; /* Ensure white background on print */
+        background-color: white;
+        /* Ensure white background on print */
     }
+
     body * {
         visibility: hidden;
     }
-    .print-area, .print-area * {
+
+    .print-area,
+    .print-area * {
         visibility: visible;
     }
 }

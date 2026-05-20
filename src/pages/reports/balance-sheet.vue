@@ -57,22 +57,21 @@ const fetchReport = async () => {
     loading.value = true
 
     const response = await $api('/reports/balance-sheet', {
-      query: { as_of_date: asOfDate.value }
+      query: { as_of_date: asOfDate.value },
     })
 
     if (response?.data) {
-        reportData.value = {
-            assets: response.data.assets || [],
-            liabilities: response.data.liabilities || [],
-            equity: response.data.equity || [],
-            totalAssets: response.data.totalAssets || 0,
-            totalLiabilities: response.data.totalLiabilities || 0,
-            totalEquity: response.data.totalEquity || 0,
-            totalLiabilitiesAndEquity: response.data.totalLiabilitiesAndEquity || 0,
-        }
-        if (response.data.as_of_date) {
-            asOfDate.value = response.data.as_of_date
-        }
+      reportData.value = {
+        assets: response.data.assets || [],
+        liabilities: response.data.liabilities || [],
+        equity: response.data.equity || [],
+        totalAssets: response.data.totalAssets || 0,
+        totalLiabilities: response.data.totalLiabilities || 0,
+        totalEquity: response.data.totalEquity || 0,
+        totalLiabilitiesAndEquity: response.data.totalLiabilitiesAndEquity || 0,
+      }
+      if (response.data.as_of_date)
+        asOfDate.value = response.data.as_of_date
     }
 
     isBalanced.value = Math.abs(reportData.value.totalAssets - reportData.value.totalLiabilitiesAndEquity) < 0.01
@@ -99,20 +98,20 @@ const expandedL1 = ref<Set<string>>(new Set())
 const expandedL2 = ref<Set<string>>(new Set())
 
 const toggleL1 = (key: string) => {
-  if (expandedL1.value.has(key)) {
+  if (expandedL1.value.has(key))
     expandedL1.value.delete(key)
-  } else {
+  else
     expandedL1.value.add(key)
-  }
+
   expandedL1.value = new Set(expandedL1.value)
 }
 
 const toggleL2 = (key: string) => {
-  if (expandedL2.value.has(key)) {
+  if (expandedL2.value.has(key))
     expandedL2.value.delete(key)
-  } else {
+  else
     expandedL2.value.add(key)
-  }
+
   expandedL2.value = new Set(expandedL2.value)
 }
 
@@ -124,38 +123,42 @@ const fmt = (val: number) => val.toLocaleString('en-PH', { minimumFractionDigits
 const downloadPDF = async () => {
   try {
     downloading.value = true
-    
+
     // Convert current Date to string in local timezone
     const url = `/reports/balance-sheet/export?as_of_date=${asOfDate.value}`
-    
-    // We can't use $api directly if it expects JSON, but $api typically uses standard fetch 
+
+    // We can't use $api directly if it expects JSON, but $api typically uses standard fetch
     // If $api handles blobs, we can use it, otherwise use direct fetch.
     // Given most $api wrappers parse JSON automatically, we might need a raw fetch or specify responseType.
     // Let's use direct fetch with the auth token.
     const token = useCookie('accessToken').value || localStorage.getItem('accessToken')
-    
+
     const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}${url}`, {
       method: 'GET',
       headers: {
-        'Authorization': `Bearer ${token}`,
-        'Accept': 'application/pdf',
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/pdf',
       },
     })
-    
-    if (!response.ok) throw new Error('Network response was not ok')
-      
+
+    if (!response.ok)
+      throw new Error('Network response was not ok')
+
     const blob = await response.blob()
     const downloadUrl = window.URL.createObjectURL(blob)
     const link = document.createElement('a')
+
     link.href = downloadUrl
     link.setAttribute('download', `balance-sheet-${asOfDate.value}.pdf`)
     document.body.appendChild(link)
     link.click()
     link.remove()
     window.URL.revokeObjectURL(downloadUrl)
-  } catch (error) {
+  }
+  catch (error) {
     console.error('Failed to download PDF:', error)
-  } finally {
+  }
+  finally {
     downloading.value = false
   }
 }
@@ -269,7 +272,10 @@ const downloadPDF = async () => {
             </div>
 
             <!-- L1 Content (Expanded) -->
-            <div v-if="isExpandedL1(`as-${sIdx}`)" class="l1-content">
+            <div
+              v-if="isExpandedL1(`as-${sIdx}`)"
+              class="l1-content"
+            >
               <!-- L2: Parent Groups -->
               <div
                 v-for="(pg, pIdx) in subtype.groups"
@@ -292,7 +298,10 @@ const downloadPDF = async () => {
                 </div>
 
                 <!-- L3: Accounts -->
-                <div v-if="isExpandedL2(`apg-${sIdx}-${pIdx}`)" class="l3-content ms-6">
+                <div
+                  v-if="isExpandedL2(`apg-${sIdx}-${pIdx}`)"
+                  class="l3-content ms-6"
+                >
                   <div
                     v-for="item in pg.items"
                     :key="item.id"
@@ -340,7 +349,10 @@ const downloadPDF = async () => {
               <span class="font-weight-bold text-right">₱{{ fmt(subtype.total) }}</span>
             </div>
 
-            <div v-if="isExpandedL1(`ls-${sIdx}`)" class="l1-content">
+            <div
+              v-if="isExpandedL1(`ls-${sIdx}`)"
+              class="l1-content"
+            >
               <div
                 v-for="(pg, pIdx) in subtype.groups"
                 :key="`lpg-${sIdx}-${pIdx}`"
@@ -361,7 +373,10 @@ const downloadPDF = async () => {
                   <span class="text-right">₱{{ fmt(pg.total) }}</span>
                 </div>
 
-                <div v-if="isExpandedL2(`lpg-${sIdx}-${pIdx}`)" class="l3-content ms-6">
+                <div
+                  v-if="isExpandedL2(`lpg-${sIdx}-${pIdx}`)"
+                  class="l3-content ms-6"
+                >
                   <div
                     v-for="item in pg.items"
                     :key="item.id"
@@ -404,7 +419,10 @@ const downloadPDF = async () => {
               <span class="font-weight-bold text-right">₱{{ fmt(subtype.total) }}</span>
             </div>
 
-            <div v-if="isExpandedL1(`es-${sIdx}`)" class="l1-content">
+            <div
+              v-if="isExpandedL1(`es-${sIdx}`)"
+              class="l1-content"
+            >
               <div
                 v-for="(pg, pIdx) in subtype.groups"
                 :key="`epg-${sIdx}-${pIdx}`"
@@ -425,7 +443,10 @@ const downloadPDF = async () => {
                   <span class="text-right">₱{{ fmt(pg.total) }}</span>
                 </div>
 
-                <div v-if="isExpandedL2(`epg-${sIdx}-${pIdx}`)" class="l3-content ms-6">
+                <div
+                  v-if="isExpandedL2(`epg-${sIdx}-${pIdx}`)"
+                  class="l3-content ms-6"
+                >
                   <div
                     v-for="item in pg.items"
                     :key="item.id"

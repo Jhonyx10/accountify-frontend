@@ -1,7 +1,8 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
-import { useModulePermission } from '@/composables/useModulePermission'
+import { useModulePermission } from '@/plugins/casl/index'
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -10,8 +11,7 @@ definePage({
   },
 })
 
-
-const { canManage } = useModulePermission('revenue')
+const { canManage } = useModulePermission()
 const route = useRoute()
 const loading = ref(true)
 
@@ -31,30 +31,29 @@ interface Revenue {
 }
 
 const revenue = ref<Revenue | null>(null)
+const paymentMethods = ['Bank Transfer', 'Credit Card', 'Cash', 'Check', 'Online Gateway']
 
 const fetchRevenueDetails = async () => {
   try {
     loading.value = true
 
     const revenueId = route.params.id
+    const response = await $api(`/revenues/${revenueId}`)
+    const data = response.data
 
-    // TODO: Replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 500))
-
-    // Mock data
     revenue.value = {
-      id: Number(revenueId),
-      date: '2024-03-22',
-      amount: 4500.00,
-      account: 'Chase Business',
-      account_id: 1,
-      customer: 'Wayne Enterprises',
-      customer_id: 101,
-      category: 'Consulting',
-      reference: 'INV-10022',
-      description: 'Payment for Q1 strategic consulting sessions. Paid via wire transfer.',
-      payment_method: 'Bank Transfer',
-      created_at: '2024-03-22T10:15:00Z',
+      id: data.id,
+      date: data.date,
+      amount: parseFloat(data.amount),
+      account: data.account?.bank_name || 'N/A',
+      account_id: data.account_id,
+      customer: data.customer?.name || null,
+      customer_id: data.customer_id,
+      category: data.category?.name || 'N/A',
+      reference: data.reference,
+      description: data.description || '',
+      payment_method: paymentMethods[data.payment_method - 1] || 'Bank Transfer',
+      created_at: data.created_at,
     }
   }
   catch (error) {
@@ -83,7 +82,7 @@ onMounted(() => {
         </p>
       </div>
       <div class="d-flex gap-4">
-        <VBtn v-if="revenue && canManage" color="warning" variant="tonal" prepend-icon="tabler-edit"
+        <VBtn v-if="revenue && canManage('revenues')" color="warning" variant="tonal" prepend-icon="tabler-edit"
           :to="`/revenues/${revenue.id}/edit`">
           Edit Record
         </VBtn>

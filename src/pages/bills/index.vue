@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { $api } from '@/utils/api'
 import { onMounted, ref } from 'vue'
+import { $api } from '@/utils/api'
+import { useSnackbar } from '@/composables/useSnackbar'
 import { useModulePermission } from '@/plugins/casl/index'
 import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
 
@@ -10,8 +11,8 @@ definePage({
   },
 })
 
-
 const { canManage } = useModulePermission()
+const { showSnackbar } = useSnackbar()
 interface Bill {
   id: number
   bill_id: string
@@ -32,7 +33,7 @@ const selectedStatus = ref<string | null>(null)
 const isDeleteDialogVisible = ref(false)
 const billToDelete = ref<number | null>(null)
 
-const statusOptions = ['All', 'Draft', 'Open', 'Partially Paid', 'Paid', 'Overdue', 'Cancelled']
+const statusOptions = ['All', 'Draft', 'Open', 'Paid', 'Cancelled']
 
 // Table headers
 const headers = [
@@ -55,12 +56,12 @@ const fetchBills = async () => {
         page: page.value,
         per_page: itemsPerPage.value,
         search: search.value,
-        // Optional status filter mapping
         status: selectedStatus.value && selectedStatus.value !== 'All'
           ? statusOptions.indexOf(selectedStatus.value as string) - 1
-          : undefined, // Status mapping assuming Draft=0, Open=1 etc, but we'll re-map it below properly
+          : undefined,
       },
     })
+
     bills.value = response.data
     totalItems.value = response.meta.total
   }
@@ -90,6 +91,7 @@ const confirmDelete = async (confirmed: boolean) => {
   if (confirmed && billToDelete.value) {
     try {
       await $api(`/bills/${billToDelete.value}`, { method: 'DELETE' })
+      showSnackbar('Bill deleted successfully')
       fetchBills()
     }
     catch (error) {
@@ -101,12 +103,11 @@ const confirmDelete = async (confirmed: boolean) => {
 const getStatusColor = (statusValue: number) => {
   const map: Record<number, string> = {
     0: 'secondary', // Draft
-    1: 'info', // Open (Sent?)
-    2: 'primary', // Partially Paid
-    3: 'success', // Paid
-    4: 'error', // Overdue
-    5: 'warning', // Cancelled
+    1: 'info', // Open
+    2: 'success', // Paid
+    3: 'error', // Cancelled
   }
+
   return map[statusValue] || 'secondary'
 }
 
@@ -114,11 +115,10 @@ const getStatusLabel = (statusValue: number) => {
   const map: Record<number, string> = {
     0: 'Draft',
     1: 'Open',
-    2: 'Partially Paid',
-    3: 'Paid',
-    4: 'Overdue',
-    5: 'Cancelled',
+    2: 'Paid',
+    3: 'Cancelled',
   }
+
   return map[statusValue] || 'Draft'
 }
 </script>
@@ -135,7 +135,7 @@ const getStatusLabel = (statusValue: number) => {
           Track outstanding payables, vendor invoices, and expenses
         </p>
       </div>
-      <VBtn color="primary" prepend-icon="tabler-plus" to="/bills/create" :disabled="!canManage('bill')">
+      <VBtn color="primary" prepend-icon="tabler-plus" to="/bills/create" :disabled="!canManage('bills')">
         Create Bill
       </VBtn>
     </div>
@@ -173,11 +173,11 @@ const getStatusLabel = (statusValue: number) => {
         </template>
 
         <template #item.amount="{ item }">
-          <strong>₱{{ item.amount.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}</strong>
+          <strong>₱{{ (item.amount || 0).toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}</strong>
         </template>
 
         <template #item.due_date="{ item }">
-          <span :class="{ 'text-error font-weight-bold': getStatusLabel(item.status) === 'Overdue' }">
+          <span>
             {{ item.due_date }}
           </span>
         </template>
@@ -191,14 +191,14 @@ const getStatusLabel = (statusValue: number) => {
         <template #item.actions="{ item }">
           <VBtn icon="tabler-eye" variant="text" size="small" color="info" :to="`/bills/${item.id}`" />
           <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/bills/${item.id}/edit`"
-            :disabled="!canManage('bill')" />
-          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="handleDelete(item.id)"
-            :disabled="!canManage('bill')" />
+            :disabled="!canManage('bills')" />
+          <VBtn icon="tabler-trash" variant="text" size="small" color="error" :disabled="!canManage('bills')"
+            @click="handleDelete(item.id)" />
         </template>
       </VDataTable>
     </VCard>
 
-    <ConfirmDialog v-model:isDialogVisible="isDeleteDialogVisible"
+    <ConfirmDialog v-model:is-dialog-visible="isDeleteDialogVisible"
       confirmation-question="Are you sure you want to delete this bill?" @confirm="confirmDelete" />
   </div>
 </template>

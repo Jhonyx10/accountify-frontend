@@ -40,9 +40,8 @@ const allCategories = ref<any[]>([])
 const fetchCategories = async () => {
   try {
     const res = await $api('/categories')
-    if (res.success) {
+    if (res.success)
       allCategories.value = res.data
-    }
   }
   catch (error) {
     console.error('Error fetching categories for budget:', error)
@@ -154,7 +153,7 @@ const submitForm = async () => {
     isSubmitting.value = true
     try {
       // Clean up empty data
-      const res = await $api('/api/budgets', {
+      const res = await $api('/budgets', {
         method: 'POST',
         body: form.value,
       })
@@ -280,7 +279,7 @@ const submitForm = async () => {
         <VCardText class="bg-var-theme-background border-t pa-4 d-flex justify-end pr-6">
           <div class="text-subtitle-1 font-weight-bold">
             Total Budgeted Income: <span class="text-success ml-2">₱{{ totalIncome.toLocaleString('en-PH', {
-              minimumFractionDigits: 2
+              minimumFractionDigits: 2,
             }) }}</span>
           </div>
         </VCardText>
@@ -343,7 +342,7 @@ const submitForm = async () => {
         <VCardText class="bg-var-theme-background border-t pa-4 d-flex justify-end pr-6">
           <div class="text-subtitle-1 font-weight-bold">
             Total Budgeted Expense: <span class="text-error ml-2">₱{{ totalExpense.toLocaleString('en-PH', {
-              minimumFractionDigits: 2
+              minimumFractionDigits: 2,
             }) }}</span>
           </div>
         </VCardText>

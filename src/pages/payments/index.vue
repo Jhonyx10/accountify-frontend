@@ -10,7 +10,6 @@ definePage({
   },
 })
 
-
 const { canManage } = useModulePermission()
 interface Payment {
   id: number
@@ -68,7 +67,7 @@ const fetchPayments = async () => {
       vendor: item.vender ? item.vender.name : null,
       bill_number: item.bill ? `BILL-${String(item.bill.bill_id).padStart(4, '0')}` : null,
       category: item.category_id || 'Other', // Update this based on your category model if needed
-      reference: item.reference || 'PAY-' + item.id,
+      reference: item.reference || `PAY-${item.id}`,
     }))
 
     payments.value = Object.freeze(data) as Payment[]
@@ -121,7 +120,12 @@ const confirmDelete = async (confirmed: boolean) => {
           Track outgoing funds, expenses, and bill settlements
         </p>
       </div>
-      <VBtn color="primary" prepend-icon="tabler-plus" to="/payments/create" :disabled="!canManage('payment')">
+      <VBtn
+        color="primary"
+        prepend-icon="tabler-plus"
+        to="/payments/create"
+        :disabled="!canManage('payments')"
+      >
         Record Payment
       </VBtn>
     </div>
@@ -130,16 +134,42 @@ const confirmDelete = async (confirmed: boolean) => {
     <VCard class="mb-6">
       <VCardText>
         <VRow>
-          <VCol cols="12" md="4">
-            <VTextField v-model="search" placeholder="Search reference, vendor or account..."
-              prepend-inner-icon="tabler-search" clearable @keyup.enter="handleSearch" @click:clear="handleSearch" />
+          <VCol
+            cols="12"
+            md="4"
+          >
+            <VTextField
+              v-model="search"
+              placeholder="Search reference, vendor or account..."
+              prepend-inner-icon="tabler-search"
+              clearable
+              @keyup.enter="handleSearch"
+              @click:clear="handleSearch"
+            />
           </VCol>
-          <VCol cols="12" md="3">
-            <VSelect v-model="selectedCategory" :items="categoryOptions" label="Category" placeholder="All Categories"
-              clearable @update:model-value="handleSearch" />
+          <VCol
+            cols="12"
+            md="3"
+          >
+            <VSelect
+              v-model="selectedCategory"
+              :items="categoryOptions"
+              label="Category"
+              placeholder="All Categories"
+              clearable
+              @update:model-value="handleSearch"
+            />
           </VCol>
-          <VCol cols="12" md="2">
-            <VBtn color="primary" block class="mt-1" @click="handleSearch">
+          <VCol
+            cols="12"
+            md="2"
+          >
+            <VBtn
+              color="primary"
+              block
+              class="mt-1"
+              @click="handleSearch"
+            >
               Search
             </VBtn>
           </VCol>
@@ -149,11 +179,21 @@ const confirmDelete = async (confirmed: boolean) => {
 
     <!-- Data Table -->
     <VCard>
-      <VDataTable :headers="headers as any" :items="payments" :loading="loading" :items-per-page="itemsPerPage"
-        :page="page" :items-length="totalItems" @update:page="page = $event; fetchPayments()"
-        @update:items-per-page="itemsPerPage = $event; fetchPayments()">
+      <VDataTable
+        :headers="headers as any"
+        :items="payments"
+        :loading="loading"
+        :items-per-page="itemsPerPage"
+        :page="page"
+        :items-length="totalItems"
+        @update:page="page = $event; fetchPayments()"
+        @update:items-per-page="itemsPerPage = $event; fetchPayments()"
+      >
         <template #item.reference="{ item }">
-          <RouterLink :to="`/payments/${item.id}`" class="text-primary font-weight-medium text-decoration-none">
+          <RouterLink
+            :to="`/payments/${item.id}`"
+            class="text-primary font-weight-medium text-decoration-none"
+          >
             {{ item.reference }}
           </RouterLink>
         </template>
@@ -165,26 +205,54 @@ const confirmDelete = async (confirmed: boolean) => {
 
         <template #item.bill_number="{ item }">
           <span v-if="item.bill_number">{{ item.bill_number }}</span>
-          <span v-else class="text-medium-emphasis text-caption font-italic">Direct Pay</span>
+          <span
+            v-else
+            class="text-medium-emphasis text-caption font-italic"
+          >Direct Pay</span>
         </template>
 
         <template #item.category="{ item }">
-          <VChip size="small" variant="tonal" color="warning">
+          <VChip
+            size="small"
+            variant="tonal"
+            color="warning"
+          >
             {{ item.category }}
           </VChip>
         </template>
 
         <template #item.actions="{ item }">
-          <VBtn icon="tabler-eye" variant="text" size="small" color="info" :to="`/payments/${item.id}`" />
-          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/payments/${item.id}/edit`"
-            :disabled="!canManage('payment')" />
-          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="handleDelete(item.id)"
-            :disabled="!canManage('payment')" />
+          <VBtn
+            icon="tabler-eye"
+            variant="text"
+            size="small"
+            color="info"
+            :to="`/payments/${item.id}`"
+          />
+          <VBtn
+            icon="tabler-edit"
+            variant="text"
+            size="small"
+            color="warning"
+            :to="`/payments/${item.id}/edit`"
+            :disabled="!canManage('payments')"
+          />
+          <VBtn
+            icon="tabler-trash"
+            variant="text"
+            size="small"
+            color="error"
+            :disabled="!canManage('payments')"
+            @click="handleDelete(item.id)"
+          />
         </template>
       </VDataTable>
     </VCard>
 
-    <ConfirmDialog v-model:isDialogVisible="isDeleteDialogVisible"
-      confirmation-question="Are you sure you want to delete this payment record?" @confirm="confirmDelete" />
+    <ConfirmDialog
+      v-model:is-dialog-visible="isDeleteDialogVisible"
+      confirmation-question="Are you sure you want to delete this payment record?"
+      @confirm="confirmDelete"
+    />
   </div>
 </template>

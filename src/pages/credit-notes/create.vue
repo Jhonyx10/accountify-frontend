@@ -1,7 +1,10 @@
 <script setup lang="ts">
-import { $api } from '@/utils/api'
-import { onMounted, ref } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 import { useRouter } from 'vue-router'
+import { $api } from '@/utils/api'
+import { useSnackbar } from '@/composables/useSnackbar'
+
+const { showSnackbar } = useSnackbar()
 
 definePage({
   meta: {
@@ -13,7 +16,8 @@ definePage({
 const router = useRouter()
 
 const form = ref({
-  customer_id: null as number | null,
+  customer: null as number | null,
+  invoice: null as number | null,
   date: new Date().toISOString().split('T')[0],
   reference: `CN-${Math.floor(1000 + Math.random() * 9000)}`,
   amount: null as number | null,
@@ -21,9 +25,8 @@ const form = ref({
   description: '',
 })
 
-
-const invoices = ref<any[]>([])
-const loadingData = ref(false)
+const invoicesData = ref<{ title: string; value: number }[]>([])
+const loadingInvoices = ref(false)
 
 const loading = ref(false)
 const formRef = ref()
@@ -39,6 +42,7 @@ const statusOptions = ['Draft', 'Sent', 'Applied']
 const fetchData = async () => {
   try {
     const response = await $api('/customers')
+
     customers.value = (response.data || []).map((c: any) => ({
       title: c.name,
       value: c.id,
@@ -48,6 +52,39 @@ const fetchData = async () => {
     console.error('Error fetching customers:', error)
   }
 }
+
+const fetchInvoices = async (customerId: number) => {
+  try {
+    loadingInvoices.value = true
+
+    const response = await $api('/invoices', {
+      params: { customer_id: customerId },
+    })
+
+    invoicesData.value = (response.data || []).map((inv: any) => ({
+      title: `Invoice #${inv.invoice_id} (${inv.issue_date})`,
+      value: inv.id,
+    }))
+  }
+  catch (error) {
+    console.error('Error fetching invoices:', error)
+    invoicesData.value = []
+  }
+  finally {
+    loadingInvoices.value = false
+  }
+}
+
+watch(() => form.value.customer, newVal => {
+  if (newVal) {
+    fetchInvoices(newVal)
+    form.value.invoice = null
+  }
+  else {
+    invoicesData.value = []
+    form.value.invoice = null
+  }
+})
 
 onMounted(() => {
   fetchData()
@@ -61,12 +98,10 @@ const submitForm = async () => {
     try {
       await $api('/credit-notes', {
         method: 'POST',
-        body: {
-          ...form.value,
-          credit_note_id: form.value.reference, // Mapping to backend field
-        },
+        body: form.value,
       })
 
+      showSnackbar('Credit note created successfully!')
       router.push('/credit-notes')
     }
     catch (error) {
@@ -104,13 +139,13 @@ const submitForm = async () => {
             <VForm ref="formRef" @submit.prevent="submitForm">
               <VRow>
                 <VCol cols="12" md="6">
-                  <VSelect v-model="form.customer_id" :items="customers" label="Customer" :rules="[rules.required]"
+                  <VSelect v-model="form.customer" :items="customers" label="Customer" :rules="[rules.required]"
                     required prepend-inner-icon="tabler-user" />
                 </VCol>
 
                 <VCol cols="12" md="6">
-                  <VSelect v-model="form.invoice" :items="invoices" label="Apply to Invoice" :rules="[rules.required]"
-                    :loading="loadingData" :disabled="!form.customer_id" required
+                  <VSelect v-model="form.invoice" :items="invoicesData" label="Apply to Invoice"
+                    :rules="[rules.required]" :loading="loadingInvoices" :disabled="!form.customer" required
                     prepend-inner-icon="tabler-file-invoice" />
                 </VCol>
 

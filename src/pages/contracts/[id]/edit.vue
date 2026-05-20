@@ -70,6 +70,7 @@ const fetchContract = async () => {
     const { data, error } = await useApi(`/contracts/${contractId}`).get().json()
     if (!error.value && data.value) {
       const item = data.value.data
+
       form.value = {
         customer: item.customer,
         subject: item.subject,
@@ -127,11 +128,17 @@ const submitForm = async () => {
           Edit Contract
         </h2>
         <div class="d-flex align-center gap-2">
-          <RouterLink to="/contracts" class="text-primary text-decoration-none font-weight-medium">
+          <RouterLink
+            to="/contracts"
+            class="text-primary text-decoration-none font-weight-medium"
+          >
             Contracts
           </RouterLink>
           <span class="text-medium-emphasis">/</span>
-          <RouterLink :to="`/contracts/${contractId}`" class="text-primary text-decoration-none font-weight-medium">
+          <RouterLink
+            :to="`/contracts/${contractId}`"
+            class="text-primary text-decoration-none font-weight-medium"
+          >
             {{ form.subject || 'Contract' }}
           </RouterLink>
           <span class="text-medium-emphasis">/</span>
@@ -139,66 +146,146 @@ const submitForm = async () => {
         </div>
       </div>
       <div class="d-flex gap-3">
-        <VBtn variant="tonal" color="secondary" :to="`/contracts/${contractId}`">
+        <VBtn
+          variant="tonal"
+          color="secondary"
+          :to="`/contracts/${contractId}`"
+        >
           Cancel
         </VBtn>
-        <VBtn color="primary" :loading="isSubmitting" :disabled="loading" @click="submitForm">
+        <VBtn
+          color="primary"
+          :loading="isSubmitting"
+          :disabled="loading"
+          @click="submitForm"
+        >
           Update Contract
         </VBtn>
       </div>
     </div>
 
-    <VRow v-if="loading" justify="center" class="mt-10">
-      <VProgressCircular indeterminate color="primary" />
+    <VRow
+      v-if="loading"
+      justify="center"
+      class="mt-10"
+    >
+      <VProgressCircular
+        indeterminate
+        color="primary"
+      />
     </VRow>
 
     <VRow v-else>
-      <VCol cols="12" md="8">
+      <VCol
+        cols="12"
+        md="8"
+      >
         <VCard class="mb-6">
           <VCardTitle class="pa-6 border-b">
             Contract Details
           </VCardTitle>
           <VCardText class="pa-6">
-            <VForm ref="formRef" @submit.prevent="submitForm">
+            <VForm
+              ref="formRef"
+              @submit.prevent="submitForm"
+            >
               <VRow>
                 <VCol cols="12">
-                  <VTextField v-model="form.subject" label="Subject" placeholder="e.g. Website Maintenance 2024"
-                    :rules="[rules.required]" required />
+                  <VTextField
+                    v-model="form.subject"
+                    label="Subject"
+                    placeholder="e.g. Website Maintenance 2024"
+                    :rules="[rules.required]"
+                    required
+                  />
                 </VCol>
 
-                <VCol cols="12" md="6">
-                  <VSelect v-model="form.customer" :items="customers" label="Customer" :rules="[rules.required]"
-                    required />
+                <VCol
+                  cols="12"
+                  md="6"
+                >
+                  <VSelect
+                    v-model="form.customer"
+                    :items="customers"
+                    label="Customer"
+                    :rules="[rules.required]"
+                    required
+                  />
                 </VCol>
 
-                <VCol cols="12" md="6">
-                  <VSelect v-model="form.type" :items="contractTypes" label="Contract Type" :rules="[rules.required]"
-                    required />
+                <VCol
+                  cols="12"
+                  md="6"
+                >
+                  <VSelect
+                    v-model="form.type"
+                    :items="contractTypes"
+                    label="Contract Type"
+                    :rules="[rules.required]"
+                    required
+                  />
                 </VCol>
 
-                <VCol cols="12" md="6">
-                  <VTextField v-model="form.value" label="Contract Value" type="number" prefix="₱"
-                    :rules="[rules.required]" required />
+                <VCol
+                  cols="12"
+                  md="6"
+                >
+                  <VTextField
+                    v-model="form.value"
+                    label="Contract Value"
+                    type="number"
+                    prefix="₱"
+                    :rules="[rules.required]"
+                    required
+                  />
                 </VCol>
 
-                <VCol cols="12" md="6">
-                  <VSelect v-model="form.edit_status" :items="statuses" label="Status" :rules="[rules.required]"
-                    required />
+                <VCol
+                  cols="12"
+                  md="6"
+                >
+                  <VSelect
+                    v-model="form.edit_status"
+                    :items="statuses"
+                    label="Status"
+                    :rules="[rules.required]"
+                    required
+                  />
                 </VCol>
 
-                <VCol cols="12" md="6">
-                  <AppDateTimePicker v-model="form.start_date" label="Start Date"
-                    :config="{ enableTime: false, dateFormat: 'Y-m-d' }" :rules="[rules.required]" required />
+                <VCol
+                  cols="12"
+                  md="6"
+                >
+                  <AppDateTimePicker
+                    v-model="form.start_date"
+                    label="Start Date"
+                    :config="{ enableTime: false, dateFormat: 'Y-m-d' }"
+                    :rules="[rules.required]"
+                    required
+                  />
                 </VCol>
 
-                <VCol cols="12" md="6">
-                  <AppDateTimePicker v-model="form.end_date" label="End Date"
-                    :config="{ enableTime: false, dateFormat: 'Y-m-d' }" :rules="[rules.required]" required />
+                <VCol
+                  cols="12"
+                  md="6"
+                >
+                  <AppDateTimePicker
+                    v-model="form.end_date"
+                    label="End Date"
+                    :config="{ enableTime: false, dateFormat: 'Y-m-d' }"
+                    :rules="[rules.required]"
+                    required
+                  />
                 </VCol>
 
                 <VCol cols="12">
-                  <VTextarea v-model="form.description" label="Description" rows="4"
-                    placeholder="Contract terms and description..." />
+                  <VTextarea
+                    v-model="form.description"
+                    label="Description"
+                    rows="4"
+                    placeholder="Contract terms and description..."
+                  />
                 </VCol>
               </VRow>
             </VForm>
@@ -206,7 +293,10 @@ const submitForm = async () => {
         </VCard>
       </VCol>
 
-      <VCol cols="12" md="4">
+      <VCol
+        cols="12"
+        md="4"
+      >
         <VCard class="mb-6">
           <VCardTitle class="pa-6 border-b">
             Additional Info
@@ -214,8 +304,12 @@ const submitForm = async () => {
           <VCardText class="pa-6">
             <VRow>
               <VCol cols="12">
-                <VTextarea v-model="form.notes" label="Private Notes" rows="5"
-                  placeholder="Internal notes not visible to customer..." />
+                <VTextarea
+                  v-model="form.notes"
+                  label="Private Notes"
+                  rows="5"
+                  placeholder="Internal notes not visible to customer..."
+                />
               </VCol>
             </VRow>
           </VCardText>

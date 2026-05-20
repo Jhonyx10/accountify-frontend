@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { $api } from '@/utils/api'
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { $api } from '@/utils/api'
+import MessageDialog from '@/components/dialogs/MessageDialog.vue'
 
 definePage({
   meta: {
@@ -11,13 +12,20 @@ definePage({
   },
 })
 
-
 const router = useRouter()
 const route = useRoute()
 const journalId = route.params.id
 
 const isSubmitting = ref(false)
 const loading = ref(true)
+
+const isMessageDialogVisible = ref(false)
+const messageContent = ref('')
+
+const showMessage = (message: string) => {
+  messageContent.value = message
+  isMessageDialogVisible.value = true
+}
 
 interface JournalLine {
   id: number
@@ -48,29 +56,33 @@ onMounted(async () => {
     loading.value = true
 
     const [accountsRes, entryRes]: any = await Promise.all([
-        $api('/chart-of-accounts', { params: { per_page: -1 } }),
-        $api(`/journal-entries/${journalId}`)
-    ]);
+      $api('/chart-of-accounts', { params: { per_page: -1 } }),
+      $api(`/journal-entries/${journalId}`),
+    ])
 
-    const accountsData = accountsRes.data || accountsRes;
+    const accountsData = accountsRes.data || accountsRes
+
     accounts.value = accountsData.map((a: any) => ({
-        title: a.code ? `${a.code} - ${a.name}` : a.name,
-        value: a.id
-    }));
+      title: a.code ? `${a.code} - ${a.name}` : a.name,
+      value: a.id,
+    }))
 
-    const data = entryRes.data || entryRes;
+    const data = entryRes.data || entryRes
+
     form.value = {
       journal_id: data.journal_id || '',
       date: data.date || '',
       reference: data.reference || '',
       description: data.description || '',
-      lines: data.items ? data.items.map((line: any, idx: number) => ({
+      lines: data.items
+        ? data.items.map((line: any, idx: number) => ({
           id: line.id || idx,
           account_id: line.account,
           description: line.description || '',
           debit: Number(line.debit) || null,
           credit: Number(line.credit) || null,
-      })) : [],
+        }))
+        : [],
     }
   }
   catch (error) {
@@ -140,7 +152,7 @@ const submitForm = async () => {
 
   // Validate balance
   if (!isBalanced.value) {
-    alert('Journal entry is out of balance. Total debits must equal total credits.')
+    showMessage('Journal entry is out of balance. Total debits must equal total credits.')
 
     return
   }
@@ -149,15 +161,15 @@ const submitForm = async () => {
     isSubmitting.value = true
     try {
       const payload = {
-          date: form.value.date,
-          reference: form.value.reference,
-          description: form.value.description,
-          items: form.value.lines.map(line => ({
-              account: line.account_id,
-              description: line.description,
-              debit: Number(line.debit) || 0,
-              credit: Number(line.credit) || 0,
-          }))
+        date: form.value.date,
+        reference: form.value.reference,
+        description: form.value.description,
+        items: form.value.lines.map(line => ({
+          account: line.account_id,
+          description: line.description,
+          debit: Number(line.debit) || 0,
+          credit: Number(line.credit) || 0,
+        })),
       }
 
       await $api(`/journal-entries/${journalId}`, { method: 'PUT', body: payload })
@@ -363,7 +375,7 @@ const submitForm = async () => {
                     :disabled="form.lines.length <= 2"
                     class="mt-1"
                     @click="removeLine(index)"
- />
+                  />
                 </td>
               </tr>
             </tbody>
@@ -377,7 +389,7 @@ const submitForm = async () => {
               variant="tonal"
               prepend-icon="tabler-plus"
               @click="addLine"
->
+            >
               Add Line
             </VBtn>
           </div>
@@ -449,6 +461,13 @@ const submitForm = async () => {
         </VCardText>
       </VCard>
     </VForm>
+
+    <MessageDialog
+      v-model:is-dialog-visible="isMessageDialogVisible"
+      :message="messageContent"
+      color="error"
+      icon="tabler-alert-circle"
+    />
   </div>
 </template>
 

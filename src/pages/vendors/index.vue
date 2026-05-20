@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import { $api } from '@/utils/api'
 import { onMounted, ref } from 'vue'
+import { $api } from '@/utils/api'
 import { useModulePermission } from '@/plugins/casl/index'
 import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
+import { useSnackbar } from '@/composables/useSnackbar'
+
+const { showSnackbar } = useSnackbar()
 
 // Define route meta
 definePage({
@@ -10,7 +13,6 @@ definePage({
     title: 'Vendors',
   },
 })
-
 
 const { canManage } = useModulePermission()
 interface Vendor {
@@ -85,7 +87,9 @@ const confirmDelete = async (confirmed: boolean) => {
   if (confirmed && vendorToDelete.value) {
     try {
       await $api(`/venders/${vendorToDelete.value}`, { method: 'DELETE' })
+      showSnackbar('Vendor deleted successfully!')
       fetchVendors()
+
     }
     catch (error) {
       console.error('Error deleting vendor:', error)
@@ -95,10 +99,13 @@ const confirmDelete = async (confirmed: boolean) => {
 
 // Format date
 const formatDate = (dateString: string) => {
-  if (!dateString) return ''
+  if (!dateString)
+    return ''
+
   // Convert standard SQL datetime 'YYYY-MM-DD HH:MM:SS' strings to UTC ISO format for proper local time zone conversion
-  const parsedStr = dateString.includes('T') ? dateString : dateString.replace(' ', 'T') + 'Z'
+  const parsedStr = dateString.includes('T') ? dateString : `${dateString.replace(' ', 'T')}Z`
   const date = new Date(parsedStr)
+
   return `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, '0')}-${String(date.getDate()).padStart(2, '0')} ${date.toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit', hour12: true })}`
 }
 </script>
@@ -115,11 +122,7 @@ const formatDate = (dateString: string) => {
           Manage your vendors and suppliers
         </p>
       </div>
-      <VBtn
-        color="primary"
-        prepend-icon="tabler-plus"
-        to="/vendors/create"
-       :disabled="!canManage('vendor')">
+      <VBtn color="primary" prepend-icon="tabler-plus" to="/vendors/create" :disabled="!canManage('vendors')">
         Add Vendor
       </VBtn>
     </div>
@@ -128,28 +131,12 @@ const formatDate = (dateString: string) => {
     <VCard class="mb-6">
       <VCardText>
         <VRow>
-          <VCol
-            cols="12"
-            md="4"
-          >
-            <VTextField
-              v-model="search"
-              placeholder="Search vendors..."
-              prepend-inner-icon="tabler-search"
-              clearable
-              @keyup.enter="handleSearch"
-              @click:clear="handleSearch"
-            />
+          <VCol cols="12" md="4">
+            <VTextField v-model="search" placeholder="Search vendors..." prepend-inner-icon="tabler-search" clearable
+              @keyup.enter="handleSearch" @click:clear="handleSearch" />
           </VCol>
-          <VCol
-            cols="12"
-            md="2"
-          >
-            <VBtn
-              color="primary"
-              block
-              @click="handleSearch"
-            >
+          <VCol cols="12" md="2">
+            <VBtn color="primary" block @click="handleSearch">
               Search
             </VBtn>
           </VCol>
@@ -159,16 +146,9 @@ const formatDate = (dateString: string) => {
 
     <!-- Data Table -->
     <VCard>
-      <VDataTable
-        :headers="headers"
-        :items="vendors"
-        :loading="loading"
-        :items-per-page="itemsPerPage"
-        :page="page"
-        :items-length="totalItems"
-        @update:page="page = $event; fetchVendors()"
-        @update:items-per-page="itemsPerPage = $event; fetchVendors()"
-      >
+      <VDataTable :headers="headers" :items="vendors" :loading="loading" :items-per-page="itemsPerPage" :page="page"
+        :items-length="totalItems" @update:page="page = $event; fetchVendors()"
+        @update:items-per-page="itemsPerPage = $event; fetchVendors()">
         <template #item.vender_id="{ item }">
           <span class="font-weight-medium">VEND-{{ String(item.vender_id).padStart(4, '0') }}</span>
         </template>
@@ -178,33 +158,16 @@ const formatDate = (dateString: string) => {
         </template>
 
         <template #item.actions="{ item }">
-          <VBtn
-            icon="tabler-eye"
-            variant="text"
-            size="small"
-            color="info"
-            :to="`/vendors/${item.id}`"
-          />
-          <VBtn
-            icon="tabler-edit"
-            variant="text"
-            size="small"
-            color="warning"
-            :to="`/vendors/${item.id}/edit`" :disabled="!canManage('vendor')" />
-          <VBtn
-            icon="tabler-trash"
-            variant="text"
-            size="small"
-            color="error"
-            @click="handleDelete(item.id)" :disabled="!canManage('vendor')" />
+          <VBtn icon="tabler-eye" variant="text" size="small" color="info" :to="`/vendors/${item.id}`" />
+          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/vendors/${item.id}/edit`"
+            :disabled="!canManage('vendors')" />
+          <VBtn icon="tabler-trash" variant="text" size="small" color="error" :disabled="!canManage('vendors')"
+            @click="handleDelete(item.id)" />
         </template>
       </VDataTable>
     </VCard>
 
-    <ConfirmDialog
-      v-model:isDialogVisible="isDeleteDialogVisible"
-      confirmation-question="Are you sure you want to delete this vendor?"
-      @confirm="confirmDelete"
-    />
+    <ConfirmDialog v-model:is-dialog-visible="isDeleteDialogVisible"
+      confirmation-question="Are you sure you want to delete this vendor?" @confirm="confirmDelete" />
   </div>
 </template>

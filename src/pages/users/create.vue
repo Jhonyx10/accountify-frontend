@@ -27,8 +27,10 @@ const roles = ref<string[]>([])
 const fetchRoles = async () => {
   try {
     const res = await $api('/roles')
+
     roles.value = res.data.map((r: any) => r.name)
-  } catch (error) {
+  }
+  catch (error) {
     console.error('Error fetching roles:', error)
   }
 }
@@ -84,7 +86,12 @@ const submitForm = async () => {
           Add a new staff member to your company
         </p>
       </div>
-      <VBtn color="secondary" variant="tonal" prepend-icon="tabler-arrow-left" to="/users">
+      <VBtn
+        color="secondary"
+        variant="tonal"
+        prepend-icon="tabler-arrow-left"
+        to="/users"
+      >
         Back to Users
       </VBtn>
     </div>
@@ -92,7 +99,10 @@ const submitForm = async () => {
     <!-- Form Card -->
     <VCard>
       <VCardText>
-        <VForm ref="formRef" @submit.prevent="submitForm">
+        <VForm
+          ref="formRef"
+          @submit.prevent="submitForm"
+        >
           <VRow>
             <!-- User Details -->
             <VCol cols="12">
@@ -101,23 +111,57 @@ const submitForm = async () => {
               </h6>
             </VCol>
 
-            <VCol cols="12" md="6">
-              <VTextField v-model="form.name" label="Full Name" placeholder="John Doe" :rules="[rules.required]"
-                required />
+            <VCol
+              cols="12"
+              md="6"
+            >
+              <VTextField
+                v-model="form.name"
+                label="Full Name"
+                placeholder="John Doe"
+                :rules="[rules.required]"
+                required
+              />
             </VCol>
 
-            <VCol cols="12" md="6">
-              <VTextField v-model="form.email" label="Email Address" placeholder="john@example.com" type="email"
-                :rules="[rules.required, rules.email]" required />
+            <VCol
+              cols="12"
+              md="6"
+            >
+              <VTextField
+                v-model="form.email"
+                label="Email Address"
+                placeholder="john@example.com"
+                type="email"
+                :rules="[rules.required, rules.email]"
+                required
+              />
             </VCol>
 
-            <VCol cols="12" md="6">
-              <VSelect v-model="form.role" :items="roles" label="Assigned Role" placeholder="Select a role"
-                :rules="[rules.required]" required />
+            <VCol
+              cols="12"
+              md="6"
+            >
+              <VSelect
+                v-model="form.role"
+                :items="roles"
+                label="Assigned Role"
+                placeholder="Select a role"
+                :rules="[rules.required]"
+                required
+              />
             </VCol>
 
-            <VCol cols="12" md="6">
-              <VSwitch v-model="form.is_active" label="Account Active" color="primary" inset />
+            <VCol
+              cols="12"
+              md="6"
+            >
+              <VSwitch
+                v-model="form.is_active"
+                label="Account Active"
+                color="primary"
+                inset
+              />
             </VCol>
 
             <!-- Password -->
@@ -128,21 +172,49 @@ const submitForm = async () => {
               </h6>
             </VCol>
 
-            <VCol cols="12" md="6">
-              <VTextField v-model="form.password" label="Password" type="password" :rules="[rules.required]" required />
+            <VCol
+              cols="12"
+              md="6"
+            >
+              <VTextField
+                v-model="form.password"
+                label="Password"
+                type="password"
+                :rules="[rules.required]"
+                required
+              />
             </VCol>
 
-            <VCol cols="12" md="6">
-              <VTextField v-model="form.password_confirmation" label="Confirm Password" type="password"
-                :rules="[rules.required, rules.matchPassword]" required />
+            <VCol
+              cols="12"
+              md="6"
+            >
+              <VTextField
+                v-model="form.password_confirmation"
+                label="Confirm Password"
+                type="password"
+                :rules="[rules.required, rules.matchPassword]"
+                required
+              />
             </VCol>
 
             <!-- Submit Button -->
-            <VCol cols="12" class="d-flex gap-4 mt-4">
-              <VBtn type="submit" color="primary" :loading="loading">
+            <VCol
+              cols="12"
+              class="d-flex gap-4 mt-4"
+            >
+              <VBtn
+                type="submit"
+                color="primary"
+                :loading="loading"
+              >
                 Create User
               </VBtn>
-              <VBtn color="secondary" variant="tonal" to="/users">
+              <VBtn
+                color="secondary"
+                variant="tonal"
+                to="/users"
+              >
                 Cancel
               </VBtn>
             </VCol>
