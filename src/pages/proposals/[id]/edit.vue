@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
-import { useApi } from '@/composables/useApi'
+import { $api } from '@/utils/api'
+import { useSnackbar } from '@/composables/useSnackbar'
+
+const { showSnackbar } = useSnackbar()
 
 definePage({
   meta: {
@@ -37,15 +40,11 @@ const loadingForm = ref(true)
 const loadingSubmit = ref(false)
 const formRef = ref()
 const isConverted = ref(false)
-const snackbar = ref(false)
-const snackbarText = ref('')
-const snackbarColor = ref('success')
+
 
 const rules = {
   required: (value: any) => !!value || value === 0 || 'Required.',
 }
-
-import { $api } from '@/utils/api'
 
 // Mock Select Options
 const customers = ref<{ title: string; value: number }[]>([])
@@ -67,7 +66,7 @@ const fetchReferenceData = async () => {
       products.value = productData.value.data.map((p: any) => ({
         title: p.name,
         value: p.id,
-        price: parseFloat(p.sale_price || p.price || 0),
+        price: Number.parseFloat(p.sale_price || p.price || 0),
       }))
     }
 
@@ -86,7 +85,7 @@ const fetchReferenceData = async () => {
         ...taxData.value.data.map((t: any) => ({
           title: `${t.name} (${t.rate}%)`,
           value: t.id,
-          rate: parseFloat(t.rate),
+          rate: Number.parseFloat(t.rate),
         })),
       ]
     }
@@ -113,13 +112,14 @@ const fetchProposalData = async () => {
     const [proposalRes, custRes, prodRes] = await Promise.all([
       $api(`/proposals/${proposalId}`),
       $api('/customers?per_page=100'),
-      $api('/products?per_page=100')
+      $api('/products?per_page=100'),
     ])
 
     customers.value = (custRes.data || []).map((c: any) => ({ title: c.name, value: c.id }))
     products.value = (prodRes.data || []).map((p: any) => ({ title: p.name, value: p.id, price: Number(p.sale_price) || 0 }))
 
     const proposal = proposalRes.data
+
     form.value = {
       customer_id: proposal.customer_id || null,
       issue_date: proposal.issue_date ? proposal.issue_date.split('T')[0] : '',
@@ -135,14 +135,17 @@ const fetchProposalData = async () => {
         description: i.description || '',
         quantity: Number(i.quantity) || 1,
         price: Number(i.price) || 0,
-        tax_rate: Number(i.tax) || 0
+        tax_rate: Number(i.tax) || 0,
       }))
-    } else {
-      items.value = [ { id: Date.now(), product_id: null, description: '', quantity: 1, price: 0, tax_rate: 0 } ]
     }
-  } catch (error) {
+    else {
+      items.value = [{ id: Date.now(), product_id: null, description: '', quantity: 1, price: 0, tax_rate: 0 }]
+    }
+  }
+  catch (error) {
     console.error('Error fetching proposal data:', error)
     showSnackbar('Failed to load proposal data', 'error')
+
   }
   finally {
     loadingForm.value = false
@@ -206,11 +209,7 @@ const grandTotal = computed(() => {
   return subtotal.value + totalTax.value
 })
 
-const showSnackbar = (text: string, color: string = 'success') => {
-  snackbarText.value = text
-  snackbarColor.value = color
-  snackbar.value = true
-}
+
 
 const submitForm = async () => {
   const { valid } = await formRef.value.validate()
@@ -251,6 +250,7 @@ const submitForm = async () => {
         const errData = data.value
         if (errData?.errors) {
           const firstError = Object.values(errData.errors)[0]
+
           showSnackbar(Array.isArray(firstError) ? firstError[0] as string : String(firstError), 'error')
         }
         else {
@@ -260,7 +260,8 @@ const submitForm = async () => {
         return
       }
 
-      showSnackbar('Proposal updated successfully!', 'success')
+      showSnackbar('Proposal updated successfully!')
+
       router.push(`/proposals/${route.params.id}`)
     }
     catch (error) {
@@ -290,116 +291,51 @@ onMounted(() => {
           Modify estimate details and line items
         </p>
       </div>
-      <VBtn
-        color="secondary"
-        variant="tonal"
-        prepend-icon="tabler-arrow-left"
-        to="/proposals"
-      >
+      <VBtn color="secondary" variant="tonal" prepend-icon="tabler-arrow-left" to="/proposals">
         Back
       </VBtn>
     </div>
 
     <!-- Converted Warning -->
-    <VAlert
-      v-if="isConverted"
-      color="warning"
-      variant="tonal"
-      icon="tabler-alert-triangle"
-      class="mb-6"
-    >
+    <VAlert v-if="isConverted" color="warning" variant="tonal" icon="tabler-alert-triangle" class="mb-6">
       This proposal has been converted to an invoice and cannot be edited.
     </VAlert>
 
     <!-- Skeleton -->
     <VRow v-if="loadingForm">
-      <VCol
-        cols="12"
-        class="text-center py-12"
-      >
-        <VProgressCircular
-          indeterminate
-          color="primary"
-        />
+      <VCol cols="12" class="text-center py-12">
+        <VProgressCircular indeterminate color="primary" />
         <p class="mt-4 text-medium-emphasis">
           Loading proposal data...
         </p>
       </VCol>
     </VRow>
 
-    <VForm
-      v-else-if="!isConverted"
-      ref="formRef"
-      @submit.prevent="submitForm"
-    >
+    <VForm v-else-if="!isConverted" ref="formRef" @submit.prevent="submitForm">
       <VRow>
         <!-- Top Section: Customer & Dates -->
         <VCol cols="12">
           <VCard title="Proposal Details">
             <VCardText>
               <VRow>
-                <VCol
-                  cols="12"
-                  md="6"
-                >
-                  <VSelect
-                    v-model="form.customer_id"
-                    :items="customers"
-                    label="Customer"
-                    placeholder="Select Customer"
-                    :rules="[rules.required]"
-                    required
-                  />
+                <VCol cols="12" md="6">
+                  <VSelect v-model="form.customer_id" :items="customers" label="Customer" placeholder="Select Customer"
+                    :rules="[rules.required]" required />
                 </VCol>
-                <VCol
-                  cols="12"
-                  md="6"
-                >
-                  <VSelect
-                    v-model="form.category_id"
-                    :items="categories"
-                    label="Category"
-                    placeholder="Select Category"
-                    :rules="[rules.required]"
-                    required
-                  />
+                <VCol cols="12" md="6">
+                  <VSelect v-model="form.category_id" :items="categories" label="Category" placeholder="Select Category"
+                    :rules="[rules.required]" required />
                 </VCol>
 
-                <VCol
-                  cols="12"
-                  md="4"
-                >
-                  <AppDateTimePicker
-                    v-model="form.issue_date"
-                    label="Issue Date"
-                    :rules="[rules.required]"
-                    required
-                  />
+                <VCol cols="12" md="4">
+                  <AppDateTimePicker v-model="form.issue_date" label="Issue Date" :rules="[rules.required]" required />
                 </VCol>
-                <VCol
-                  cols="12"
-                  md="4"
-                >
-                  <AppDateTimePicker
-                    v-model="form.due_date"
-                    label="Valid Until"
-                    :rules="[rules.required]"
-                    required
-                  />
+                <VCol cols="12" md="4">
+                  <AppDateTimePicker v-model="form.due_date" label="Valid Until" :rules="[rules.required]" required />
                 </VCol>
-                <VCol
-                  cols="12"
-                  md="4"
-                >
-                  <VSelect
-                    v-model="form.status"
-                    :items="statuses"
-                    item-title="title"
-                    item-value="value"
-                    label="Status"
-                    :rules="[rules.required]"
-                    required
-                  />
+                <VCol cols="12" md="4">
+                  <VSelect v-model="form.status" :items="statuses" item-title="title" item-value="value" label="Status"
+                    :rules="[rules.required]" required />
                 </VCol>
               </VRow>
             </VCardText>
@@ -410,89 +346,38 @@ onMounted(() => {
         <VCol cols="12">
           <VCard title="Products & Services">
             <VCardText>
-              <div
-                v-for="(item, index) in items"
-                :key="item.id"
-                class="d-flex flex-column mb-4 border rounded pa-4 bg-var-theme-background"
-              >
+              <div v-for="(item, index) in items" :key="item.id"
+                class="d-flex flex-column mb-4 border rounded pa-4 bg-var-theme-background">
                 <div class="d-flex justify-space-between align-center mb-3">
                   <span class="text-subtitle-1 font-weight-bold">Item #{{ index + 1 }}</span>
-                  <VBtn
-                    icon="tabler-trash"
-                    variant="text"
-                    color="error"
-                    size="small"
-                    :disabled="items.length === 1"
-                    @click="removeItem(index)"
-                  />
+                  <VBtn icon="tabler-trash" variant="text" color="error" size="small" :disabled="items.length === 1"
+                    @click="removeItem(index)" />
                 </div>
 
                 <VRow>
-                  <VCol
-                    cols="12"
-                    md="4"
-                  >
-                    <VSelect
-                      v-model="item.product_id"
-                      :items="products"
-                      label="Product/Service"
-                      @update:model-value="onProductChange(item)"
-                    />
+                  <VCol cols="12" md="4">
+                    <VSelect v-model="item.product_id" :items="products" label="Product/Service"
+                      @update:model-value="onProductChange(item)" />
                   </VCol>
 
-                  <VCol
-                    cols="12"
-                    md="4"
-                  >
-                    <VTextField
-                      v-model="item.description"
-                      label="Description"
-                    />
+                  <VCol cols="12" md="4">
+                    <VTextField v-model="item.description" label="Description" />
                   </VCol>
 
-                  <VCol
-                    cols="12"
-                    md="2"
-                  >
-                    <VTextField
-                      v-model.number="item.quantity"
-                      label="Qty"
-                      type="number"
-                      min="1"
-                    />
+                  <VCol cols="12" md="2">
+                    <VTextField v-model.number="item.quantity" label="Qty" type="number" min="1" />
                   </VCol>
 
-                  <VCol
-                    cols="12"
-                    md="2"
-                  >
-                    <VTextField
-                      v-model.number="item.price"
-                      label="Price"
-                      type="number"
-                      prefix="₱"
-                    />
+                  <VCol cols="12" md="2">
+                    <VTextField v-model.number="item.price" label="Price" type="number" prefix="₱" />
                   </VCol>
 
-                  <VCol
-                    cols="12"
-                    md="4"
-                  >
-                    <VSelect
-                      :model-value="item.tax_rate"
-                      :items="taxes"
-                      item-title="title"
-                      item-value="rate"
-                      label="Tax"
-                      @update:model-value="onTaxChange(item, $event)"
-                    />
+                  <VCol cols="12" md="4">
+                    <VSelect :model-value="item.tax_rate" :items="taxes" item-title="title" item-value="rate"
+                      label="Tax" @update:model-value="onTaxChange(item, $event)" />
                   </VCol>
 
-                  <VCol
-                    cols="12"
-                    md="8"
-                    class="d-flex align-center justify-end"
-                  >
+                  <VCol cols="12" md="8" class="d-flex align-center justify-end">
                     <span class="text-h6 font-weight-bold">
                       Line Total: ₱{{ ((item.quantity * item.price) * (1
                         + (item.tax_rate / 100))).toFixed(2) }}
@@ -501,13 +386,7 @@ onMounted(() => {
                 </VRow>
               </div>
 
-              <VBtn
-                color="primary"
-                variant="tonal"
-                prepend-icon="tabler-plus"
-                class="mt-2"
-                @click="addItem"
-              >
+              <VBtn color="primary" variant="tonal" prepend-icon="tabler-plus" class="mt-2" @click="addItem">
                 Add Another Item
               </VBtn>
             </VCardText>
@@ -515,29 +394,16 @@ onMounted(() => {
         </VCol>
 
         <!-- Calculations & Notes -->
-        <VCol
-          cols="12"
-          md="6"
-        >
-          <VCard
-            title="Additional Notes"
-            class="h-100"
-          >
+        <VCol cols="12" md="6">
+          <VCard title="Additional Notes" class="h-100">
             <VCardText>
-              <VTextarea
-                v-model="form.notes"
-                placeholder="Notes or terms and conditions for this proposal..."
-                rows="5"
-                hide-details
-              />
+              <VTextarea v-model="form.notes" placeholder="Notes or terms and conditions for this proposal..." rows="5"
+                hide-details />
             </VCardText>
           </VCard>
         </VCol>
 
-        <VCol
-          cols="12"
-          md="6"
-        >
+        <VCol cols="12" md="6">
           <VCard class="h-100">
             <VCardText class="pa-6">
               <div class="d-flex justify-space-between mb-4">
@@ -558,37 +424,17 @@ onMounted(() => {
         </VCol>
 
         <!-- Submit Button -->
-        <VCol
-          cols="12"
-          class="d-flex gap-4 mt-6"
-        >
-          <VBtn
-            type="submit"
-            color="primary"
-            size="large"
-            :loading="loadingSubmit"
-          >
+        <VCol cols="12" class="d-flex gap-4 mt-6">
+          <VBtn type="submit" color="primary" size="large" :loading="loadingSubmit">
             Update Proposal
           </VBtn>
-          <VBtn
-            color="secondary"
-            variant="tonal"
-            size="large"
-            :to="`/proposals/${route.params.id}`"
-          >
+          <VBtn color="secondary" variant="tonal" size="large" :to="`/proposals/${route.params.id}`">
             Cancel
           </VBtn>
         </VCol>
       </VRow>
     </VForm>
 
-    <!-- Snackbar -->
-    <VSnackbar
-      v-model="snackbar"
-      :color="snackbarColor"
-      :timeout="3000"
-    >
-      {{ snackbarText }}
-    </VSnackbar>
+
   </div>
 </template>

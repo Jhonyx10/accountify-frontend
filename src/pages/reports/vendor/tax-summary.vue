@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { ref, onMounted, computed } from 'vue'
+import MessageDialog from '@/components/dialogs/MessageDialog.vue'
 
 definePage({
     meta: {
@@ -20,6 +21,14 @@ const startDate = ref(new Date(new Date().getFullYear(), new Date().getMonth(), 
 const endDate = ref(new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).toISOString().substring(0, 10))
 
 const taxes = ref<TaxSummary[]>([])
+
+const isMessageDialogVisible = ref(false)
+const messageContent = ref('')
+
+const showMessage = (message: string) => {
+    messageContent.value = message
+    isMessageDialogVisible.value = true
+}
 
 const totalCollected = computed(() => taxes.value.reduce((sum, item) => sum + item.taxCollected, 0))
 const totalPaid = computed(() => taxes.value.reduce((sum, item) => sum + item.taxPaid, 0))
@@ -57,7 +66,7 @@ const printReport = () => {
 }
 
 const exportExcel = () => {
-    alert("Exporting to Excel (Mock)")
+    showMessage("Exporting to Excel (Mock)")
 }
 
 const formatCurrency = (value: number) => {
@@ -79,7 +88,8 @@ const formatCurrency = (value: number) => {
                 </p>
             </div>
             <div>
-                <VBtn color="secondary" prepend-icon="tabler-download" @click="exportExcel" variant="tonal" class="mr-2">
+                <VBtn color="secondary" prepend-icon="tabler-download" @click="exportExcel" variant="tonal"
+                    class="mr-2">
                     Export
                 </VBtn>
                 <VBtn color="primary" prepend-icon="tabler-printer" @click="printReport" variant="tonal">
@@ -137,7 +147,8 @@ const formatCurrency = (value: number) => {
                 <VCard :class="netTaxOwed >= 0 ? 'bg-warning text-white' : 'bg-success text-white'">
                     <VCardText class="pa-6 d-flex justify-space-between align-center">
                         <div>
-                            <div class="text-subtitle-1 mb-1">{{ netTaxOwed >= 0 ? 'Net Tax Owed' : 'Net Tax Refundable' }}</div>
+                            <div class="text-subtitle-1 mb-1">{{ netTaxOwed >= 0 ? 'Net Tax Owed' : 'Net Tax Refundable'
+                                }}</div>
                             <div class="text-h4 font-weight-bold">{{ formatCurrency(Math.abs(netTaxOwed)) }}</div>
                         </div>
                         <VIcon icon="tabler-building-bank" size="48" class="opacity-50" />
@@ -154,8 +165,9 @@ const formatCurrency = (value: number) => {
         </div>
 
         <!-- Data Table -->
-        <VCard flat class="border" :class="{'d-print-border-none': false}" v-if="!loading">
-            <VDataTable :headers="headers" :items="taxes" hover items-per-page="-1" hide-default-footer class="qbo-table position-relative">
+        <VCard flat class="border" :class="{ 'd-print-border-none': false }" v-if="!loading">
+            <VDataTable :headers="headers" :items="taxes" hover items-per-page="-1" hide-default-footer
+                class="qbo-table position-relative">
                 <template #item.taxableAmount="{ item }">
                     <span class="font-weight-medium">{{ formatCurrency(item.taxableAmount) }}</span>
                 </template>
@@ -169,11 +181,13 @@ const formatCurrency = (value: number) => {
                 <template #body.append v-if="taxes.length > 0">
                     <tr class="bg-surface-variant font-weight-bold">
                         <td colspan="3" class="text-h6 pt-4 pb-4 px-6 text-uppercase text-right">Totals</td>
-                        <td class="text-right border-double-bottom pt-4 pb-4 px-4 text-success text-h6">{{ formatCurrency(totalCollected) }}</td>
-                        <td class="text-right border-double-bottom pt-4 pb-4 px-4 text-error text-h6">{{ formatCurrency(totalPaid) }}</td>
+                        <td class="text-right border-double-bottom pt-4 pb-4 px-4 text-success text-h6">{{
+                            formatCurrency(totalCollected) }}</td>
+                        <td class="text-right border-double-bottom pt-4 pb-4 px-4 text-error text-h6">{{
+                            formatCurrency(totalPaid) }}</td>
                     </tr>
                 </template>
-                
+
                 <template #no-data>
                     <div class="pa-8 text-center text-medium-emphasis">
                         <VIcon icon="tabler-receipt-tax" size="48" class="mb-2 opacity-50" />
@@ -182,6 +196,8 @@ const formatCurrency = (value: number) => {
                 </template>
             </VDataTable>
         </VCard>
+
+        <MessageDialog v-model:isDialogVisible="isMessageDialogVisible" :message="messageContent" />
     </div>
 </template>
 
@@ -194,17 +210,22 @@ const formatCurrency = (value: number) => {
     .d-print-none {
         display: none !important;
     }
+
     .print-area {
         position: absolute;
         left: 0;
         top: 0;
         width: 100%;
-        background-color: white; /* Ensure white background on print */
+        background-color: white;
+        /* Ensure white background on print */
     }
+
     body * {
         visibility: hidden;
     }
-    .print-area, .print-area * {
+
+    .print-area,
+    .print-area * {
         visibility: visible;
     }
 }

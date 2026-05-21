@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { $api } from '@/utils/api'
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { $api } from '@/utils/api'
+import { useModulePermission } from '@/composables/useModulePermission'
 
 definePage({
   meta: {
@@ -11,6 +12,7 @@ definePage({
   },
 })
 
+const { canManage } = useModulePermission('journal entry')
 const router = useRouter()
 const route = useRoute()
 const journalId = route.params.id
@@ -32,17 +34,21 @@ const totalCredit = ref(0)
 
 onMounted(async () => {
   try {
-      loading.value = true
-      const response: any = await $api(`/journal-entries/${journalId}`)
-      entry.value = response.data || response;
-      if(entry.value && entry.value.items) {
-          totalDebit.value = entry.value.items.reduce((sum: number, line: any) => sum + (Number(line.debit) || 0), 0)
-          totalCredit.value = entry.value.items.reduce((sum: number, line: any) => sum + (Number(line.credit) || 0), 0)
-      }
-  } catch(e) {
-      console.error('Error fetching journal entry:', e)
-  } finally {
-      loading.value = false
+    loading.value = true
+
+    const response: any = await $api(`/journal-entries/${journalId}`)
+
+    entry.value = response.data || response
+    if (entry.value && entry.value.items) {
+      totalDebit.value = entry.value.items.reduce((sum: number, line: any) => sum + (Number(line.debit) || 0), 0)
+      totalCredit.value = entry.value.items.reduce((sum: number, line: any) => sum + (Number(line.credit) || 0), 0)
+    }
+  }
+  catch (e) {
+    console.error('Error fetching journal entry:', e)
+  }
+  finally {
+    loading.value = false
   }
 })
 </script>
@@ -76,6 +82,7 @@ onMounted(async () => {
           Back to List
         </VBtn>
         <VBtn
+          v-if="canManage"
           color="warning"
           prepend-icon="tabler-edit"
           :to="`/journal-entries/${journalId}/edit`"
@@ -196,7 +203,8 @@ onMounted(async () => {
                 :key="line.id"
               >
                 <td class="py-3 px-4 font-weight-medium">
-                  {{ line.chart_of_account ? (line.chart_of_account.code + ' - ' + line.chart_of_account.name) : 'Unknown' }}
+                  {{ line.chart_of_account ? (`${line.chart_of_account.code} - ${line.chart_of_account.name}`)
+                    : 'Unknown' }}
                 </td>
                 <td class="py-3 px-4 text-medium-emphasis">
                   {{ line.description || '—' }}

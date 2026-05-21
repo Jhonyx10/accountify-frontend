@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useModulePermission } from '@/plugins/casl/index'
 
 definePage({
   meta: {
@@ -7,6 +8,7 @@ definePage({
   },
 })
 
+const { canManage } = useModulePermission()
 const loading = ref(false)
 const search = ref('')
 
@@ -46,10 +48,13 @@ const fetchCustomFields = async () => {
   loading.value = true
   try {
     const res = await $api('/custom-fields')
+
     customFields.value = res.data || res // Handle both paginate or collection wrap
-  } catch (err) {
+  }
+  catch (err) {
     console.error(err)
-  } finally {
+  }
+  finally {
     loading.value = false
   }
 }
@@ -82,7 +87,8 @@ const saveField = async () => {
         method: 'PUT',
         body: form.value,
       })
-    } else {
+    }
+    else {
       await $api('/custom-fields', {
         method: 'POST',
         body: form.value,
@@ -90,18 +96,21 @@ const saveField = async () => {
     }
     isDialogVisible.value = false
     fetchCustomFields()
-  } catch (err) {
+  }
+  catch (err) {
     console.error(err)
   }
 }
 
 const deleteField = async () => {
-  if (!itemToDelete.value) return
+  if (!itemToDelete.value)
+    return
   try {
     await $api(`/custom-fields/${itemToDelete.value.id}`, { method: 'DELETE' })
     isDeleteDialogOpen.value = false
     fetchCustomFields()
-  } catch (err) {
+  }
+  catch (err) {
     console.error(err)
   }
 }
@@ -121,6 +130,7 @@ const deleteField = async () => {
       <VBtn
         color="primary"
         prepend-icon="tabler-plus"
+        :disabled="!canManage('custom fields')"
         @click="openCreateDialog"
       >
         Add Custom Field
@@ -157,11 +167,15 @@ const deleteField = async () => {
           </VChip>
         </template>
         <template #item.actions="{ item }">
-          <IconBtn @click="editField(item)">
+          <IconBtn
+            :disabled="!canManage('custom fields')"
+            @click="editField(item)"
+          >
             <VIcon icon="tabler-edit" />
           </IconBtn>
           <IconBtn
             color="error"
+            :disabled="!canManage('custom fields')"
             @click="confirmDelete(item)"
           >
             <VIcon icon="tabler-trash" />
@@ -230,8 +244,15 @@ const deleteField = async () => {
     >
       <VCard>
         <VCardText class="text-center pt-6">
-          <VIcon icon="tabler-alert-circle" size="64" color="error" class="mb-4" />
-          <h4 class="text-h5 mb-4">Are you sure?</h4>
+          <VIcon
+            icon="tabler-alert-circle"
+            size="64"
+            color="error"
+            class="mb-4"
+          />
+          <h4 class="text-h5 mb-4">
+            Are you sure?
+          </h4>
           <p>You won't be able to revert this! All values associated with this custom field will be lost if not handled properly in the backend.</p>
         </VCardText>
 

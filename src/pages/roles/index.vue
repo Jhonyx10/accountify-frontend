@@ -1,8 +1,11 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue'
+import { computed, onMounted, ref } from 'vue'
+
+import { $api } from '@/utils/api'
+import { useModulePermission } from '@/plugins/casl/index'
+import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
 
 // Compute filtered items for search
-import { computed } from 'vue'
 
 // Define route meta
 definePage({
@@ -11,6 +14,7 @@ definePage({
   },
 })
 
+const { canManage } = useModulePermission()
 interface Role {
   id: number
   name: string
@@ -22,6 +26,8 @@ interface Role {
 const roles = ref<Role[]>([])
 const loading = ref(true)
 const search = ref('')
+const isDeleteDialogVisible = ref(false)
+const roleToDelete = ref<number | null>(null)
 
 // Table headers
 const headers = [
@@ -37,35 +43,9 @@ const fetchRoles = async () => {
   try {
     loading.value = true
 
-    // TODO: Replace with actual API call
+    const response = await $api('/roles')
 
-    // Simulate API delay
-    await new Promise(resolve => setTimeout(resolve, 500))
-
-    // Mock data for now
-    roles.value = [
-      {
-        id: 1,
-        name: 'Administrator',
-        permissions_count: 120,
-        users_count: 2,
-        created_at: '2024-01-01',
-      },
-      {
-        id: 2,
-        name: 'Manager',
-        permissions_count: 85,
-        users_count: 5,
-        created_at: '2024-02-15',
-      },
-      {
-        id: 3,
-        name: 'Staff',
-        permissions_count: 30,
-        users_count: 15,
-        created_at: '2024-03-10',
-      },
-    ]
+    roles.value = response.data
   }
   catch (error) {
     console.error('Error fetching roles:', error)
@@ -79,11 +59,20 @@ onMounted(() => {
   fetchRoles()
 })
 
-// Handle delete
-const handleDelete = (id: number) => {
-  if (confirm('Are you sure you want to delete this role?')) {
-    // TODO: Implement delete API call
-    console.log('Delete role:', id)
+const confirmDelete = (id: number) => {
+  roleToDelete.value = id
+  isDeleteDialogVisible.value = true
+}
+
+const handleDelete = async (confirmed: boolean) => {
+  if (confirmed && roleToDelete.value) {
+    try {
+      await $api(`/roles/${roleToDelete.value}`, { method: 'DELETE' })
+      fetchRoles()
+    }
+    catch (error) {
+      console.error('Error deleting role:', error)
+    }
   }
 }
 
@@ -112,6 +101,7 @@ const filteredRoles = computed(() => {
         color="primary"
         prepend-icon="tabler-plus"
         to="/roles/create"
+        :disabled="!canManage('roles')"
       >
         Add Role
       </VBtn>
@@ -148,6 +138,10 @@ const filteredRoles = computed(() => {
           <!-- Hide pagination for roles as there are usually very few -->
         </template>
 
+        <template #item.created_at="{ item }">
+          {{ new Date(item.created_at).toLocaleDateString() }}
+        </template>
+
         <template #item.actions="{ item }">
           <VBtn
             icon="tabler-edit"
@@ -155,16 +149,24 @@ const filteredRoles = computed(() => {
             size="small"
             color="warning"
             :to="`/roles/${item.id}/edit`"
+            :disabled="!canManage('roles')"
           />
           <VBtn
             icon="tabler-trash"
             variant="text"
             size="small"
             color="error"
-            @click="handleDelete(item.id)"
+            :disabled="!canManage('roles')"
+            @click="confirmDelete(item.id)"
           />
         </template>
       </VDataTable>
     </VCard>
+
+    <ConfirmDialog
+      v-model:is-dialog-visible="isDeleteDialogVisible"
+      confirmation-question="Are you sure you want to delete this role?"
+      @confirm="handleDelete"
+    />
   </div>
 </template>

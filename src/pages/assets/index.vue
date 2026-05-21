@@ -3,6 +3,7 @@ import { onMounted, ref } from 'vue'
 import { watchDebounced } from '@vueuse/core'
 import { useApi } from '@/composables/useApi'
 import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
+import { useModulePermission } from '@/plugins/casl/index'
 
 definePage({
   meta: {
@@ -10,6 +11,7 @@ definePage({
   },
 })
 
+const { canManage } = useModulePermission()
 interface Asset {
   id: number
   name: string
@@ -65,11 +67,13 @@ const fetchAssets = async () => {
     loading.value = true
 
     const params = new URLSearchParams()
+
     params.set('page', page.value.toString())
     params.set('per_page', itemsPerPage.value.toString())
-    if (search.value) params.set('search', search.value)
+    if (search.value)
+      params.set('search', search.value)
 
-    const { data, error } = await useApi(`/api/assets?${params.toString()}`).get().json()
+    const { data, error } = await useApi(`/assets?${params.toString()}`).get().json()
 
     if (!error.value && data.value) {
       assets.value = data.value.data
@@ -123,13 +127,13 @@ const handleDelete = (id: number) => {
 }
 
 const confirmDelete = async (confirmed: boolean) => {
-  if (!confirmed || !assetIdToDelete.value) return
+  if (!confirmed || !assetIdToDelete.value)
+    return
 
   try {
-    const { error } = await useApi(`/api/assets/${assetIdToDelete.value}`).delete().json()
-    if (!error.value) {
+    const { error } = await useApi(`/assets/${assetIdToDelete.value}`).delete().json()
+    if (!error.value)
       fetchAssets()
-    }
   }
   catch (e) {
     console.error('Delete error:', e)
@@ -154,12 +158,11 @@ const submitForm = async () => {
       }
 
       let response
-      if (dialogMode.value === 'add') {
-        response = await useApi('/api/assets').post(payload).json()
-      }
-      else {
-        response = await useApi(`/api/assets/${form.value.id}`).put(payload).json()
-      }
+      if (dialogMode.value === 'add')
+        response = await useApi('/assets').post(payload).json()
+
+      else
+        response = await useApi(`/assets/${form.value.id}`).put(payload).json()
 
       if (!response.error.value) {
         isDialogVisible.value = false
@@ -188,7 +191,12 @@ const submitForm = async () => {
           Manage company assets and depreciation schedules.
         </p>
       </div>
-      <VBtn color="primary" prepend-icon="tabler-plus" @click="openAddDialog">
+      <VBtn
+        color="primary"
+        prepend-icon="tabler-plus"
+        :disabled="!canManage('assets')"
+        @click="openAddDialog"
+      >
         Add Asset
       </VBtn>
     </div>
@@ -197,9 +205,17 @@ const submitForm = async () => {
     <VCard class="mb-6">
       <VCardText>
         <VRow>
-          <VCol cols="12" md="4">
-            <VTextField v-model="search" placeholder="Search asset name..." prepend-inner-icon="tabler-search" clearable
-              hide-details />
+          <VCol
+            cols="12"
+            md="4"
+          >
+            <VTextField
+              v-model="search"
+              placeholder="Search asset name..."
+              prepend-inner-icon="tabler-search"
+              clearable
+              hide-details
+            />
           </VCol>
         </VRow>
       </VCardText>
@@ -207,15 +223,29 @@ const submitForm = async () => {
 
     <!-- Data Table -->
     <VCard>
-      <VDataTable :headers="headers as any" :items="assets" :loading="loading" :items-per-page="itemsPerPage"
-        :page="page" :items-length="totalItems" @update:page="page = $event; fetchAssets()"
-        @update:items-per-page="itemsPerPage = $event; fetchAssets()">
+      <VDataTable
+        :headers="headers as any"
+        :items="assets"
+        :loading="loading"
+        :items-per-page="itemsPerPage"
+        :page="page"
+        :items-length="totalItems"
+        @update:page="page = $event; fetchAssets()"
+        @update:items-per-page="itemsPerPage = $event; fetchAssets()"
+      >
         <template #item.name="{ item }">
           <span class="font-weight-medium text-high-emphasis">{{ item.name }}</span>
-          <div v-if="item.description" class="text-caption text-medium-emphasis text-truncate"
-            style="max-width: 150px;">
+          <div
+            v-if="item.description"
+            class="text-caption text-medium-emphasis text-truncate"
+            style="max-width: 150px;"
+          >
             {{ item.description }}
-            <VTooltip activator="parent" location="top" max-width="300px">
+            <VTooltip
+              activator="parent"
+              location="top"
+              max-width="300px"
+            >
               {{ item.description }}
             </VTooltip>
           </div>
@@ -235,59 +265,129 @@ const submitForm = async () => {
         </template>
 
         <template #item.actions="{ item }">
-          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" @click="openEditDialog(item)" />
-          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="handleDelete(item.id)" />
+          <VBtn
+            icon="tabler-edit"
+            variant="text"
+            size="small"
+            color="warning"
+            :disabled="!canManage('assets')"
+            @click="openEditDialog(item)"
+          />
+          <VBtn
+            icon="tabler-trash"
+            variant="text"
+            size="small"
+            color="error"
+            :disabled="!canManage('assets')"
+            @click="handleDelete(item.id)"
+          />
         </template>
       </VDataTable>
     </VCard>
 
     <!-- Confirm Dialog -->
-    <ConfirmDialog v-model:is-dialog-visible="isConfirmDialogVisible"
-      confirmation-question="Are you sure you want to delete this asset?" confirm-title="Deleted!"
-      confirm-msg="Asset has been deleted successfully." cancel-title="Cancelled" cancel-msg="Asset deletion cancelled."
-      @confirm="confirmDelete" />
+    <ConfirmDialog
+      v-model:is-dialog-visible="isConfirmDialogVisible"
+      confirmation-question="Are you sure you want to delete this asset?"
+      confirm-title="Deleted!"
+      confirm-msg="Asset has been deleted successfully."
+      cancel-title="Cancelled"
+      cancel-msg="Asset deletion cancelled."
+      @confirm="confirmDelete"
+    />
 
     <!-- Add/Edit Dialog -->
-    <VDialog v-model="isDialogVisible" max-width="600px">
+    <VDialog
+      v-model="isDialogVisible"
+      max-width="600px"
+    >
       <VCard>
         <VCardTitle class="pa-6 border-b d-flex justify-space-between align-center">
           <span class="text-h6">{{ dialogMode === 'add' ? 'Add New Asset' : 'Edit Asset' }}</span>
-          <VBtn icon="tabler-x" variant="text" size="small" @click="isDialogVisible = false" />
+          <VBtn
+            icon="tabler-x"
+            variant="text"
+            size="small"
+            @click="isDialogVisible = false"
+          />
         </VCardTitle>
         <VCardText class="pa-6">
-          <VForm ref="formRef" @submit.prevent="submitForm">
+          <VForm
+            ref="formRef"
+            @submit.prevent="submitForm"
+          >
             <VRow>
               <VCol cols="12">
-                <VTextField v-model="form.name" label="Asset Name" placeholder="e.g. MacBook Pro 16"
-                  :rules="[rules.required]" required />
+                <VTextField
+                  v-model="form.name"
+                  label="Asset Name"
+                  placeholder="e.g. MacBook Pro 16"
+                  :rules="[rules.required]"
+                  required
+                />
               </VCol>
 
-              <VCol cols="12" md="6">
-                <AppDateTimePicker v-model="form.purchase_date" label="Purchase Date"
-                  :config="{ enableTime: false, dateFormat: 'Y-m-d' }" :rules="[rules.required]" required />
+              <VCol
+                cols="12"
+                md="6"
+              >
+                <AppDateTimePicker
+                  v-model="form.purchase_date"
+                  label="Purchase Date"
+                  :config="{ enableTime: false, dateFormat: 'Y-m-d' }"
+                  :rules="[rules.required]"
+                  required
+                />
               </VCol>
 
-              <VCol cols="12" md="6">
-                <AppDateTimePicker v-model="form.supported_date" label="Supported Date"
-                  :config="{ enableTime: false, dateFormat: 'Y-m-d' }" :rules="[rules.required]" required />
+              <VCol
+                cols="12"
+                md="6"
+              >
+                <AppDateTimePicker
+                  v-model="form.supported_date"
+                  label="Supported Date"
+                  :config="{ enableTime: false, dateFormat: 'Y-m-d' }"
+                  :rules="[rules.required]"
+                  required
+                />
               </VCol>
 
               <VCol cols="12">
-                <VTextField v-model="form.amount" label="Amount" type="number" prefix="₱" :rules="[rules.required]"
-                  required />
+                <VTextField
+                  v-model="form.amount"
+                  label="Amount"
+                  type="number"
+                  prefix="₱"
+                  :rules="[rules.required]"
+                  required
+                />
               </VCol>
 
               <VCol cols="12">
-                <VTextarea v-model="form.description" label="Description" rows="3" placeholder="Optional details..." />
+                <VTextarea
+                  v-model="form.description"
+                  label="Description"
+                  rows="3"
+                  placeholder="Optional details..."
+                />
               </VCol>
             </VRow>
           </VForm>
         </VCardText>
         <VCardActions class="pa-6 border-t d-flex justify-end gap-3">
-          <VBtn variant="tonal" color="secondary" @click="isDialogVisible = false">
+          <VBtn
+            variant="tonal"
+            color="secondary"
+            @click="isDialogVisible = false"
+          >
             Cancel
           </VBtn>
-          <VBtn color="primary" :loading="isSubmitting" @click="submitForm">
+          <VBtn
+            color="primary"
+            :loading="isSubmitting"
+            @click="submitForm"
+          >
             {{ dialogMode === 'add' ? 'Save Asset' : 'Update Asset' }}
           </VBtn>
         </VCardActions>

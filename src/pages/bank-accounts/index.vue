@@ -1,6 +1,8 @@
 <script setup lang="ts">
-import { $api } from '@/utils/api'
 import { computed, onMounted, ref } from 'vue'
+import { $api } from '@/utils/api'
+import { useModulePermission } from '@/plugins/casl/index'
+import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
 
 definePage({
   meta: {
@@ -8,6 +10,7 @@ definePage({
   },
 })
 
+const { canManage } = useModulePermission()
 interface BankAccount {
   id: number
   bank_name: string
@@ -29,6 +32,8 @@ const page = ref(1)
 const itemsPerPage = ref(10)
 const totalItems = ref(0)
 const showMoreCards = ref(false)
+const isDeleteDialogVisible = ref(false)
+const accountToDelete = ref<number | null>(null)
 
 // Table headers
 const headers = [
@@ -47,6 +52,7 @@ const isAsset = (account: BankAccount) => String(account.chart_account?.code ?? 
 const sortedAccounts = computed<BankAccount[]>(() => {
   const assets = accounts.value.filter(isAsset)
   const others = accounts.value.filter(a => !isAsset(a))
+
   return [...assets, ...others]
 })
 
@@ -58,10 +64,13 @@ const moreCards = computed(() => sortedAccounts.value.slice(3))
 const fetchAccounts = async () => {
   try {
     loading.value = true
+
     const response: any = await $api('/bank-accounts', {
       params: { page: page.value, per_page: itemsPerPage.value, search: search.value },
     })
+
     const data = response.data || response
+
     accounts.value = data
     totalItems.value = response.meta ? response.meta.total : data.length
   }
@@ -82,14 +91,19 @@ const handleSearch = () => {
   fetchAccounts()
 }
 
-const handleDelete = async (id: number) => {
-  if (confirm('Are you sure you want to delete this account?')) {
+const confirmDelete = (id: number) => {
+  accountToDelete.value = id
+  isDeleteDialogVisible.value = true
+}
+
+const handleDelete = async (confirmed: boolean) => {
+  if (confirmed && accountToDelete.value) {
     try {
-      await $api(`/bank-accounts/${id}`, { method: 'DELETE' })
+      await $api(`/bank-accounts/${accountToDelete.value}`, { method: 'DELETE' })
       fetchAccounts()
     }
     catch (e: any) {
-      alert(e.response?.data?.message || 'Error deleting bank account')
+      console.error('Error deleting bank account:', e)
     }
   }
 }
@@ -120,6 +134,7 @@ const handleDelete = async (id: number) => {
           color="primary"
           prepend-icon="tabler-plus"
           to="/bank-accounts/create"
+          :disabled="!canManage('bank accounts')"
         >
           Add Account
         </VBtn>
@@ -234,7 +249,8 @@ const handleDelete = async (id: number) => {
           class="mb-2"
           @click="showMoreCards = !showMoreCards"
         >
-          {{ showMoreCards ? 'Show Less' : `Show More (${moreCards.length} more account${moreCards.length > 1 ? 's' : ''})` }}
+          {{ showMoreCards ? 'Show Less' : `Show More (${moreCards.length} more account${moreCards.length > 1 ? 's'
+            : ''})` }}
         </VBtn>
 
         <VExpandTransition>
@@ -353,16 +369,24 @@ const handleDelete = async (id: number) => {
             size="small"
             color="warning"
             :to="`/bank-accounts/${item.id}/edit`"
+            :disabled="!canManage('bank accounts')"
           />
           <VBtn
             icon="tabler-trash"
             variant="text"
             size="small"
             color="error"
-            @click="handleDelete(item.id)"
+            :disabled="!canManage('bank accounts')"
+            @click="confirmDelete(item.id)"
           />
         </template>
       </VDataTable>
     </VCard>
+
+    <ConfirmDialog
+      v-model:is-dialog-visible="isDeleteDialogVisible"
+      confirmation-question="Are you sure you want to delete this account?"
+      @confirm="handleDelete"
+    />
   </div>
 </template>

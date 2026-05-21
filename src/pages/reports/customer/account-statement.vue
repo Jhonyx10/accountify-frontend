@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import MessageDialog from '@/components/dialogs/MessageDialog.vue'
 
 definePage({
   meta: {
@@ -20,6 +21,14 @@ const loading = ref(true)
 const transactions = ref<Transaction[]>([])
 const accounts = ref([{ title: 'Cash (1001)', value: 1 }, { title: 'Bank Account (1002)', value: 2 }])
 const selectedAccount = ref<number | null>(1)
+
+const isMessageDialogVisible = ref(false)
+const messageContent = ref('')
+
+const showMessage = (message: string) => {
+  messageContent.value = message
+  isMessageDialogVisible.value = true
+}
 
 const startDate = ref(new Date(new Date().getFullYear(), new Date().getMonth(), 1).toISOString().substring(0, 10))
 const endDate = ref(new Date(new Date().getFullYear(), new Date().getMonth() + 1, 0).toISOString().substring(0, 10))
@@ -70,7 +79,7 @@ const printReport = () => {
 }
 
 const exportExcel = () => {
-  alert('Exporting to Excel (Mock)')
+  showMessage('Exporting to Excel (Mock)')
 }
 
 const formatCurrency = (value: number) => {
@@ -310,30 +319,40 @@ const formatCurrency = (value: number) => {
         </template>
       </VDataTable>
     </VCard>
+
+    <MessageDialog
+      v-model:is-dialog-visible="isMessageDialogVisible"
+      :message="messageContent"
+    />
   </div>
 </template>
 
 <style scoped>
 .border-double-bottom {
-    border-bottom: 3px double rgba(var(--v-border-color), var(--v-border-opacity));
+  border-bottom: 3px double rgba(var(--v-border-color), var(--v-border-opacity));
 }
 
 @media print {
-    .d-print-none {
-        display: none !important;
-    }
-    .print-area {
-        position: absolute;
-        left: 0;
-        top: 0;
-        width: 100%;
-        background-color: white; /* Ensure white background on print */
-    }
-    body * {
-        visibility: hidden;
-    }
-    .print-area, .print-area * {
-        visibility: visible;
-    }
+  .d-print-none {
+    display: none !important;
+  }
+
+  .print-area {
+    position: absolute;
+    left: 0;
+    top: 0;
+    width: 100%;
+    background-color: white;
+    /* Ensure white background on print */
+  }
+
+  body * {
+    visibility: hidden;
+  }
+
+  .print-area,
+  .print-area * {
+    visibility: visible;
+  }
 }
 </style>

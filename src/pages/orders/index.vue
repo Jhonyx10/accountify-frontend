@@ -1,12 +1,17 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { $api } from '@/utils/api'
+import { usePermission } from '@/composables/usePermission'
+import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
+import MessageDialog from '@/components/dialogs/MessageDialog.vue'
 
 definePage({
   meta: {
     title: 'Orders',
   },
 })
+
+const { canManage } = usePermission()
 
 interface Order {
   id: number
@@ -29,6 +34,23 @@ const page = ref(1)
 const itemsPerPage = ref(10)
 const totalItems = ref(0)
 const selectedStatus = ref<string | null>(null)
+
+const isConfirmDialogVisible = ref(false)
+const orderToRefund = ref<number | null>(null)
+
+const isMessageDialogVisible = ref(false)
+const messageContent = ref('')
+const messageTitle = ref('')
+const messageColor = ref('success')
+const messageIcon = ref('tabler-check')
+
+const showMessage = (title: string, message: string, color = 'success', icon = 'tabler-check') => {
+  messageTitle.value = title
+  messageContent.value = message
+  messageColor.value = color
+  messageIcon.value = icon
+  isMessageDialogVisible.value = true
+}
 
 const statusOptions = [
   { title: 'Succeeded', value: 'succeeded' },
@@ -82,16 +104,24 @@ const handleSearch = () => {
   fetchOrders()
 }
 
-const handleRefund = async (id: number) => {
-  if (confirm('Are you sure you want to mark this order as refunded?')) {
+const handleRefund = (id: number) => {
+  orderToRefund.value = id
+  isConfirmDialogVisible.value = true
+}
+
+const confirmRefund = async (confirmed: boolean) => {
+  if (confirmed && orderToRefund.value) {
     try {
-      await $api(`/orders/${id}/refund`, { method: 'POST' })
+      await $api(`/orders/${orderToRefund.value}/refund`, { method: 'POST' })
       fetchOrders()
-      alert('Order marked as refunded.')
+      showMessage('Success', 'Order marked as refunded.')
     }
     catch (error: any) {
       console.error('Error refunding order:', error)
-      alert(error?.response?._data?.message || 'Failed to refund order')
+      showMessage('Error', error?.response?._data?.message || 'Failed to refund order', 'error', 'tabler-alert-circle')
+    }
+    finally {
+      orderToRefund.value = null
     }
   }
 }
@@ -250,6 +280,7 @@ const getStatusColor = (status: string) => {
             variant="text"
             size="small"
             color="error"
+            :disabled="!canManage('orders')"
             @click="handleRefund(item.id)"
           >
             Refund
@@ -257,5 +288,19 @@ const getStatusColor = (status: string) => {
         </template>
       </VDataTable>
     </VCard>
+
+    <ConfirmDialog
+      v-model:is-dialog-visible="isConfirmDialogVisible"
+      confirmation-question="Are you sure you want to mark this order as refunded?"
+      @confirm="confirmRefund"
+    />
+
+    <MessageDialog
+      v-model:is-dialog-visible="isMessageDialogVisible"
+      :title="messageTitle"
+      :message="messageContent"
+      :color="messageColor"
+      :icon="messageIcon"
+    />
   </div>
 </template>

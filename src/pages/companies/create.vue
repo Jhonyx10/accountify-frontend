@@ -2,6 +2,7 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { $api } from '@/utils/api'
+import MessageDialog from '@/components/dialogs/MessageDialog.vue'
 
 definePage({
   meta: {
@@ -31,6 +32,14 @@ const form = ref({
 const loading = ref(false)
 const formRef = ref()
 
+const isMessageDialogVisible = ref(false)
+const messageContent = ref('')
+
+const showMessage = (message: string) => {
+  messageContent.value = message
+  isMessageDialogVisible.value = true
+}
+
 const rules = {
   required: (value: any) => !!value || 'Required.',
   email: (value: string) => {
@@ -49,7 +58,7 @@ const submitForm = async () => {
 
   if (valid) {
     if (form.value.password !== form.value.password_confirmation) {
-      alert('Passwords do not match')
+      showMessage('Passwords do not match')
 
       return
     }
@@ -73,7 +82,7 @@ const submitForm = async () => {
         is_enable_login: form.value.status !== 'Suspended' ? 1 : 0,
       }
 
-      await $api('/api/companies', {
+      await $api('/companies', {
         method: 'POST',
         body: payload,
       })
@@ -83,7 +92,7 @@ const submitForm = async () => {
     }
     catch (error: any) {
       console.error('Error creating company:', error)
-      alert(error?.response?._data?.message || 'Failed to create company')
+      showMessage(error?.response?._data?.message || 'Failed to create company')
     }
     finally {
       loading.value = false
@@ -104,49 +113,119 @@ const submitForm = async () => {
           Register a new corporate tenant or profile
         </p>
       </div>
-      <VBtn color="secondary" variant="tonal" prepend-icon="tabler-arrow-left" to="/companies">
+      <VBtn
+        color="secondary"
+        variant="tonal"
+        prepend-icon="tabler-arrow-left"
+        to="/companies"
+      >
         Back to List
       </VBtn>
     </div>
 
     <!-- Form -->
-    <VForm ref="formRef" @submit.prevent="submitForm">
+    <VForm
+      ref="formRef"
+      @submit.prevent="submitForm"
+    >
       <VRow>
-        <VCol cols="12" md="8">
-          <VCard title="Profile & Contact" class="mb-6">
+        <VCol
+          cols="12"
+          md="8"
+        >
+          <VCard
+            title="Profile & Contact"
+            class="mb-6"
+          >
             <VCardText>
               <VRow>
-                <VCol cols="12" md="6">
-                  <VTextField v-model="form.name" label="Company Name" :rules="[rules.required]" required />
+                <VCol
+                  cols="12"
+                  md="6"
+                >
+                  <VTextField
+                    v-model="form.name"
+                    label="Company Name"
+                    :rules="[rules.required]"
+                    required
+                  />
                 </VCol>
-                <VCol cols="12" md="6">
-                  <VTextField v-model="form.tax_number" label="Tax ID / Registration Number" />
+                <VCol
+                  cols="12"
+                  md="6"
+                >
+                  <VTextField
+                    v-model="form.tax_number"
+                    label="Tax ID / Registration Number"
+                  />
                 </VCol>
 
-                <VCol cols="12" md="4">
-                  <VTextField v-model="form.email" label="Corporate Email" type="email"
-                    :rules="[rules.required, rules.email]" required />
+                <VCol
+                  cols="12"
+                  md="4"
+                >
+                  <VTextField
+                    v-model="form.email"
+                    label="Corporate Email"
+                    type="email"
+                    :rules="[rules.required, rules.email]"
+                    required
+                  />
                 </VCol>
-                <VCol cols="12" md="4">
-                  <VTextField v-model="form.contact" label="Phone Number" :rules="[rules.required]" required />
+                <VCol
+                  cols="12"
+                  md="4"
+                >
+                  <VTextField
+                    v-model="form.contact"
+                    label="Phone Number"
+                    :rules="[rules.required]"
+                    required
+                  />
                 </VCol>
-                <VCol cols="12" md="4">
-                  <VTextField v-model="form.website" label="Website URL" placeholder="https://" />
+                <VCol
+                  cols="12"
+                  md="4"
+                >
+                  <VTextField
+                    v-model="form.website"
+                    label="Website URL"
+                    placeholder="https://"
+                  />
                 </VCol>
               </VRow>
             </VCardText>
           </VCard>
 
-          <VCard title="Security Credentials" class="mb-6">
+          <VCard
+            title="Security Credentials"
+            class="mb-6"
+          >
             <VCardText>
               <VRow>
-                <VCol cols="12" md="6">
-                  <VTextField v-model="form.password" label="Password" type="password" :rules="[rules.required]"
-                    required />
+                <VCol
+                  cols="12"
+                  md="6"
+                >
+                  <VTextField
+                    v-model="form.password"
+                    label="Password"
+                    type="password"
+                    :rules="[rules.required]"
+                    required
+                  />
                 </VCol>
-                <VCol cols="12" md="6">
-                  <VTextField v-model="form.password_confirmation" label="Confirm Password" type="password"
-                    :rules="[rules.required]" required />
+                <VCol
+                  cols="12"
+                  md="6"
+                >
+                  <VTextField
+                    v-model="form.password_confirmation"
+                    label="Confirm Password"
+                    type="password"
+                    :rules="[rules.required]"
+                    required
+                  />
                 </VCol>
               </VRow>
             </VCardText>
@@ -156,20 +235,57 @@ const submitForm = async () => {
             <VCardText>
               <VRow>
                 <VCol cols="12">
-                  <VTextarea v-model="form.address" label="Street Address" rows="3" :rules="[rules.required]"
-                    required />
+                  <VTextarea
+                    v-model="form.address"
+                    label="Street Address"
+                    rows="3"
+                    :rules="[rules.required]"
+                    required
+                  />
                 </VCol>
-                <VCol cols="12" md="6">
-                  <VTextField v-model="form.city" label="City" :rules="[rules.required]" required />
+                <VCol
+                  cols="12"
+                  md="6"
+                >
+                  <VTextField
+                    v-model="form.city"
+                    label="City"
+                    :rules="[rules.required]"
+                    required
+                  />
                 </VCol>
-                <VCol cols="12" md="6">
-                  <VTextField v-model="form.state" label="State/Province" :rules="[rules.required]" required />
+                <VCol
+                  cols="12"
+                  md="6"
+                >
+                  <VTextField
+                    v-model="form.state"
+                    label="State/Province"
+                    :rules="[rules.required]"
+                    required
+                  />
                 </VCol>
-                <VCol cols="12" md="6">
-                  <VTextField v-model="form.country" label="Country" :rules="[rules.required]" required />
+                <VCol
+                  cols="12"
+                  md="6"
+                >
+                  <VTextField
+                    v-model="form.country"
+                    label="Country"
+                    :rules="[rules.required]"
+                    required
+                  />
                 </VCol>
-                <VCol cols="12" md="6">
-                  <VTextField v-model="form.zip" label="Zip/Postal Code" :rules="[rules.required]" required />
+                <VCol
+                  cols="12"
+                  md="6"
+                >
+                  <VTextField
+                    v-model="form.zip"
+                    label="Zip/Postal Code"
+                    :rules="[rules.required]"
+                    required
+                  />
                 </VCol>
               </VRow>
             </VCardText>
@@ -177,17 +293,43 @@ const submitForm = async () => {
         </VCol>
 
         <!-- Sidebar / Meta -->
-        <VCol cols="12" md="4">
-          <VCard title="Account Settings" class="h-100">
+        <VCol
+          cols="12"
+          md="4"
+        >
+          <VCard
+            title="Account Settings"
+            class="h-100"
+          >
             <VCardText>
-              <VSelect v-model="form.status" :items="statusOptions" label="System Status" :rules="[rules.required]"
-                required hint="Suspended accounts cannot log in." persistent-hint />
+              <VSelect
+                v-model="form.status"
+                :items="statusOptions"
+                label="System Status"
+                :rules="[rules.required]"
+                required
+                hint="Suspended accounts cannot log in."
+                persistent-hint
+              />
 
               <div class="mt-8">
-                <VBtn type="submit" color="primary" block size="large" :loading="loading">
+                <VBtn
+                  type="submit"
+                  color="primary"
+                  block
+                  size="large"
+                  :loading="loading"
+                >
                   Create Company
                 </VBtn>
-                <VBtn color="secondary" variant="tonal" block size="large" class="mt-4" to="/companies">
+                <VBtn
+                  color="secondary"
+                  variant="tonal"
+                  block
+                  size="large"
+                  class="mt-4"
+                  to="/companies"
+                >
                   Cancel
                 </VBtn>
               </div>
@@ -196,5 +338,12 @@ const submitForm = async () => {
         </VCol>
       </VRow>
     </VForm>
+
+    <MessageDialog
+      v-model:is-dialog-visible="isMessageDialogVisible"
+      :message="messageContent"
+      color="error"
+      icon="tabler-alert-circle"
+    />
   </div>
 </template>

@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onMounted, ref, watch } from 'vue'
 import { $api } from '@/utils/api'
+import { useModulePermission } from '@/plugins/casl/index'
+import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
 
 definePage({
   meta: {
@@ -8,6 +10,7 @@ definePage({
   },
 })
 
+const { canManage } = useModulePermission()
 interface BankAccountInfo {
   id: number
   bank_name: string
@@ -39,6 +42,8 @@ const itemsPerPage = ref(15)
 const totalItems = ref(0)
 const selectedStatus = ref<string | null>(null)
 const snackbar = ref({ show: false, text: '', color: 'success' })
+const isDeleteDialogVisible = ref(false)
+const transferToDelete = ref<number | null>(null)
 
 const statusOptions = ['All', 'Completed', 'Pending', 'Failed']
 
@@ -55,14 +60,19 @@ const headers = [
 const fetchTransfers = async () => {
   try {
     loading.value = true
+
     const params: Record<string, any> = {
       page: page.value,
       per_page: itemsPerPage.value,
     }
-    if (search.value) params.search = search.value
-    if (selectedStatus.value && selectedStatus.value !== 'All') params.status = selectedStatus.value
+
+    if (search.value)
+      params.search = search.value
+    if (selectedStatus.value && selectedStatus.value !== 'All')
+      params.status = selectedStatus.value
 
     const res: any = await $api('/transfers', { params })
+
     transfers.value = res.data ?? []
     totalItems.value = res.meta?.total ?? transfers.value.length
   }
@@ -87,30 +97,27 @@ const handleSearch = () => {
   fetchTransfers()
 }
 
-const confirmDelete = ref<number | null>(null)
-
-const handleDelete = async (id: number) => {
-  if (confirmDelete.value !== id) {
-    confirmDelete.value = id
-    return
-  }
-  try {
-    deleting.value = id
-    await $api(`/transfers/${id}`, { method: 'DELETE' })
-    showSnackbar('Transfer deleted successfully', 'success')
-    fetchTransfers()
-  }
-  catch (error) {
-    showSnackbar('Failed to delete transfer', 'error')
-  }
-  finally {
-    deleting.value = null
-    confirmDelete.value = null
-  }
+const triggerDelete = (id: number) => {
+  transferToDelete.value = id
+  isDeleteDialogVisible.value = true
 }
 
-const cancelConfirm = () => {
-  confirmDelete.value = null
+const handleDelete = async (confirmed: boolean) => {
+  if (confirmed && transferToDelete.value) {
+    try {
+      deleting.value = transferToDelete.value
+      await $api(`/transfers/${transferToDelete.value}`, { method: 'DELETE' })
+      showSnackbar('Transfer deleted successfully', 'success')
+      fetchTransfers()
+    }
+    catch (error) {
+      showSnackbar('Failed to delete transfer', 'error')
+    }
+    finally {
+      deleting.value = null
+      transferToDelete.value = null
+    }
+  }
 }
 
 const showSnackbar = (text: string, color = 'success') => {
@@ -123,6 +130,7 @@ const getStatusColor = (status: string) => {
     Pending: 'warning',
     Failed: 'error',
   }
+
   return map[status] || 'primary'
 }
 </script>
@@ -143,6 +151,7 @@ const getStatusColor = (status: string) => {
         color="primary"
         prepend-icon="tabler-arrows-left-right"
         to="/transfers/create"
+        :disabled="!canManage('transfers')"
       >
         New Transfer
       </VBtn>
@@ -252,30 +261,15 @@ const getStatusColor = (status: string) => {
             size="small"
             color="warning"
             :to="`/transfers/${item.id}/edit`"
+            :disabled="!canManage('transfers')"
           />
-          <template v-if="confirmDelete === item.id">
-            <VBtn
-              icon="tabler-check"
-              variant="text"
-              size="small"
-              color="error"
-              :loading="deleting === item.id"
-              @click="handleDelete(item.id)"
-            />
-            <VBtn
-              icon="tabler-x"
-              variant="text"
-              size="small"
-              @click="cancelConfirm"
-            />
-          </template>
           <VBtn
-            v-else
             icon="tabler-trash"
             variant="text"
             size="small"
             color="error"
-            @click="handleDelete(item.id)"
+            :disabled="!canManage('transfers')"
+            @click="triggerDelete(item.id)"
           />
         </template>
 
@@ -301,5 +295,11 @@ const getStatusColor = (status: string) => {
     >
       {{ snackbar.text }}
     </VSnackbar>
+
+    <ConfirmDialog
+      v-model:is-dialog-visible="isDeleteDialogVisible"
+      confirmation-question="Are you sure you want to delete this transfer?"
+      @confirm="handleDelete"
+    />
   </div>
 </template>

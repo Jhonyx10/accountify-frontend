@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { $api } from '@/utils/api'
+import { useModulePermission } from '@/composables/useModulePermission'
 
 definePage({
   meta: {
@@ -10,6 +11,7 @@ definePage({
   },
 })
 
+const { canManage } = useModulePermission('transfer')
 const route = useRoute()
 const router = useRouter()
 const loading = ref(true)
@@ -39,7 +41,9 @@ const transfer = ref<Transfer | null>(null)
 const fetchTransferDetails = async () => {
   try {
     loading.value = true
+
     const res: any = await $api(`/transfers/${route.params.id}`)
+
     transfer.value = res.data ?? res
   }
   catch (error) {
@@ -56,6 +60,7 @@ onMounted(fetchTransferDetails)
 const handleDelete = async () => {
   if (!confirmDelete.value) {
     confirmDelete.value = true
+
     return
   }
   try {
@@ -79,6 +84,7 @@ const getStatusColor = (status: string) => {
     Pending: 'warning',
     Failed: 'error',
   }
+
   return map[status] || 'primary'
 }
 </script>
@@ -97,7 +103,7 @@ const getStatusColor = (status: string) => {
       </div>
       <div class="d-flex gap-3">
         <VBtn
-          v-if="transfer && !confirmDelete"
+          v-if="transfer && !confirmDelete && canManage"
           color="warning"
           variant="tonal"
           prepend-icon="tabler-edit"
@@ -108,6 +114,7 @@ const getStatusColor = (status: string) => {
         <template v-if="confirmDelete">
           <span class="d-flex align-center text-error text-body-2 me-2">Confirm delete?</span>
           <VBtn
+            v-if="canManage"
             color="error"
             :loading="deleting"
             prepend-icon="tabler-check"
@@ -123,11 +130,11 @@ const getStatusColor = (status: string) => {
           </VBtn>
         </template>
         <VBtn
-          v-else-if="transfer"
+          v-else-if="transfer && canManage"
           color="error"
           variant="tonal"
           prepend-icon="tabler-trash"
-          @click="handleDelete"
+          @click="confirmDelete = true"
         >
           Delete
         </VBtn>
@@ -178,7 +185,8 @@ const getStatusColor = (status: string) => {
                 ₱{{ transfer.amount.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
               </h3>
               <div class="d-flex align-center gap-2 flex-wrap">
-                <span class="text-body-2 text-medium-emphasis">Reference: {{ transfer.reference || `TRF-${transfer.id}` }}</span>
+                <span class="text-body-2 text-medium-emphasis">Reference: {{ transfer.reference || `TRF-${transfer.id}`
+                }}</span>
                 <VChip
                   :color="getStatusColor(transfer.status)"
                   size="x-small"

@@ -2,6 +2,10 @@
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { $api } from '@/utils/api'
+import { useSnackbar } from '@/composables/useSnackbar'
+
+const { showSnackbar } = useSnackbar()
+
 const route = useRoute()
 const router = useRouter()
 
@@ -44,17 +48,13 @@ const saving = ref(false)
 const formRef = ref()
 const serverErrors = ref<Record<string, string>>({})
 
-// Snackbar
-const snackbar = ref(false)
-const snackbarText = ref('')
-const snackbarColor = ref('success')
 
 const rules = {
   required: (value: any) => !!value || 'Required.',
   email: (value: string) => {
     if (!value)
       return true
-    const pattern = /^(([^<>()[\]\\.,;:\s@"]+(\.[ ^<>()[\]\\.,;:\s@"]+)*)|(".+"))@((\[\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\])|(([a-z\-0-9]+\.)+[a-z]{2,}))$/i
+    const pattern = /^(([^<>()[\]\\.,;:\s@"]+(\.[\^<>()[\]\\.,;:\s@"]+)*)|(".+"))@((\[\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\])|(([a-z\-0-9]+\.)+[a-z]{2,}))$/i
 
     return pattern.test(value) || 'Invalid e-mail.'
   },
@@ -68,6 +68,7 @@ const fetchCustomer = async (id: string) => {
 
     // Map response data
     const customer = response.data
+
     form.value = {
       name: customer.name || '',
       email: customer.email || '',
@@ -118,16 +119,16 @@ const submitForm = async () => {
         method: 'PUT',
         body: form.value,
       })
+      showSnackbar('Customer updated successfully!')
       router.push(`/customers/${route.params.id}`)
+
     }
-    else {
-      snackbarText.value = 'Failed to update customer. Please try again.'
+    catch (error) {
+      showSnackbar('Failed to update customer. Please try again.', 'error')
     }
-    snackbarColor.value = 'error'
-    snackbar.value = true
-  }
-  finally {
-    saving.value = false
+    finally {
+      saving.value = false
+    }
   }
 }
 
@@ -289,14 +290,6 @@ const copyBillingToShipping = () => {
       </VRow>
     </VForm>
 
-    <!-- Snackbar -->
-    <VSnackbar
-      v-model="snackbar"
-      :color="snackbarColor"
-      :timeout="3000"
-    >
-      {{ snackbarText }}
-    </VSnackbar>
+
   </div>
 </template>
-

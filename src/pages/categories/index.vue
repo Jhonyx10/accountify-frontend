@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { $api } from '@/utils/api'
+import { useModulePermission } from '@/plugins/casl/index'
+import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
+import { useSnackbar } from '@/composables/useSnackbar'
+
+const { showSnackbar } = useSnackbar()
 
 definePage({
   meta: {
@@ -8,6 +13,7 @@ definePage({
   },
 })
 
+const { canManage } = useModulePermission()
 interface Category {
   id: number
   name: string
@@ -22,10 +28,9 @@ const categories = ref<any[]>([])
 const fetchCategories = async () => {
   loading.value = true
   try {
-    const response = await $api('/api/categories')
-    if (response.success) {
+    const response = await $api('/categories')
+    if (response.success)
       categories.value = response.data
-    }
   }
   catch (error) {
     console.error('Error fetching categories:', error)
@@ -46,25 +51,17 @@ const headers = [
   { title: 'Actions', key: 'actions', sortable: false, align: 'center' as const },
 ]
 
-const fetchCategories = async () => {
-  try {
-    loading.value = true
-    const { data } = await useApi(`/product-categories?page=${page.value}&per_page=${itemsPerPage.value}&search=${search.value}`).get().json()
-
-    if (data.value) {
-        categories.value = data.value.data || []
-        totalItems.value = data.value.meta?.total || 0
-    }
-  } catch (err) {
-    console.error('Error fetching categories:', err)
-  } finally {
-    loading.value = false
-  }
-}
-
-onMounted(() => {
-  fetchCategories()
-})
+const page = ref(1)
+const itemsPerPage = ref(10)
+const totalItems = ref(0)
+const isDialogVisible = ref(false)
+const isEditing = ref(false)
+const saving = ref(false)
+const formData = ref<Category>({ id: 0, name: '', type: 'Product', color: '#fc544b' })
+const formRef = ref()
+const isDeleteDialogVisible = ref(false)
+const categoryToDelete = ref<Category | null>(null)
+const typeOptions = ['Income', 'Expense', 'Product', 'Service']
 
 const handleSearch = () => {
   page.value = 1
@@ -90,30 +87,45 @@ const editCategory = (item: Category) => {
 
 const saveCategory = async () => {
   const { valid } = await formRef.value.validate()
-  if (!valid) return
+  if (!valid)
+    return
 
   try {
     saving.value = true
     if (isEditing.value) {
-      await useApi(`/product-categories/${formData.value.id}`).put(formData.value)
-    } else {
-      await useApi('/product-categories').post(formData.value)
+      await $api(`/product-categories/${formData.value.id}`, { method: 'PUT', body: formData.value })
+      showSnackbar('Category updated successfully!')
     }
+    else {
+      await $api('/product-categories', { method: 'POST', body: formData.value })
+      showSnackbar('Category created successfully!')
+    }
+
     isDialogVisible.value = false
     fetchCategories()
-  } catch (err) {
+  }
+  catch (err) {
     console.error('Error saving category:', err)
-  } finally {
+  }
+  finally {
     saving.value = false
   }
 }
 
-const deleteCategory = async (item: Category) => {
-  if (confirm(`Are you sure you want to delete ${item.name}?`)) {
+const deleteCategory = (item: Category) => {
+  categoryToDelete.value = item
+  isDeleteDialogVisible.value = true
+}
+
+const confirmDelete = async (confirmed: boolean) => {
+  if (confirmed && categoryToDelete.value) {
     try {
-      await useApi(`/product-categories/${item.id}`).delete()
+      await $api(`/product-categories/${categoryToDelete.value.id}`, { method: 'DELETE' })
+      showSnackbar('Category deleted successfully!')
       fetchCategories()
-    } catch (err) {
+
+    }
+    catch (err) {
       console.error('Error deleting category:', err)
     }
   }
@@ -128,22 +140,6 @@ const resolveTypeColor = (type: string) => {
     default: return 'secondary'
   }
 }
-
-const openCreateDialog = () => {
-  alert('Open Create Category Dialog')
-}
-
-const editCategory = (item: any) => {
-  alert(`Edit Category: ${item.name}`)
-}
-
-const deleteCategory = (item: any) => {
-  if (confirm(`Are you sure you want to delete ${item.name}?`)) {
-    // CRUD not required as per latest instructions
-    console.log('Delete category:', item.id)
-  }
-}
-
 </script>
 
 <template>
@@ -157,7 +153,7 @@ const deleteCategory = (item: any) => {
           Classify your income, expenses, and products.
         </p>
       </div>
-      <VBtn color="primary" prepend-icon="tabler-plus" @click="openCreateDialog">
+      <VBtn color="primary" prepend-icon="tabler-plus" :disabled="!canManage('categories')" @click="openCreateDialog">
         Add Category
       </VBtn>
     </div>
@@ -177,79 +173,56 @@ const deleteCategory = (item: any) => {
           </VChip>
         </template>
         <template #item.color="{ item }">
-            <div class="d-flex align-center gap-2">
-                <span :style="{ backgroundColor: item.color, width: '16px', height: '16px', borderRadius: '50%', display: 'inline-block' }"></span>
-                {{ item.color }}
-            </div>
+          <div class="d-flex align-center gap-2">
+            <span
+              :style="{ backgroundColor: item.color, width: '16px', height: '16px', borderRadius: '50%', display: 'inline-block' }" />
+            {{ item.color }}
+          </div>
         </template>
         <template #item.actions="{ item }">
-          <IconBtn @click="editCategory(item)">
+          <IconBtn :disabled="!canManage('categories')" @click="editCategory(item)">
             <VIcon icon="tabler-edit" />
           </IconBtn>
-          <IconBtn color="error" @click="deleteCategory(item)">
+          <IconBtn color="error" :disabled="!canManage('categories')" @click="deleteCategory(item)">
             <VIcon icon="tabler-trash" />
           </IconBtn>
         </template>
-      </VDataTableServer>
+      </VDataTable>
     </VCard>
 
     <!-- Create/Edit Dialog -->
-    <VDialog
-      v-model="isDialogVisible"
-      max-width="500"
-    >
+    <VDialog v-model="isDialogVisible" max-width="500">
       <VCard :title="isEditing ? 'Edit Category' : 'Add Category'">
         <VCardText>
           <VForm ref="formRef" @submit.prevent="saveCategory">
             <VRow>
               <VCol cols="12">
-                <VTextField
-                  v-model="formData.name"
-                  label="Name"
-                  :rules="[v => !!v || 'Name is required']"
-                  required
-                />
+                <VTextField v-model="formData.name" label="Name" :rules="[v => !!v || 'Name is required']" required />
               </VCol>
               <VCol cols="12">
-                <VSelect
-                  v-model="formData.type"
-                  :items="typeOptions"
-                  label="Type"
-                  :rules="[v => !!v || 'Type is required']"
-                  required
-                />
+                <VSelect v-model="formData.type" :items="typeOptions" label="Type"
+                  :rules="[v => !!v || 'Type is required']" required />
               </VCol>
               <VCol cols="12">
-                <VTextField
-                  v-model="formData.color"
-                  label="Color"
-                  type="color"
-                  :rules="[v => !!v || 'Color is required']"
-                  required
-                />
+                <VTextField v-model="formData.color" label="Color" type="color"
+                  :rules="[v => !!v || 'Color is required']" required />
               </VCol>
             </VRow>
           </VForm>
         </VCardText>
         <VCardActions>
           <VSpacer />
-          <VBtn
-            color="secondary"
-            variant="text"
-            @click="isDialogVisible = false"
-          >
+          <VBtn color="secondary" variant="text" @click="isDialogVisible = false">
             Cancel
           </VBtn>
-          <VBtn
-            color="primary"
-            variant="elevated"
-            :loading="saving"
-            @click="saveCategory"
-          >
+          <VBtn color="primary" variant="elevated" :loading="saving" @click="saveCategory">
             Save
           </VBtn>
         </VCardActions>
       </VCard>
     </VDialog>
+
+    <ConfirmDialog v-model:is-dialog-visible="isDeleteDialogVisible"
+      :confirmation-question="`Are you sure you want to delete ${categoryToDelete?.name}?`" @confirm="confirmDelete" />
   </div>
 </template>

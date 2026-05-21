@@ -20,7 +20,8 @@ export const useApi = createFetch({
           Authorization: `Bearer ${accessToken}`,
           Accept: 'application/json',
         }
-      } else {
+      }
+      else {
         options.headers = {
           ...options.headers,
           Accept: 'application/json',

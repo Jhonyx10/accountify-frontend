@@ -60,7 +60,9 @@ const isSameAccount = computed(() =>
 const fetchBankAccounts = async () => {
   try {
     loadingAccounts.value = true
+
     const res: any = await $api('/bank-accounts', { params: { per_page: -1 } })
+
     bankAccounts.value = res.data ?? []
   }
   catch (error) {
@@ -74,8 +76,10 @@ const fetchBankAccounts = async () => {
 const fetchTransferData = async () => {
   try {
     loadingForm.value = true
+
     const res: any = await $api(`/transfers/${route.params.id}`)
     const t = res.data ?? res
+
     form.value = {
       from_account: t.from_account,
       to_account: t.to_account,
@@ -100,7 +104,8 @@ onMounted(async () => {
 
 const submitForm = async () => {
   const { valid } = await formRef.value.validate()
-  if (!valid || isSameAccount.value) return
+  if (!valid || isSameAccount.value)
+    return
 
   loadingSubmit.value = true
   try {
@@ -121,9 +126,11 @@ const submitForm = async () => {
   catch (error: any) {
     const errData = error?.data ?? error?.response?._data
     const errors = errData?.errors
+
     const msg = errors
       ? Object.values(errors).flat().join(', ')
       : errData?.message ?? 'Failed to update transfer.'
+
     snackbar.value = { show: true, text: msg, color: 'error' }
   }
   finally {

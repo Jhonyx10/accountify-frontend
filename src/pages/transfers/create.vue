@@ -57,15 +57,19 @@ const isSameAccount = computed(() =>
 )
 
 const fromAccountBalance = computed(() => {
-  if (!form.value.from_account) return null
+  if (!form.value.from_account)
+    return null
   const acc = bankAccounts.value.find(a => a.id === form.value.from_account)
+
   return acc ? acc.current_balance : null
 })
 
 const fetchBankAccounts = async () => {
   try {
     loadingAccounts.value = true
+
     const res: any = await $api('/bank-accounts', { params: { per_page: -1 } })
+
     bankAccounts.value = res.data ?? []
   }
   catch (error) {
@@ -81,7 +85,8 @@ onMounted(fetchBankAccounts)
 
 const submitForm = async () => {
   const { valid } = await formRef.value.validate()
-  if (!valid || isSameAccount.value) return
+  if (!valid || isSameAccount.value)
+    return
 
   loading.value = true
   try {
@@ -102,9 +107,11 @@ const submitForm = async () => {
   catch (error: any) {
     const errData = error?.data ?? error?.response?._data
     const errors = errData?.errors
+
     const msg = errors
       ? Object.values(errors).flat().join(', ')
       : errData?.message ?? 'Failed to create transfer.'
+
     snackbar.value = { show: true, text: msg, color: 'error' }
   }
   finally {

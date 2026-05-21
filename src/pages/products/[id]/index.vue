@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { useApi } from '@/composables/useApi'
+import { useModulePermission } from '@/composables/useModulePermission'
 
 definePage({
   meta: {
@@ -10,6 +11,7 @@ definePage({
   },
 })
 
+const { canManage } = useModulePermission('product')
 const route = useRoute()
 const loading = ref(true)
 
@@ -32,16 +34,16 @@ const product = ref<Product | null>(null)
 const fetchProductDetails = async () => {
   try {
     loading.value = true
+
     const productId = route.params.id
 
     const { data, error } = await useApi(`/products/${productId}`).get().json()
 
     if (error.value)
       throw new Error('Failed to fetch product details')
-      
-    if (data.value && data.value.data) {
+
+    if (data.value && data.value.data)
       product.value = data.value.data
-    }
   }
   catch (error) {
     console.error('Error fetching product details:', error)
@@ -74,7 +76,7 @@ const getTypeColor = (type: string) => {
       </div>
       <div class="d-flex gap-4">
         <VBtn
-          v-if="product"
+          v-if="product && canManage"
           color="warning"
           variant="tonal"
           prepend-icon="tabler-edit"

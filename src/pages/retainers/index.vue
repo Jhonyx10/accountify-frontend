@@ -1,11 +1,18 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-
+import { $api } from '@/utils/api'
+import { useSnackbar } from '@/composables/useSnackbar'
+import { useModulePermission } from '@/plugins/casl/index'
+import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
 definePage({
   meta: {
     title: 'Retainers',
   },
 })
+
+
+const { canManage } = useModulePermission()
+const { showSnackbar } = useSnackbar()
 
 interface Retainer {
   id: number
@@ -23,6 +30,8 @@ const page = ref(1)
 const itemsPerPage = ref(10)
 const totalItems = ref(0)
 const selectedStatus = ref<string | null>(null)
+const isDeleteDialogVisible = ref(false)
+const retainerToDelete = ref<number | null>(null)
 
 const statusOptions = ['All', 'Draft', 'Sent', 'Accepted', 'Declined']
 
@@ -41,42 +50,17 @@ const fetchRetainers = async () => {
   try {
     loading.value = true
 
-    // TODO: Replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 500))
-
-    // Mock data
-    let data = [
-      {
-        id: 1,
-        retainer_id: '#RET00001',
-        customer_name: 'John Doe',
-        issue_date: '2024-03-01',
-        amount: 5000.00,
-        status: 'Accepted',
+    const response = await $api('/retainers', {
+      params: {
+        page: page.value,
+        per_page: itemsPerPage.value,
+        search: search.value,
+        status: selectedStatus.value && selectedStatus.value !== 'All' ? selectedStatus.value : undefined,
       },
-      {
-        id: 2,
-        retainer_id: '#RET00002',
-        customer_name: 'Tech Hardware Co',
-        issue_date: '2024-03-05',
-        amount: 2500.00,
-        status: 'Sent',
-      },
-      {
-        id: 3,
-        retainer_id: '#RET00003',
-        customer_name: 'ABC Supplies',
-        issue_date: '2024-03-10',
-        amount: 1500.00,
-        status: 'Draft',
-      },
-    ]
+    })
 
-    if (selectedStatus.value && selectedStatus.value !== 'All')
-      data = data.filter(r => r.status === selectedStatus.value)
-
-    retainers.value = data
-    totalItems.value = data.length
+    retainers.value = response.data || []
+    totalItems.value = response.meta?.total || 0
   }
   catch (error) {
     console.error('Error fetching retainers:', error)
@@ -96,9 +80,20 @@ const handleSearch = () => {
 }
 
 const handleDelete = (id: number) => {
-  if (confirm('Are you sure you want to delete this retainer?')) {
-    // TODO: Implement delete API call
-    console.log('Delete retainer:', id)
+  retainerToDelete.value = id
+  isDeleteDialogVisible.value = true
+}
+
+const confirmDelete = async (confirmed: boolean) => {
+  if (confirmed && retainerToDelete.value) {
+    try {
+      await $api(`/retainers/${retainerToDelete.value}`, { method: 'DELETE' })
+      showSnackbar('Retainer deleted successfully')
+      fetchRetainers()
+    }
+    catch (error) {
+      console.error('Error deleting retainer:', error)
+    }
   }
 }
 
@@ -126,11 +121,7 @@ const getStatusColor = (status: string) => {
           Manage advance payments and retainer agreements
         </p>
       </div>
-      <VBtn
-        color="primary"
-        prepend-icon="tabler-plus"
-        to="/retainers/create"
-      >
+      <VBtn color="primary" prepend-icon="tabler-plus" to="/retainers/create" :disabled="!canManage('retainer')">
         Create Retainer
       </VBtn>
     </div>
@@ -139,42 +130,16 @@ const getStatusColor = (status: string) => {
     <VCard class="mb-6">
       <VCardText>
         <VRow>
-          <VCol
-            cols="12"
-            md="4"
-          >
-            <VTextField
-              v-model="search"
-              placeholder="Search retainers..."
-              prepend-inner-icon="tabler-search"
-              clearable
-              @keyup.enter="handleSearch"
-              @click:clear="handleSearch"
-            />
+          <VCol cols="12" md="4">
+            <VTextField v-model="search" placeholder="Search retainers..." prepend-inner-icon="tabler-search" clearable
+              @keyup.enter="handleSearch" @click:clear="handleSearch" />
           </VCol>
-          <VCol
-            cols="12"
-            md="3"
-          >
-            <VSelect
-              v-model="selectedStatus"
-              :items="statusOptions"
-              label="Status"
-              placeholder="All Statuses"
-              clearable
-              @update:model-value="handleSearch"
-            />
+          <VCol cols="12" md="3">
+            <VSelect v-model="selectedStatus" :items="statusOptions" label="Status" placeholder="All Statuses" clearable
+              @update:model-value="handleSearch" />
           </VCol>
-          <VCol
-            cols="12"
-            md="2"
-          >
-            <VBtn
-              color="primary"
-              block
-              class="mt-1"
-              @click="handleSearch"
-            >
+          <VCol cols="12" md="2">
+            <VBtn color="primary" block class="mt-1" @click="handleSearch">
               Search
             </VBtn>
           </VCol>
@@ -184,21 +149,11 @@ const getStatusColor = (status: string) => {
 
     <!-- Data Table -->
     <VCard>
-      <VDataTable
-        :headers="headers"
-        :items="retainers"
-        :loading="loading"
-        :items-per-page="itemsPerPage"
-        :page="page"
-        :items-length="totalItems"
-        @update:page="page = $event; fetchRetainers()"
-        @update:items-per-page="itemsPerPage = $event; fetchRetainers()"
-      >
+      <VDataTable :headers="headers" :items="retainers" :loading="loading" :items-per-page="itemsPerPage" :page="page"
+        :items-length="totalItems" @update:page="page = $event; fetchRetainers()"
+        @update:items-per-page="itemsPerPage = $event; fetchRetainers()">
         <template #item.retainer_id="{ item }">
-          <RouterLink
-            :to="`/retainers/${item.id}`"
-            class="text-primary font-weight-medium text-decoration-none"
-          >
+          <RouterLink :to="`/retainers/${item.id}`" class="text-primary font-weight-medium text-decoration-none">
             {{ item.retainer_id }}
           </RouterLink>
         </template>
@@ -208,39 +163,22 @@ const getStatusColor = (status: string) => {
         </template>
 
         <template #item.status="{ item }">
-          <VChip
-            :color="getStatusColor(item.status)"
-            size="small"
-            class="text-uppercase"
-          >
+          <VChip :color="getStatusColor(item.status)" size="small" class="text-uppercase">
             {{ item.status }}
           </VChip>
         </template>
 
         <template #item.actions="{ item }">
-          <VBtn
-            icon="tabler-eye"
-            variant="text"
-            size="small"
-            color="info"
-            :to="`/retainers/${item.id}`"
-          />
-          <VBtn
-            icon="tabler-edit"
-            variant="text"
-            size="small"
-            color="warning"
-            :to="`/retainers/${item.id}/edit`"
-          />
-          <VBtn
-            icon="tabler-trash"
-            variant="text"
-            size="small"
-            color="error"
-            @click="handleDelete(item.id)"
-          />
+          <VBtn icon="tabler-eye" variant="text" size="small" color="info" :to="`/retainers/${item.id}`" />
+          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/retainers/${item.id}/edit`"
+            :disabled="!canManage('retainer')" />
+          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="handleDelete(item.id)"
+            :disabled="!canManage('retainer')" />
         </template>
       </VDataTable>
     </VCard>
+
+    <ConfirmDialog v-model:isDialogVisible="isDeleteDialogVisible"
+      confirmation-question="Are you sure you want to delete this retainer?" @confirm="confirmDelete" />
   </div>
 </template>

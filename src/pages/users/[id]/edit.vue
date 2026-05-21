@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -11,19 +12,20 @@ definePage({
 
 const router = useRouter()
 const route = useRoute()
+const formRef = ref()
 
 const form = ref({
   name: '',
   email: '',
   password: '',
   password_confirmation: '',
-  role: null,
+  role: null as string | null,
   is_active: true,
 })
 
 const loadingForm = ref(true)
 const loadingSubmit = ref(false)
-const roles = ref(['Administrator', 'Manager', 'Staff']) // Mock roles
+const roles = ref<string[]>([]) // Will be populated from API
 
 const rules = {
   required: (value: any) => !!value || 'Required.',
@@ -40,28 +42,38 @@ const rules = {
   },
 }
 
-const formRef = ref()
-
 const fetchUserData = async () => {
   try {
     loadingForm.value = true
 
     const userId = route.params.id
 
-    // TODO: Replace with actual API call fetching user ID
-    await new Promise(resolve => setTimeout(resolve, 500))
+    // 1. Fetch both User and Roles
+    const [userResponse, rolesResponse] = await Promise.all([
+      $api(`/users/${userId}`),
+      $api('/roles'),
+    ])
 
-    // Mock data population
+    // 2. Set the roles dropdown items
+    // Assuming rolesResponse.data is an array of objects: [{id: 1, name: 'Admin'}, ...]
+    roles.value = rolesResponse.data.map((r: any) => r.name)
+
+    // 3. Extract user data safely
+    const userData = userResponse.data
+
     form.value = {
-      name: 'Admin User',
-      email: 'admin@example.com',
-      password: '', // Leave blank when editing unless changing
+      name: userData.name,
+      email: userData.email,
+      password: '',
       password_confirmation: '',
-      role: 'Administrator',
-      is_active: true,
+
+      // Fix: Use the role name from the user's roles array
+      role: userData.roles && userData.roles.length > 0 ? userData.roles[0] : null,
+      is_active: !!userData.is_active,
     }
   }
   catch (error) {
+    // This is where your error was being logged
     console.error('Error fetching user data for editing:', error)
   }
   finally {
@@ -75,13 +87,21 @@ const submitForm = async () => {
   if (valid) {
     loadingSubmit.value = true
     try {
-      // TODO: Replace with actual API call
-      console.log('Submitting edit:', form.value, 'User ID:', route.params.id)
+      const userId = route.params.id
 
-      // Simulate API delay
-      await new Promise(resolve => setTimeout(resolve, 500))
+      // Use PUT/PATCH for updates.
+      // Note: If sending roles, your backend should handle syncRoles()
+      await $api(`/users/${userId}`, {
+        method: 'PUT',
+        body: {
+          ...form.value,
 
-      // Navigate back to users list
+          // Only send password if the user typed something
+          password: form.value.password || undefined,
+          password_confirmation: form.value.password_confirmation || undefined,
+        },
+      })
+
       router.push('/users')
     }
     catch (error) {

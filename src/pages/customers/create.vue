@@ -2,6 +2,10 @@
 import { ref } from 'vue'
 import { useRouter } from 'vue-router'
 import { $api } from '@/utils/api'
+import { useSnackbar } from '@/composables/useSnackbar'
+
+const { showSnackbar } = useSnackbar()
+
 
 const router = useRouter()
 
@@ -43,17 +47,13 @@ const loading = ref(false)
 const formRef = ref()
 const serverErrors = ref<Record<string, string>>({})
 
-// Snackbar
-const snackbar = ref(false)
-const snackbarText = ref('')
-const snackbarColor = ref('success')
 
 const rules = {
   required: (value: any) => !!value || 'Required.',
   email: (value: string) => {
     if (!value)
       return true
-    const pattern = /^(([^<>()[\]\\.,;:\s@"]+(\.[ ^<>()[\]\\.,;:\s@"]+)*)|(".+"))@((\[\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\])|(([a-z\-0-9]+\.)+[a-z]{2,}))$/i
+    const pattern = /^(([^<>()[\]\\.,;:\s@"]+(\.[\^<>()[\]\\.,;:\s@"]+)*)|(".+"))@((\[\d{1,3}\.\d{1,3}\.\d{1,3}\.\d{1,3}\])|(([a-z\-0-9]+\.)+[a-z]{2,}))$/i
 
     return pattern.test(value) || 'Invalid e-mail.'
   },
@@ -68,20 +68,21 @@ const submitForm = async () => {
   if (valid) {
     loading.value = true
     try {
-      await $api('/api/customers', {
+      await $api('/customers', {
         method: 'POST',
         body: form.value,
       })
+      showSnackbar('Customer created successfully!')
       router.push('/customers')
+
     }
-    else {
-      snackbarText.value = 'Failed to create customer. Please try again.'
+    catch (error) {
+      showSnackbar('Failed to create customer. Please try again.', 'error')
     }
-    snackbarColor.value = 'error'
-    snackbar.value = true
-  }
-  finally {
-    loading.value = false
+
+    finally {
+      loading.value = false
+    }
   }
 }
 

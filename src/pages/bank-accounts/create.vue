@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { $api } from '@/utils/api'
 import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -35,11 +35,13 @@ onMounted(async () => {
   try {
     const response: any = await $api('/chart-of-accounts', { params: { per_page: -1 } })
     const data = response.data || response
+
     chartAccounts.value = data.map((a: any) => ({
       title: a.code ? `${a.code} - ${a.name}` : a.name,
       value: a.id,
     }))
-  } catch(e) {
+  }
+  catch (e) {
     console.error('Error fetching chart accounts:', e)
   }
 })

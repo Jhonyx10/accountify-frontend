@@ -1,5 +1,8 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { $api } from '@/utils/api'
+import { useModulePermission } from '@/plugins/casl/index'
+import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
 
 // Define route meta
 definePage({
@@ -8,11 +11,12 @@ definePage({
   },
 })
 
+const { canManage } = useModulePermission()
 interface User {
   id: number
   name: string
   email: string
-  role: string
+  roles: any[]
   is_active: boolean
   created_at: string
 }
@@ -23,12 +27,14 @@ const search = ref('')
 const page = ref(1)
 const itemsPerPage = ref(10)
 const totalItems = ref(0)
+const isDeleteDialogVisible = ref(false)
+const userToDelete = ref<number | null>(null)
 
 // Table headers
 const headers = [
   { title: 'Name', key: 'name', sortable: true },
   { title: 'Email', key: 'email', sortable: true },
-  { title: 'Role', key: 'role', sortable: true },
+  { title: 'Role', key: 'roles', sortable: true },
   { title: 'Status', key: 'is_active', sortable: true },
   { title: 'Joined Date', key: 'created_at', sortable: true },
   { title: 'Actions', key: 'actions', sortable: false },
@@ -39,36 +45,9 @@ const fetchUsers = async () => {
   try {
     loading.value = true
 
-    // TODO: Replace with actual API call
+    const response = await $api('/users')
 
-    // Mock data for now
-    users.value = [
-      {
-        id: 1,
-        name: 'Admin User',
-        email: 'admin@example.com',
-        role: 'Administrator',
-        is_active: true,
-        created_at: '2024-01-01',
-      },
-      {
-        id: 2,
-        name: 'Manager User',
-        email: 'manager@example.com',
-        role: 'Manager',
-        is_active: true,
-        created_at: '2024-02-15',
-      },
-      {
-        id: 3,
-        name: 'Jane Doe',
-        email: 'jane@example.com',
-        role: 'Staff',
-        is_active: false,
-        created_at: '2024-03-10',
-      },
-    ]
-    totalItems.value = 3
+    users.value = response.data
   }
   catch (error) {
     console.error('Error fetching users:', error)
@@ -88,11 +67,20 @@ const handleSearch = () => {
   fetchUsers()
 }
 
-// Handle delete
 const handleDelete = (id: number) => {
-  if (confirm('Are you sure you want to delete this user?')) {
-    // TODO: Implement delete API call
-    console.log('Delete user:', id)
+  userToDelete.value = id
+  isDeleteDialogVisible.value = true
+}
+
+const confirmDelete = async (confirmed: boolean) => {
+  if (confirmed && userToDelete.value) {
+    try {
+      await $api(`/users/${userToDelete.value}`, { method: 'DELETE' })
+      fetchUsers()
+    }
+    catch (error) {
+      console.error('Delete user error:', error)
+    }
   }
 }
 </script>
@@ -113,6 +101,7 @@ const handleDelete = (id: number) => {
         color="primary"
         prepend-icon="tabler-plus"
         to="/users/create"
+        :disabled="!canManage('users')"
       >
         Add User
       </VBtn>
@@ -163,6 +152,20 @@ const handleDelete = (id: number) => {
         @update:page="page = $event; fetchUsers()"
         @update:items-per-page="itemsPerPage = $event; fetchUsers()"
       >
+        <template #item.roles="{ item }">
+          <div class="d-flex flex-wrap gap-2">
+            <VChip
+              v-for="role in item.roles"
+              :key="role.name || role"
+              color="primary"
+              size="small"
+              variant="tonal"
+              class="text-capitalize"
+            >
+              {{ typeof role === 'string' ? role : role.name }}
+            </VChip>
+          </div>
+        </template>
         <template #item.is_active="{ item }">
           <VChip
             :color="item.is_active ? 'success' : 'error'"
@@ -187,16 +190,24 @@ const handleDelete = (id: number) => {
             size="small"
             color="warning"
             :to="`/users/${item.id}/edit`"
+            :disabled="!canManage('users')"
           />
           <VBtn
             icon="tabler-trash"
             variant="text"
             size="small"
             color="error"
+            :disabled="!canManage('users')"
             @click="handleDelete(item.id)"
           />
         </template>
       </VDataTable>
     </VCard>
+
+    <ConfirmDialog
+      v-model:is-dialog-visible="isDeleteDialogVisible"
+      confirmation-question="Are you sure you want to delete this user?"
+      @confirm="confirmDelete"
+    />
   </div>
 </template>

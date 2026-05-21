@@ -1,5 +1,12 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
+import { useModulePermission } from '@/plugins/casl/index'
+import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
+import { useSnackbar } from '@/composables/useSnackbar'
+
+const { showSnackbar } = useSnackbar()
+
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -7,6 +14,7 @@ definePage({
   },
 })
 
+const { canManage } = useModulePermission()
 interface Revenue {
   id: number
   date: string
@@ -24,6 +32,8 @@ const page = ref(1)
 const itemsPerPage = ref(10)
 const totalItems = ref(0)
 const selectedCategory = ref<string | null>(null)
+const isDeleteDialogVisible = ref(false)
+const revenueToDelete = ref<number | null>(null)
 
 const categoryOptions = ['All', 'Sales', 'Consulting', 'Subscription', 'Other']
 
@@ -38,63 +48,67 @@ const headers = [
   { title: 'Actions', key: 'actions', sortable: false },
 ]
 
-import { $api } from '@/utils/api'
-
 // Fetch revenues
 const fetchRevenues = async () => {
-    try {
-        loading.value = true
+  try {
+    loading.value = true
 
-        const response = await $api('/revenues', {
-            params: {
-                page: page.value,
-                per_page: itemsPerPage.value,
-                search: search.value || undefined,
-                category: selectedCategory.value && selectedCategory.value !== 'All' ? selectedCategory.value : undefined,
-            },
-        })
+    const response = await $api('/revenues', {
+      params: {
+        page: page.value,
+        per_page: itemsPerPage.value,
+        search: search.value || undefined,
+        category: selectedCategory.value && selectedCategory.value !== 'All' ? selectedCategory.value : undefined,
+      },
+    })
 
-        const data = response.data || []
+    const data = response.data || []
 
-        revenues.value = data.map((r: any) => ({
-            id: r.id,
-            date: r.date,
-            amount: r.amount,
-            account: r.account?.bank_name || 'N/A',
-            customer: r.customer?.name || 'N/A',
-            category: r.category?.name || 'N/A',
-            reference: r.reference || '',
-        }))
+    revenues.value = data.map((r: any) => ({
+      id: r.id,
+      date: r.date,
+      amount: r.amount,
+      account: r.account?.bank_name || 'N/A',
+      customer: r.customer?.name || 'N/A',
+      category: r.category?.name || 'N/A',
+      reference: r.reference || '',
+    }))
 
-        totalItems.value = response.meta?.total ?? revenues.value.length
-    }
-    catch (error) {
-        console.error('Error fetching revenues:', error)
-    }
-    finally {
-        loading.value = false
-    }
+    totalItems.value = response.meta?.total ?? revenues.value.length
+  }
+  catch (error) {
+    console.error('Error fetching revenues:', error)
+  }
+  finally {
+    loading.value = false
+  }
 }
 
 onMounted(() => {
-    fetchRevenues()
+  fetchRevenues()
 })
 
 const handleSearch = () => {
-    page.value = 1
-    fetchRevenues()
+  page.value = 1
+  fetchRevenues()
 }
 
-const handleDelete = async (id: number) => {
-    if (confirm('Are you sure you want to delete this revenue record?')) {
-        try {
-            await $api(`/revenues/${id}`, { method: 'DELETE' })
-            fetchRevenues()
-        }
-        catch (error) {
-            console.error('Error deleting revenue:', error)
-        }
+const handleDelete = (id: number) => {
+  revenueToDelete.value = id
+  isDeleteDialogVisible.value = true
+}
+
+const confirmDelete = async (confirmed: boolean) => {
+  if (confirmed && revenueToDelete.value) {
+    try {
+      await $api(`/revenues/${revenueToDelete.value}`, { method: 'DELETE' })
+      showSnackbar('Revenue deleted successfully!')
+      fetchRevenues()
     }
+    catch (error) {
+      console.error('Error deleting revenue:', error)
+    }
+  }
 }
 </script>
 
@@ -110,11 +124,7 @@ const handleDelete = async (id: number) => {
           Track and manage incoming funds and receipts
         </p>
       </div>
-      <VBtn
-        color="primary"
-        prepend-icon="tabler-plus"
-        to="/revenues/create"
-      >
+      <VBtn color="primary" prepend-icon="tabler-plus" to="/revenues/create" :disabled="!canManage('revenues')">
         Add Revenue
       </VBtn>
     </div>
@@ -123,42 +133,16 @@ const handleDelete = async (id: number) => {
     <VCard class="mb-6">
       <VCardText>
         <VRow>
-          <VCol
-            cols="12"
-            md="4"
-          >
-            <VTextField
-              v-model="search"
-              placeholder="Search reference, customer or account..."
-              prepend-inner-icon="tabler-search"
-              clearable
-              @keyup.enter="handleSearch"
-              @click:clear="handleSearch"
-            />
+          <VCol cols="12" md="4">
+            <VTextField v-model="search" placeholder="Search reference, customer or account..."
+              prepend-inner-icon="tabler-search" clearable @keyup.enter="handleSearch" @click:clear="handleSearch" />
           </VCol>
-          <VCol
-            cols="12"
-            md="3"
-          >
-            <VSelect
-              v-model="selectedCategory"
-              :items="categoryOptions"
-              label="Category"
-              placeholder="All Categories"
-              clearable
-              @update:model-value="handleSearch"
-            />
+          <VCol cols="12" md="3">
+            <VSelect v-model="selectedCategory" :items="categoryOptions" label="Category" placeholder="All Categories"
+              clearable @update:model-value="handleSearch" />
           </VCol>
-          <VCol
-            cols="12"
-            md="2"
-          >
-            <VBtn
-              color="primary"
-              block
-              class="mt-1"
-              @click="handleSearch"
-            >
+          <VCol cols="12" md="2">
+            <VBtn color="primary" block class="mt-1" @click="handleSearch">
               Search
             </VBtn>
           </VCol>
@@ -168,21 +152,11 @@ const handleDelete = async (id: number) => {
 
     <!-- Data Table -->
     <VCard>
-      <VDataTable
-        :headers="headers as any"
-        :items="revenues"
-        :loading="loading"
-        :items-per-page="itemsPerPage"
-        :page="page"
-        :items-length="totalItems"
-        @update:page="page = $event; fetchRevenues()"
-        @update:items-per-page="itemsPerPage = $event; fetchRevenues()"
-      >
+      <VDataTable :headers="headers as any" :items="revenues" :loading="loading" :items-per-page="itemsPerPage"
+        :page="page" :items-length="totalItems" @update:page="page = $event; fetchRevenues()"
+        @update:items-per-page="itemsPerPage = $event; fetchRevenues()">
         <template #item.reference="{ item }">
-          <RouterLink
-            :to="`/revenues/${item.id}`"
-            class="text-primary font-weight-medium text-decoration-none"
-          >
+          <RouterLink :to="`/revenues/${item.id}`" class="text-primary font-weight-medium text-decoration-none">
             {{ item.reference }}
           </RouterLink>
         </template>
@@ -193,39 +167,22 @@ const handleDelete = async (id: number) => {
         </template>
 
         <template #item.category="{ item }">
-          <VChip
-            size="small"
-            variant="tonal"
-            color="info"
-          >
+          <VChip size="small" variant="tonal" color="info">
             {{ item.category }}
           </VChip>
         </template>
 
         <template #item.actions="{ item }">
-          <VBtn
-            icon="tabler-eye"
-            variant="text"
-            size="small"
-            color="info"
-            :to="`/revenues/${item.id}`"
-          />
-          <VBtn
-            icon="tabler-edit"
-            variant="text"
-            size="small"
-            color="warning"
-            :to="`/revenues/${item.id}/edit`"
-          />
-          <VBtn
-            icon="tabler-trash"
-            variant="text"
-            size="small"
-            color="error"
-            @click="handleDelete(item.id)"
-          />
+          <VBtn icon="tabler-eye" variant="text" size="small" color="info" :to="`/revenues/${item.id}`" />
+          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/revenues/${item.id}/edit`"
+            :disabled="!canManage('revenues')" />
+          <VBtn icon="tabler-trash" variant="text" size="small" color="error" :disabled="!canManage('revenues')"
+            @click="handleDelete(item.id)" />
         </template>
       </VDataTable>
     </VCard>
+
+    <ConfirmDialog v-model:is-dialog-visible="isDeleteDialogVisible"
+      confirmation-question="Are you sure you want to delete this revenue record?" @confirm="confirmDelete" />
   </div>
 </template>

@@ -4,6 +4,7 @@ import type { App } from 'vue'
 import type { RouteRecordRaw } from 'vue-router/auto'
 
 import { createRouter, createWebHistory } from 'vue-router/auto'
+import { canAccessRoute } from '@/utils/routeAcl'
 
 function recursiveLayouts(route: RouteRecordRaw): RouteRecordRaw {
   if (route.children) {
@@ -29,44 +30,16 @@ const router = createRouter({
   ],
 })
 
-// Auth guard
-router.beforeEach((to) => {
+// Auth guard and Dynamic Document Title
+router.beforeEach(to => {
   const accessToken = useCookie('accessToken')
   const isLoggedIn = !!accessToken.value
 
-  // If route is public, allow access
-  if (to.meta?.public)
-    return true
-
-  // If not logged in and route is not public, redirect to login
-  if (!isLoggedIn)
-    return { path: '/login' }
-
-  // If logged in and trying to access login page, redirect to home
-  if (isLoggedIn && to.path === '/login')
-    return { path: '/' }
-
-  return true
-})
-
-export { router }
-
-// Dynamic Document Title and Auth Guard
-router.beforeEach((to, from, next) => {
-  const isLoggedIn = !!useCookie('accessToken').value
-
-  if (!to.meta.public && !isLoggedIn && to.path !== '/login') {
-    return next({ path: '/login', query: { to: to.fullPath } })
-  }
-
   const baseTitle = 'Accountify'
-
-  // Try to use a meta title if explicitly set, else capitalize the route name
   if (to.meta && to.meta.title) {
     document.title = `${to.meta.title} - ${baseTitle}`
   }
   else if (to.name) {
-    // Basic formatting for names like "contracts-id-edit" -> "Contracts Id Edit"
     const formattedName = String(to.name)
       .split('-')
       .filter(word => word !== 'id' && word !== 'index')
@@ -79,7 +52,25 @@ router.beforeEach((to, from, next) => {
     document.title = baseTitle
   }
 
-  next()
+  // If route is public, allow access (but redirect to home if already logged in and visiting login)
+  if (to.meta?.public) {
+    if (isLoggedIn && to.path === '/login')
+      return { path: '/' }
+
+    return true
+  }
+
+  // If not logged in and route is not public, redirect to login
+  if (!isLoggedIn)
+    return { path: '/login', query: { to: to.fullPath } }
+
+  if (to.path === '/not-authorized')
+    return true
+
+  if (!canAccessRoute(to))
+    return { path: '/not-authorized' }
+
+  return true
 })
 
 export default function (app: App) {

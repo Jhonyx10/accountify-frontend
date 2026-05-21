@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
+import { useModulePermission } from '@/plugins/casl/index'
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -9,6 +11,7 @@ definePage({
   },
 })
 
+const { canManage } = useModulePermission()
 const route = useRoute()
 const loading = ref(true)
 
@@ -31,21 +34,19 @@ const fetchCreditNoteDetails = async () => {
     loading.value = true
 
     const creditNoteId = route.params.id
+    const response = await $api(`/credit-notes/${creditNoteId}`)
+    const data = response.data
 
-    // TODO: Replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 500))
-
-    // Mock data
     creditNote.value = {
-      id: Number(creditNoteId),
-      date: '2024-03-24',
-      reference: 'CN-0001',
-      customer: 'Wayne Enterprises',
-      customer_id: 101,
-      amount: 500.00,
-      status: 'Applied',
-      description: 'Refund for overpayment on project milestone',
-      created_at: '2024-03-24T14:20:00Z',
+      id: data.id,
+      date: data.date,
+      reference: data.reference || `#CN${String(data.id).padStart(5, '0')}`,
+      customer: data.customer_data?.name || 'N/A',
+      customer_id: data.customer,
+      amount: parseFloat(data.amount),
+      status: data.status,
+      description: data.description || '',
+      created_at: data.created_at,
     }
   }
   catch (error) {
@@ -84,21 +85,11 @@ const getStatusColor = (status: string) => {
         </p>
       </div>
       <div class="d-flex gap-4">
-        <VBtn
-          v-if="creditNote"
-          color="warning"
-          variant="tonal"
-          prepend-icon="tabler-edit"
-          :to="`/credit-notes/${creditNote.id}/edit`"
-        >
+        <VBtn v-if="creditNote && canManage('credit notes')" color="warning" variant="tonal" prepend-icon="tabler-edit"
+          :to="`/credit-notes/${creditNote.id}/edit`">
           Edit Note
         </VBtn>
-        <VBtn
-          color="secondary"
-          variant="tonal"
-          prepend-icon="tabler-arrow-left"
-          to="/credit-notes"
-        >
+        <VBtn color="secondary" variant="tonal" prepend-icon="tabler-arrow-left" to="/credit-notes">
           Back
         </VBtn>
       </div>
@@ -106,36 +97,19 @@ const getStatusColor = (status: string) => {
 
     <!-- Content Skeleton -->
     <VRow v-if="loading">
-      <VCol
-        cols="12"
-        class="text-center"
-      >
-        <VProgressCircular
-          indeterminate
-          color="primary"
-        />
+      <VCol cols="12" class="text-center">
+        <VProgressCircular indeterminate color="primary" />
       </VCol>
     </VRow>
 
     <div v-else-if="creditNote">
       <VRow>
         <!-- Identity and Status Column -->
-        <VCol
-          cols="12"
-          md="4"
-        >
+        <VCol cols="12" md="4">
           <VCard class="mb-6 border bg-var-theme-surface h-100">
             <VCardText class="pa-6 text-center">
-              <VAvatar
-                size="64"
-                color="primary"
-                variant="tonal"
-                class="mb-4"
-              >
-                <VIcon
-                  icon="tabler-receipt-refund"
-                  size="32"
-                />
+              <VAvatar size="64" color="primary" variant="tonal" class="mb-4">
+                <VIcon icon="tabler-receipt-refund" size="32" />
               </VAvatar>
 
               <div class="text-caption text-medium-emphasis text-uppercase font-weight-medium mb-1">
@@ -146,11 +120,7 @@ const getStatusColor = (status: string) => {
                 ₱{{ creditNote.amount.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
               </h3>
 
-              <VChip
-                :color="getStatusColor(creditNote.status)"
-                size="small"
-                class="text-uppercase mb-6"
-              >
+              <VChip :color="getStatusColor(creditNote.status)" size="small" class="text-uppercase mb-6">
                 {{ creditNote.status }}
               </VChip>
 
@@ -171,21 +141,11 @@ const getStatusColor = (status: string) => {
         </VCol>
 
         <!-- Descriptive Metadata -->
-        <VCol
-          cols="12"
-          md="8"
-        >
-          <VCard
-            title="Note Particulars"
-            class="mb-6"
-          >
+        <VCol cols="12" md="8">
+          <VCard title="Note Particulars" class="mb-6">
             <VCardText>
               <div class="d-flex align-center gap-3 mb-4">
-                <VAvatar
-                  color="secondary"
-                  variant="tonal"
-                  rounded
-                >
+                <VAvatar color="secondary" variant="tonal" rounded>
                   <VIcon icon="tabler-user" />
                 </VAvatar>
                 <div>
@@ -203,10 +163,7 @@ const getStatusColor = (status: string) => {
               <div class="text-subtitle-2 font-weight-bold mb-2">
                 Detailed Reason / Description
               </div>
-              <p
-                class="text-body-1 mb-0"
-                style="white-space: pre-wrap;"
-              >
+              <p class="text-body-1 mb-0" style="white-space: pre-wrap;">
                 {{ creditNote.description }}
               </p>
             </VCardText>
@@ -218,11 +175,7 @@ const getStatusColor = (status: string) => {
     <!-- Error State -->
     <VRow v-else>
       <VCol cols="12">
-        <VAlert
-          color="error"
-          variant="tonal"
-          icon="tabler-alert-circle"
-        >
+        <VAlert color="error" variant="tonal" icon="tabler-alert-circle">
           Credit note not found.
         </VAlert>
       </VCol>

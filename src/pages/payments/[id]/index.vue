@@ -10,6 +10,7 @@ definePage({
   },
 })
 
+const { canManage } = useModulePermission('payment')
 const route = useRoute()
 const loading = ref(true)
 
@@ -85,7 +86,7 @@ onMounted(() => {
       </div>
       <div class="d-flex gap-4">
         <VBtn
-          v-if="payment"
+          v-if="payment && canManage"
           color="warning"
           variant="tonal"
           prepend-icon="tabler-edit"

@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -16,65 +17,68 @@ const form = ref({
 })
 
 const loading = ref(false)
+const loadingPermissions = ref(false)
 const formRef = ref()
 
 const rules = {
   required: (value: any) => !!value || 'Required.',
 }
 
-// Mock permissions structure based on standard SaaS modules
-const modules = ref([
-  {
-    name: 'Dashboard',
-    permissions: [
-      { id: 'view_dashboard', label: 'View Analytics', value: false },
-    ],
-  },
-  {
-    name: 'Users',
-    permissions: [
-      { id: 'view_users', label: 'List Users', value: false },
-      { id: 'create_users', label: 'Create User', value: false },
-      { id: 'edit_users', label: 'Edit User', value: false },
-      { id: 'delete_users', label: 'Delete User', value: false },
-    ],
-  },
-  {
-    name: 'Roles',
-    permissions: [
-      { id: 'view_roles', label: 'List Roles', value: false },
-      { id: 'create_roles', label: 'Create Role', value: false },
-      { id: 'edit_roles', label: 'Edit Role', value: false },
-      { id: 'delete_roles', label: 'Delete Role', value: false },
-    ],
-  },
-  {
-    name: 'Customers',
-    permissions: [
-      { id: 'view_customers', label: 'List Customers', value: false },
-      { id: 'create_customers', label: 'Create Customer', value: false },
-      { id: 'edit_customers', label: 'Edit Customer', value: false },
-      { id: 'delete_customers', label: 'Delete Customer', value: false },
-    ],
-  },
-  {
-    name: 'Invoices',
-    permissions: [
-      { id: 'view_invoices', label: 'List Invoices', value: false },
-      { id: 'create_invoices', label: 'Create Invoice', value: false },
-      { id: 'edit_invoices', label: 'Edit Invoice', value: false },
-      { id: 'delete_invoices', label: 'Delete Invoice', value: false },
-      { id: 'send_invoices', label: 'Send Invoice', value: false },
-    ],
-  },
-])
-
-// Toggle entire module
-const toggleModule = (moduleIndex: number, val: boolean | null) => {
-  if (val === null)
-    return
-  modules.value[moduleIndex].permissions.forEach(p => p.value = val)
+interface Permission {
+  id: string
+  label: string
+  value: boolean
 }
+
+interface Module {
+  name: string
+  permissions: Permission[]
+}
+
+const modules = ref<Module[]>([])
+
+// Fetch and group permissions
+const fetchPermissions = async () => {
+  try {
+    loadingPermissions.value = true
+
+    const response = await $api('/permissions/all')
+    const permissionsData = response.data
+
+    const groups: Record<string, Permission[]> = {}
+
+    permissionsData.forEach((p: any) => {
+      // Logic to group by module based on "action module" naming convention
+      const parts = p.name.split(' ')
+      const action = parts[0]
+      const moduleName = parts.slice(1).join(' ') || 'General'
+
+      if (!groups[moduleName])
+        groups[moduleName] = []
+
+      groups[moduleName].push({
+        id: p.name, // The backend store expects permission names
+        label: action.charAt(0).toUpperCase() + action.slice(1),
+        value: false,
+      })
+    })
+
+    modules.value = Object.keys(groups).map(name => ({
+      name: name.charAt(0).toUpperCase() + name.slice(1),
+      permissions: groups[name],
+    }))
+  }
+  catch (error) {
+    console.error('Error fetching permissions:', error)
+  }
+  finally {
+    loadingPermissions.value = false
+  }
+}
+
+onMounted(() => {
+  fetchPermissions()
+})
 
 const submitForm = async () => {
   const { valid } = await formRef.value.validate()
@@ -92,11 +96,10 @@ const submitForm = async () => {
         permissions: selectedPermissions,
       }
 
-      // TODO: Replace with actual API call
-      console.log('Submitting role payload:', payload)
-
-      // Simulate API delay
-      await new Promise(resolve => setTimeout(resolve, 500))
+      await $api('/roles', {
+        method: 'POST',
+        body: payload,
+      })
 
       // Navigate back to list
       router.push('/roles')

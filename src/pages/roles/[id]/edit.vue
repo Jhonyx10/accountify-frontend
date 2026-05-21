@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -24,52 +25,18 @@ const rules = {
   required: (value: any) => !!value || 'Required.',
 }
 
-// Mock permissions structure based on standard SaaS modules
-const modules = ref([
-  {
-    name: 'Dashboard',
-    permissions: [
-      { id: 'view_dashboard', label: 'View Analytics', value: false },
-    ],
-  },
-  {
-    name: 'Users',
-    permissions: [
-      { id: 'view_users', label: 'List Users', value: false },
-      { id: 'create_users', label: 'Create User', value: false },
-      { id: 'edit_users', label: 'Edit User', value: false },
-      { id: 'delete_users', label: 'Delete User', value: false },
-    ],
-  },
-  {
-    name: 'Roles',
-    permissions: [
-      { id: 'view_roles', label: 'List Roles', value: false },
-      { id: 'create_roles', label: 'Create Role', value: false },
-      { id: 'edit_roles', label: 'Edit Role', value: false },
-      { id: 'delete_roles', label: 'Delete Role', value: false },
-    ],
-  },
-  {
-    name: 'Customers',
-    permissions: [
-      { id: 'view_customers', label: 'List Customers', value: false },
-      { id: 'create_customers', label: 'Create Customer', value: false },
-      { id: 'edit_customers', label: 'Edit Customer', value: false },
-      { id: 'delete_customers', label: 'Delete Customer', value: false },
-    ],
-  },
-  {
-    name: 'Invoices',
-    permissions: [
-      { id: 'view_invoices', label: 'List Invoices', value: false },
-      { id: 'create_invoices', label: 'Create Invoice', value: false },
-      { id: 'edit_invoices', label: 'Edit Invoice', value: false },
-      { id: 'delete_invoices', label: 'Delete Invoice', value: false },
-      { id: 'send_invoices', label: 'Send Invoice', value: false },
-    ],
-  },
-])
+interface Permission {
+  id: string
+  label: string
+  value: boolean
+}
+
+interface Module {
+  name: string
+  permissions: Permission[]
+}
+
+const modules = ref<Module[]>([])
 
 const fetchRoleData = async () => {
   try {
@@ -77,18 +44,40 @@ const fetchRoleData = async () => {
 
     const roleId = route.params.id
 
-    // TODO: Replace with actual API call
-    await new Promise(resolve => setTimeout(resolve, 500))
+    // 1. Fetch all permissions first
+    const permissionsResponse = await $api('/permissions/all')
+    const allPermissions = permissionsResponse.data
 
-    // Mock data based on Administrator role
-    form.value.name = 'Administrator'
+    // 2. Fetch role data
+    const roleResponse = await $api(`/roles/${roleId}`)
+    const roleData = roleResponse.data
 
-    // Simulate setting permissions (all true for admin)
-    modules.value.forEach(m => {
-      m.permissions.forEach(p => {
-        p.value = true
+    form.value.name = roleData.name
+
+    const rolePermissionNames = roleData.permissions.map((p: any) => p.name)
+
+    // 3. Group and map
+    const groups: Record<string, Permission[]> = {}
+
+    allPermissions.forEach((p: any) => {
+      const parts = p.name.split(' ')
+      const action = parts[0]
+      const moduleName = parts.slice(1).join(' ') || 'General'
+
+      if (!groups[moduleName])
+        groups[moduleName] = []
+
+      groups[moduleName].push({
+        id: p.name,
+        label: action.charAt(0).toUpperCase() + action.slice(1),
+        value: rolePermissionNames.includes(p.name),
       })
     })
+
+    modules.value = Object.keys(groups).map(name => ({
+      name: name.charAt(0).toUpperCase() + name.slice(1),
+      permissions: groups[name],
+    }))
   }
   catch (error) {
     console.error('Error fetching role data for editing:', error)
@@ -114,11 +103,10 @@ const submitForm = async () => {
         permissions: selectedPermissions,
       }
 
-      // TODO: Replace with actual API call
-      console.log('Submitting role edit payload:', payload, 'Role ID:', route.params.id)
-
-      // Simulate API delay
-      await new Promise(resolve => setTimeout(resolve, 500))
+      await $api(`/roles/${route.params.id}`, {
+        method: 'PUT',
+        body: payload,
+      })
 
       // Navigate back to list
       router.push('/roles')

@@ -1,7 +1,9 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
 import { useRouter } from 'vue-router'
+import MessageDialog from '@/components/dialogs/MessageDialog.vue'
 import CustomFieldsForm from '@/components/CustomFieldsForm.vue'
+import { useSnackbar } from '@/composables/useSnackbar'
 
 definePage({
   meta: {
@@ -11,6 +13,7 @@ definePage({
 })
 
 const router = useRouter()
+const { showSnackbar } = useSnackbar()
 
 const form = ref({
   name: '',
@@ -28,6 +31,14 @@ const form = ref({
 const loading = ref(false)
 const formRef = ref()
 
+const isMessageDialogVisible = ref(false)
+const messageContent = ref('')
+
+const showMessage = (message: string) => {
+  messageContent.value = message
+  isMessageDialogVisible.value = true
+}
+
 const rules = {
   required: (value: any) => !!value || 'Required.',
   positiveNumber: (value: number) => value >= 0 || 'Must be 0 or greater.',
@@ -35,30 +46,28 @@ const rules = {
 
 const itemTypes = [
   { title: 'Product', value: 'product' },
-  { title: 'Service', value: 'service' }
+  { title: 'Service', value: 'service' },
 ]
-const categories = ref<{ title: string, value: number }[]>([])
-const units = ref<{ title: string, value: number }[]>([])
-const taxes = ref<{ title: string, value: number }[]>([])
+
+const categories = ref<{ title: string; value: number }[]>([])
+const units = ref<{ title: string; value: number }[]>([])
+const taxes = ref<{ title: string; value: number }[]>([])
 
 onMounted(async () => {
   const [catRes, unitRes, taxRes] = await Promise.all([
-    useApi('/product-categories?per_page=100').get().json(),
-    useApi('/product-units?per_page=100').get().json(),
-    useApi('/taxes?per_page=100').get().json()
+    useApi('/categories?per_page=100').get().json(),
+    useApi('/product-units').get().json(),
+    useApi('/taxes?per_page=100').get().json(),
   ])
-  
-  if (catRes.data.value?.data) {
+
+  if (catRes.data.value?.data)
     categories.value = catRes.data.value.data.map((c: any) => ({ title: c.name, value: c.id }))
-  }
-  
-  if (unitRes.data.value?.data) {
+
+  if (unitRes.data.value?.data)
     units.value = unitRes.data.value.data.map((u: any) => ({ title: u.name, value: u.id }))
-  }
-  
-  if (taxRes.data.value?.data) {
+
+  if (taxRes.data.value?.data)
     taxes.value = taxRes.data.value.data.map((t: any) => ({ title: `${t.name} (${t.rate}%)`, value: t.id }))
-  }
 })
 
 const submitForm = async () => {
@@ -67,7 +76,7 @@ const submitForm = async () => {
   if (valid) {
     loading.value = true
     try {
-      const payload = { ...form.value }
+      const payload: any = { ...form.value }
 
       if (payload.type === 'service') {
         payload.purchase_price = 0
@@ -82,11 +91,12 @@ const submitForm = async () => {
         throw new Error(firstErrorMsg)
       }
 
+      showSnackbar('Item created successfully')
       router.push('/products')
     }
-    catch (error) {
+    catch (error: any) {
       console.error('Error creating product/service:', error)
-      alert(error)
+      showMessage(error?.message || 'Failed to create item')
     }
     finally {
       loading.value = false
@@ -107,75 +117,34 @@ const submitForm = async () => {
           Add a new product or service to your catalogue
         </p>
       </div>
-      <VBtn
-        color="secondary"
-        variant="tonal"
-        prepend-icon="tabler-arrow-left"
-        to="/products"
-      >
+      <VBtn color="secondary" variant="tonal" prepend-icon="tabler-arrow-left" to="/products">
         Back to Items
       </VBtn>
     </div>
 
     <!-- Form -->
-    <VForm
-      ref="formRef"
-      @submit.prevent="submitForm"
-    >
+    <VForm ref="formRef" @submit.prevent="submitForm">
       <VRow>
-        <VCol
-          cols="12"
-          md="8"
-        >
-          <VCard
-            title="General Information"
-            class="mb-6"
-          >
+        <VCol cols="12" md="8">
+          <VCard title="General Information" class="mb-6">
             <VCardText>
               <VRow>
                 <VCol cols="12">
-                  <VTextField
-                    v-model="form.name"
-                    label="Name"
-                    :rules="[rules.required]"
-                    required
-                  />
+                  <VTextField v-model="form.name" label="Name" :rules="[rules.required]" required />
                 </VCol>
 
-                <VCol
-                  cols="12"
-                  sm="6"
-                >
-                  <VTextField
-                    v-model="form.sku"
-                    label="SKU (Stock Keeping Unit)"
-                    :rules="[rules.required]"
-                    required
-                  />
+                <VCol cols="12" sm="6">
+                  <VTextField v-model="form.sku" label="SKU (Stock Keeping Unit)" :rules="[rules.required]" required />
                 </VCol>
 
-                <VCol
-                  cols="12"
-                  sm="6"
-                >
-                  <VSelect
-                    v-model="form.type"
-                    :items="itemTypes"
-                    item-title="title"
-                    item-value="value"
-                    label="Item Type"
-                    :rules="[rules.required]"
-                    required
-                  />
+                <VCol cols="12" sm="6">
+                  <VSelect v-model="form.type" :items="itemTypes" item-title="title" item-value="value"
+                    label="Item Type" :rules="[rules.required]" required />
                 </VCol>
 
                 <VCol cols="12">
-                  <VTextarea
-                    v-model="form.description"
-                    label="Description"
-                    rows="4"
-                    placeholder="Provide a detailed description of the item..."
-                  />
+                  <VTextarea v-model="form.description" label="Description" rows="4"
+                    placeholder="Provide a detailed description of the item..." />
                 </VCol>
               </VRow>
             </VCardText>
@@ -184,114 +153,49 @@ const submitForm = async () => {
           <VCard title="Pricing & Tax">
             <VCardText>
               <VRow>
-                <VCol
-                  cols="12"
-                  sm="6"
-                >
-                  <VTextField
-                    v-model.number="form.sale_price"
-                    label="Sale Price"
-                    type="number"
-                    prefix="₱"
-                    min="0"
-                    step="0.01"
-                    :rules="[rules.required, rules.positiveNumber]"
-                    required
-                  />
+                <VCol cols="12" sm="6">
+                  <VTextField v-model.number="form.sale_price" label="Sale Price" type="number" prefix="₱" min="0"
+                    step="0.01" :rules="[rules.required, rules.positiveNumber]" required />
                 </VCol>
 
-                <VCol
-                  cols="12"
-                  sm="6"
-                >
-                  <VTextField
-                    v-model.number="form.purchase_price"
-                    label="Purchase Price (Cost)"
-                    type="number"
-                    prefix="₱"
-                    min="0"
-                    step="0.01"
-                    :disabled="form.type === 'service'"
-                    :hint="form.type === 'service' ? 'Not applicable for services' : ''"
-                    persistent-hint
-                  />
+                <VCol cols="12" sm="6">
+                  <VTextField v-model.number="form.purchase_price" label="Purchase Price (Cost)" type="number"
+                    prefix="₱" min="0" step="0.01" :disabled="form.type === 'service'"
+                    :hint="form.type === 'service' ? 'Not applicable for services' : ''" persistent-hint />
                 </VCol>
 
                 <VCol cols="12">
-                  <VSelect
-                    v-model="form.tax_id"
-                    :items="taxes"
-                    item-title="title"
-                    item-value="value"
-                    label="Applicable Tax Rate"
-                    :rules="[rules.required]"
-                    required
-                  />
+                  <VSelect v-model="form.tax_id" :items="taxes" item-title="title" item-value="value"
+                    label="Applicable Tax Rate" :rules="[rules.required]" required />
                 </VCol>
               </VRow>
             </VCardText>
           </VCard>
 
-          <CustomFieldsForm
-            moduleName="Product"
-            v-model="form.custom_fields"
-          />
+          <CustomFieldsForm v-model="form.custom_fields" module-name="Product" />
         </VCol>
 
         <!-- Sidebar Config -->
-        <VCol
-          cols="12"
-          md="4"
-        >
-          <VCard
-            title="Classification"
-            class="h-100"
-          >
+        <VCol cols="12" md="4">
+          <VCard title="Classification" class="h-100">
             <VCardText>
               <VRow>
                 <VCol cols="12">
-                  <VSelect
-                    v-model="form.category_id"
-                    :items="categories"
-                    item-title="title"
-                    item-value="value"
-                    label="Category"
-                    :rules="[rules.required]"
-                    required
-                  />
+                  <VSelect v-model="form.category_id" :items="categories" item-title="title" item-value="value"
+                    label="Category" :rules="[rules.required]" required />
                 </VCol>
 
                 <VCol cols="12">
-                  <VSelect
-                    v-model="form.unit_id"
-                    :items="units"
-                    item-title="title"
-                    item-value="value"
-                    label="Unit of Measurement"
-                    :rules="[rules.required]"
-                    required
-                  />
+                  <VSelect v-model="form.unit_id" :items="units" item-title="title" item-value="value"
+                    label="Unit of Measurement" />
                 </VCol>
               </VRow>
 
               <div class="mt-8">
-                <VBtn
-                  type="submit"
-                  color="primary"
-                  block
-                  size="large"
-                  :loading="loading"
-                >
+                <VBtn type="submit" color="primary" block size="large" :loading="loading">
                   Save Item
                 </VBtn>
-                <VBtn
-                  color="secondary"
-                  variant="tonal"
-                  block
-                  size="large"
-                  class="mt-4"
-                  to="/products"
-                >
+                <VBtn color="secondary" variant="tonal" block size="large" class="mt-4" to="/products">
                   Cancel
                 </VBtn>
               </div>
@@ -300,5 +204,8 @@ const submitForm = async () => {
         </VCol>
       </VRow>
     </VForm>
+
+    <MessageDialog v-model:is-dialog-visible="isMessageDialogVisible" :message="messageContent" color="error"
+      icon="tabler-alert-circle" />
   </div>
 </template>

@@ -2,6 +2,8 @@
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { $api } from '@/utils/api'
+import { useModulePermission } from '@/composables/useModulePermission'
+import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
 
 definePage({
   meta: {
@@ -10,6 +12,7 @@ definePage({
   },
 })
 
+const { canManage } = useModulePermission('bill')
 const route = useRoute()
 const loading = ref(true)
 
@@ -33,7 +36,7 @@ interface Bill {
   tax_total: number
   grand_total: number
   notes: string
-  items: LineItem[]
+  category: { id: number; name: string } | null
   items: LineItem[]
   products?: any[]
   payments?: any[]
@@ -57,14 +60,37 @@ const paymentForm = ref({
   payment_method: 1, // Default e.g. Cash
 })
 
+const isConfirmDialogOpen = ref(false)
+
+const confirmDialogOptions = ref({
+  title: '',
+  message: '',
+  confirmText: '',
+  cancelText: '',
+  onConfirm: () => { },
+})
+
+const showConfirm = (options: { title: string; message: string; confirmText?: string; cancelText?: string; onConfirm: () => void }) => {
+  confirmDialogOptions.value = {
+    title: options.title,
+    message: options.message,
+    confirmText: options.confirmText || 'Confirm',
+    cancelText: options.cancelText || 'Cancel',
+    onConfirm: options.onConfirm,
+  }
+  isConfirmDialogOpen.value = true
+}
+
 const fetchBankAccounts = async () => {
-    try {
-        const res = await $api('/bank-accounts', { params: { per_page: 50 } })
-        bankAccounts.value = res.data.map((acc: any) => ({
-            title: `${acc.bank_name} - ${acc.holder_name}`,
-            value: acc.id
-        }))
-    } catch(e) { console.error('Error fetching bank accounts', e) }
+  try {
+    const res = await $api('/bank-accounts', { params: { per_page: 50 } })
+
+    bankAccounts.value = res.data.map((acc: any) => ({
+      title: `${acc.bank_name} - ${acc.holder_name}`,
+      value: acc.id,
+    }))
+  }
+  catch (e) { console.error('Error fetching bank accounts', e) }
 }
 
 const fetchBillDetails = async () => {
@@ -77,7 +103,7 @@ const fetchBillDetails = async () => {
     const data = response.data
 
     const items = data.products || []
-    
+
     // Calculate totals
     const subtotal = items.reduce((sum: number, item: any) => sum + (item.quantity * item.price), 0)
     const tax_total = items.reduce((sum: number, item: any) => sum + ((item.quantity * item.price) * ((item.tax || 0) / 100)), 0)
@@ -85,12 +111,13 @@ const fetchBillDetails = async () => {
     bill.value = {
       ...data,
       vender: data.vender || { name: 'Unknown' },
+      category: data.category || null,
       items: items.map((i: any) => ({
         id: i.id,
         description: i.description,
         quantity: i.quantity,
         price: i.price,
-        tax_rate: i.tax || 0
+        tax_rate: i.tax || 0,
       })),
       subtotal,
       tax_total,
@@ -99,9 +126,10 @@ const fetchBillDetails = async () => {
     }
 
     // Default payment amount to remaining balance if applicable
-    const paidSoFar = bill.value.payments?.reduce((s, p) => s + Number(p.amount), 0) || 0;
-    const remaining = bill.value.grand_total - paidSoFar;
-    paymentForm.value.amount = remaining > 0 ? remaining : 0;
+    const paidSoFar = bill.value.payments?.reduce((s, p) => s + Number(p.amount), 0) || 0
+    const remaining = bill.value.grand_total - paidSoFar
+
+    paymentForm.value.amount = remaining > 0 ? remaining : 0
   }
   catch (error) {
     console.error('Error fetching bill details:', error)
@@ -113,37 +141,45 @@ const fetchBillDetails = async () => {
 
 const submitPayment = async () => {
   const { valid } = await paymentFormRef.value?.validate() || { valid: false }
-  
+
   if (valid && bill.value) {
     try {
       isSubmittingPayment.value = true
-      
+
       await $api(`/bills/${bill.value.id}/payments`, {
         method: 'POST',
-        body: paymentForm.value
+        body: paymentForm.value,
       })
-      
+
       isPaymentDialogOpen.value = false
       fetchBillDetails() // Remount data and history
-    } catch (error) {
-       console.error('Error submitting payment:', error)
-    } finally {
-       isSubmittingPayment.value = false
+    }
+    catch (error) {
+      console.error('Error submitting payment:', error)
+    }
+    finally {
+      isSubmittingPayment.value = false
     }
   }
 }
 
 const deletePayment = async (paymentId: number) => {
-    if(!confirm('Are you sure you want to void this payment?')) return;
-    
-    try {
+  showConfirm({
+    title: 'Void Payment',
+    message: 'Are you sure you want to void this payment?',
+    confirmText: 'Void Payment',
+    onConfirm: async () => {
+      try {
         await $api(`/bills/${bill.value?.id}/payments/${paymentId}`, {
-            method: 'DELETE'
-        });
-        fetchBillDetails();
-    } catch(e) {
+          method: 'DELETE',
+        })
+        fetchBillDetails()
+      }
+      catch (e) {
         console.error('Error deleting payment:', e)
-    }
+      }
+    },
+  })
 }
 
 onMounted(() => {
@@ -173,6 +209,7 @@ const getStatusLabel = (statusValue: number) => {
     4: 'Overdue',
     5: 'Cancelled',
   }
+
   return map[statusValue] || 'Draft'
 }
 
@@ -214,7 +251,7 @@ const paymentHeaders = [
           Back
         </VBtn>
         <VBtn
-          v-if="bill"
+          v-if="bill && canManage"
           color="primary"
           prepend-icon="tabler-edit"
           :to="`/bills/${bill.id}/edit`"
@@ -315,13 +352,26 @@ const paymentHeaders = [
                 </VCol>
                 <VCol
                   cols="6"
-                  sm="3"
+                  sm="4"
+                  md="2"
                 >
                   <div class="text-caption text-medium-emphasis">
                     Order/P.O. Number
                   </div>
                   <div class="font-weight-medium">
                     {{ bill.order_number || 'N/A' }}
+                  </div>
+                </VCol>
+                <VCol
+                  cols="6"
+                  sm="4"
+                  md="3"
+                >
+                  <div class="text-caption text-medium-emphasis">
+                    Category
+                  </div>
+                  <div class="font-weight-medium text-capitalize text-primary">
+                    {{ bill.category?.name || 'Uncategorized' }}
                   </div>
                 </VCol>
               </VRow>
@@ -396,28 +446,31 @@ const paymentHeaders = [
             class="mb-6"
           >
             <VCardText class="pa-0">
-               <VDataTable
+              <VDataTable
                 :headers="paymentHeaders as any"
                 :items="bill.payments"
                 hide-default-footer
                 class="elevation-0"
-               >
-                 <template #item.account_id="{ item }">
-                     {{ item.account ? item.account.bank_name : (item.account_id || 'Cash') }}
-                 </template>
-                 <template #item.amount="{ item }">
-                     <span class="font-weight-bold text-success">₱{{ Number(item.amount).toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}</span>
-                 </template>
-                 <template #item.actions="{ item }">
-                     <VBtn
-                        icon="tabler-trash"
-                        variant="text"
-                        size="small"
-                        color="error"
-                        @click="deletePayment(item.id)"
-                     />
-                 </template>
-               </VDataTable>
+              >
+                <template #item.account_id="{ item }">
+                  {{ item.account ? item.account.bank_name : (item.account_id || 'Cash') }}
+                </template>
+                <template #item.amount="{ item }">
+                  <span class="font-weight-bold text-success">₱{{ Number(item.amount).toLocaleString('en-PH', {
+                    minimumFractionDigits: 2,
+                  }) }}</span>
+                </template>
+                <template #item.actions="{ item }">
+                  <VBtn
+                    v-if="canManage"
+                    icon="tabler-trash"
+                    variant="text"
+                    size="small"
+                    color="error"
+                    @click="deletePayment(item.id)"
+                  />
+                </template>
+              </VDataTable>
             </VCardText>
           </VCard>
 
@@ -455,9 +508,15 @@ const paymentHeaders = [
     >
       <VCard title="Record Bill Payment">
         <VCardText>
-          <VForm ref="paymentFormRef" @submit.prevent="submitPayment">
+          <VForm
+            ref="paymentFormRef"
+            @submit.prevent="submitPayment"
+          >
             <VRow>
-              <VCol cols="12" md="6">
+              <VCol
+                cols="12"
+                md="6"
+              >
                 <AppDateTimePicker
                   v-model="paymentForm.date"
                   label="Payment Date"
@@ -465,7 +524,10 @@ const paymentHeaders = [
                   required
                 />
               </VCol>
-              <VCol cols="12" md="6">
+              <VCol
+                cols="12"
+                md="6"
+              >
                 <VTextField
                   v-model.number="paymentForm.amount"
                   label="Amount"
@@ -506,20 +568,29 @@ const paymentHeaders = [
           <VBtn
             color="secondary"
             variant="tonal"
-            @click="isPaymentDialogOpen = false"
             :disabled="isSubmittingPayment"
+            @click="isPaymentDialogOpen = false"
           >
             Cancel
           </VBtn>
           <VBtn
             color="success"
-            @click="submitPayment"
             :loading="isSubmittingPayment"
+            @click="submitPayment"
           >
             Save Payment
           </VBtn>
         </VCardActions>
       </VCard>
     </VDialog>
+
+    <ConfirmDialog
+      v-model:is-dialog-visible="isConfirmDialogOpen"
+      :confirm-title="confirmDialogOptions.title"
+      :confirm-msg="confirmDialogOptions.message"
+      :confirm-text="confirmDialogOptions.confirmText"
+      :cancel-text="confirmDialogOptions.cancelText"
+      @confirm="confirmDialogOptions.onConfirm"
+    />
   </div>
 </template>

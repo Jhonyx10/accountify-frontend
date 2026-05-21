@@ -1,5 +1,7 @@
 <script setup lang="ts">
-import { loginApi } from '@/utils/auth'
+import { $api } from '@/utils/api'
+import { buildAbilityRules, useAppAbility } from '@/plugins/casl'
+import { useAuthStore } from '@/stores/authStore'
 import AuthProvider from '@/views/pages/authentication/AuthProvider.vue'
 import { useGenerateImageVariant } from '@core/composable/useGenerateImageVariant'
 import authV2LoginIllustrationBorderedDark from '@images/pages/auth-v2-login-illustration-bordered-dark.png'
@@ -10,9 +12,6 @@ import authV2MaskDark from '@images/pages/misc-mask-dark.png'
 import authV2MaskLight from '@images/pages/misc-mask-light.png'
 import { VNodeRenderer } from '@layouts/components/VNodeRenderer'
 import { themeConfig } from '@themeConfig'
-import { $api } from '@/utils/api'
-
-import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -22,6 +21,7 @@ definePage({
 })
 
 const router = useRouter()
+const ability = useAppAbility()
 const userData = useCookie('userData')
 const accessToken = useCookie('accessToken')
 
@@ -40,36 +40,36 @@ const login = async () => {
   errors.value = {}
 
   try {
-    const response = await loginApi({
-      email: form.value.email,
-      password: form.value.password,
+    const res = await $api('/login', {
+      method: 'POST',
+      body: {
+        email: form.value.email,
+        password: form.value.password,
+      },
     })
 
-    if (response.success) {
-      // Store token and user data
-      accessToken.value = response.access_token
-      userData.value = response.user
+    const { access_token, user, guard } = res
 
-      // Redirect based on backend-provided guard
-      if (response.guard === 'customer') {
-        await router.push('/dashboard')
-      } else {
-        await router.push('/dashboard')
-      }
-    }
+    accessToken.value = access_token
+    userData.value = user
+
+    ability.update(buildAbilityRules(user))
+
+    const authStore = useAuthStore()
+
+    authStore.setAuth(user)
+
+    await router.push('/')
   }
   catch (error: any) {
-    if (error.status === 422) {
-      errors.value = error._data.errors
-      console.log(error)
-    }
-    else if (error.status === 401 || error.status === 403) {
-      errors.value = { email: [error._data.message] }
-      console.log(error)
-    }
-    else {
+    if (error.status === 422)
+      errors.value = error._data?.errors || {}
+
+    else if (error.status === 401 || error.status === 403)
+      errors.value = { email: [error._data?.message || 'Invalid credentials'] }
+
+    else
       errors.value = { email: ['An unexpected error occurred. Please try again.'] }
-    }
   }
   finally {
     loading.value = false
@@ -84,53 +84,6 @@ const authThemeImg = useGenerateImageVariant(
   true)
 
 const authThemeMask = useGenerateImageVariant(authV2MaskLight, authV2MaskDark)
-
-const router = useRouter()
-const isLoading = ref(false)
-const errorMessage = ref('')
-
-const quickLogin = (email: string) => {
-  form.value.email = email
-  form.value.password = 'password'
-}
-
-const onLogin = async () => {
-  if (!form.value.email || !form.value.password)
-    return
-
-  isLoading.value = true
-  errorMessage.value = ''
-
-  try {
-    const { data, error } = await useApi('/api/login').post({
-      email: form.value.email,
-      password: form.value.password,
-    }).json()
-
-    if (error.value) {
-      errorMessage.value = data.value?.message || 'Invalid login credentials'
-
-      return
-    }
-
-    if (data.value && data.value.access_token) {
-      const accessToken = useCookie('accessToken')
-      const userData = useCookie('userData')
-
-      accessToken.value = data.value.access_token
-      userData.value = data.value.user
-
-      router.push('/')
-    }
-  }
-  catch (err) {
-    console.error('Login error:', err)
-    errorMessage.value = 'An unexpected error occurred. Please try again.'
-  }
-  finally {
-    isLoading.value = false
-  }
-}
 </script>
 
 <template>
@@ -178,7 +131,7 @@ const onLogin = async () => {
                 <VTextField v-model="form.password" label="Password" placeholder="············"
                   :type="isPasswordVisible ? 'text' : 'password'" autocomplete="current-password"
                   :append-inner-icon="isPasswordVisible ? 'tabler-eye-off' : 'tabler-eye'"
-                  @click:append-inner="isPasswordVisible = !isPasswordVisible" :error-messages="errors.password" />
+                  :error-messages="errors.password" @click:append-inner="isPasswordVisible = !isPasswordVisible" />
 
                 <div class="d-flex align-center flex-wrap justify-space-between my-6">
                   <VCheckbox v-model="form.remember" label="Remember me" />
@@ -190,18 +143,6 @@ const onLogin = async () => {
                 <VBtn block type="submit" :loading="loading">
                   Login
                 </VBtn>
-
-                <!-- Quick Login -->
-                <div class="mt-4 d-flex gap-4">
-                  <VBtn variant="tonal" color="secondary" size="small" class="flex-grow-1"
-                    @click="quickLogin('superadmin@example.com')">
-                    Super Admin
-                  </VBtn>
-                  <VBtn variant="tonal" color="secondary" size="small" class="flex-grow-1"
-                    @click="quickLogin('company@example.com')">
-                    Company
-                  </VBtn>
-                </div>
               </VCol>
 
               <!-- create account -->
@@ -209,9 +150,9 @@ const onLogin = async () => {
                 <span class="d-inline-block">
                   New on our platform?
                 </span>
-                <router-link class="text-primary ms-1 d-inline-block text-body-1" to="/register">
+                <RouterLink class="text-primary ms-1 d-inline-block text-body-1" to="/register">
                   Create an account
-                </router-link>
+                </RouterLink>
               </VCol>
 
               <VCol cols="12" class="d-flex align-center">

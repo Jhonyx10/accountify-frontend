@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { $api } from '@/utils/api'
+import { useModulePermission } from '@/plugins/casl/index'
+import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
 
 definePage({
   meta: {
@@ -8,6 +10,7 @@ definePage({
   },
 })
 
+const { canManage } = useModulePermission()
 interface Payment {
   id: number
   date: string
@@ -26,6 +29,8 @@ const page = ref(1)
 const itemsPerPage = ref(10)
 const totalItems = ref(0)
 const selectedCategory = ref<string | null>(null)
+const isDeleteDialogVisible = ref(false)
+const paymentToDelete = ref<number | null>(null)
 
 const categoryOptions = ['All', 'Operating Expense', 'Cost of Goods', 'Payroll', 'Other']
 
@@ -52,7 +57,7 @@ const fetchPayments = async () => {
         search: search.value,
       },
     })
-    
+
     // Process data to map relationships
     const data = response.data.map((item: any) => ({
       id: item.id,
@@ -62,7 +67,7 @@ const fetchPayments = async () => {
       vendor: item.vender ? item.vender.name : null,
       bill_number: item.bill ? `BILL-${String(item.bill.bill_id).padStart(4, '0')}` : null,
       category: item.category_id || 'Other', // Update this based on your category model if needed
-      reference: item.reference || 'PAY-' + item.id,
+      reference: item.reference || `PAY-${item.id}`,
     }))
 
     payments.value = Object.freeze(data) as Payment[]
@@ -85,10 +90,15 @@ const handleSearch = () => {
   fetchPayments()
 }
 
-const handleDelete = async (id: number) => {
-  if (confirm('Are you sure you want to delete this payment record?')) {
+const handleDelete = (id: number) => {
+  paymentToDelete.value = id
+  isDeleteDialogVisible.value = true
+}
+
+const confirmDelete = async (confirmed: boolean) => {
+  if (confirmed && paymentToDelete.value) {
     try {
-      await $api(`/payments/${id}`, { method: 'DELETE' })
+      await $api(`/payments/${paymentToDelete.value}`, { method: 'DELETE' })
       fetchPayments()
     }
     catch (error) {
@@ -114,6 +124,7 @@ const handleDelete = async (id: number) => {
         color="primary"
         prepend-icon="tabler-plus"
         to="/payments/create"
+        :disabled="!canManage('payments')"
       >
         Record Payment
       </VBtn>
@@ -224,16 +235,24 @@ const handleDelete = async (id: number) => {
             size="small"
             color="warning"
             :to="`/payments/${item.id}/edit`"
+            :disabled="!canManage('payments')"
           />
           <VBtn
             icon="tabler-trash"
             variant="text"
             size="small"
             color="error"
+            :disabled="!canManage('payments')"
             @click="handleDelete(item.id)"
           />
         </template>
       </VDataTable>
     </VCard>
+
+    <ConfirmDialog
+      v-model:is-dialog-visible="isDeleteDialogVisible"
+      confirmation-question="Are you sure you want to delete this payment record?"
+      @confirm="confirmDelete"
+    />
   </div>
 </template>

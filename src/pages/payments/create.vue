@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, ref, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { $api } from '@/utils/api'
 
@@ -47,57 +47,63 @@ const paymentMethods = [
   { title: 'Credit Card', value: 2 },
   { title: 'Cash', value: 3 },
   { title: 'Check', value: 4 },
-  { title: 'Online Gateway', value: 5 }
+  { title: 'Online Gateway', value: 5 },
 ]
 
 const fetchOptions = async () => {
-    try {
-        const [banksRes, vendorsRes, billsRes, catRes] = await Promise.all([
-            $api('/bank-accounts', { params: { per_page: 50 } }),
-            $api('/venders', { params: { per_page: 50 } }),
-            $api('/bills', { params: { per_page: 100 } }),
-            $api('/product-categories?type=Expense', { params: { per_page: 50 } }),
-        ])
+  try {
+    const [banksRes, vendorsRes, billsRes, catRes] = await Promise.all([
+      $api('/bank-accounts', { params: { per_page: 50 } }),
+      $api('/venders', { params: { per_page: 50 } }),
+      $api('/bills', { params: { per_page: 100 } }),
+      $api('/categories?per_page=100'),
+    ])
 
-        bankAccounts.value = banksRes.data.map((acc: any) => ({
-            title: `${acc.bank_name} - ${acc.holder_name}`,
-            value: acc.id,
-            balance: acc.opening_balance || 0
-        }))
+    bankAccounts.value = banksRes.data.map((acc: any) => ({
+      title: `${acc.bank_name} - ${acc.holder_name}`,
+      value: acc.id,
+      balance: acc.opening_balance || 0,
+    }))
 
-        vendors.value = vendorsRes.data.map((v: any) => ({
-            title: v.name,
-            value: v.id
-        }))
+    vendors.value = vendorsRes.data.map((v: any) => ({
+      title: v.name,
+      value: v.id,
+    }))
 
-        bills.value = billsRes.data.map((b: any) => ({
-            title: `BILL-${String(b.bill_id).padStart(4, '0')} ($${b.amount}) - ` + (b.vender ? b.vender.name : 'Unknown'),
-            value: b.id,
-            vendor_id: b.vender_id,
-            openAmount: b.amount // Ideally we get remaining amount but fallback to total
-        }))
+    bills.value = billsRes.data.map((b: any) => ({
+      title: `BILL-${String(b.bill_id).padStart(4, '0')} ($${b.amount}) - ${b.vender ? b.vender.name : 'Unknown'}`,
+      value: b.id,
+      vendor_id: b.vender_id,
+      openAmount: b.amount, // Ideally we get remaining amount but fallback to total
+    }))
 
-        categories.value = catRes.data.map((c: any) => ({
-            title: c.name,
-            value: c.id
-        }))
-    } catch(e) {
-        console.error('Error fetching context options:', e)
-    }
+    categories.value = (catRes.data || [])
+      .filter((c: any) => c.type?.toLowerCase() === 'expense')
+      .map((c: any) => ({
+        title: c.name,
+        value: c.id,
+      }))
+  }
+  catch (e) {
+    console.error('Error fetching context options:', e)
+  }
 }
 
 onMounted(() => {
-    fetchOptions()
+  fetchOptions()
 })
 
 const filteredBills = computed(() => {
-  if (!form.value.vendor_id) return bills.value
+  if (!form.value.vendor_id)
+    return bills.value
 
   return bills.value.filter(b => b.vendor_id === form.value.vendor_id)
 })
 
 const selectedBankAccountInfo = computed(() => {
-  if (!form.value.account_id) return null
+  if (!form.value.account_id)
+    return null
+
   return bankAccounts.value.find(a => a.value === form.value.account_id)
 })
 
@@ -107,9 +113,8 @@ const onBillChange = () => {
     if (selectedBill && !form.value.amount) {
       form.value.amount = selectedBill.openAmount
 
-      if (!form.value.vendor_id) {
+      if (!form.value.vendor_id)
         form.value.vendor_id = selectedBill.vendor_id
-      }
     }
   }
 }
@@ -121,8 +126,8 @@ const submitForm = async () => {
     loading.value = true
     try {
       await $api('/payments', {
-         method: 'POST',
-         body: form.value
+        method: 'POST',
+        body: form.value,
       })
 
       router.push('/payments')
@@ -149,191 +154,84 @@ const submitForm = async () => {
           Log an outgoing expense or pay an open bill
         </p>
       </div>
-      <VBtn
-        color="secondary"
-        variant="tonal"
-        prepend-icon="tabler-arrow-left"
-        to="/payments"
-      >
+      <VBtn color="secondary" variant="tonal" prepend-icon="tabler-arrow-left" to="/payments">
         Back to Ledger
       </VBtn>
     </div>
 
     <!-- Form -->
     <VRow justify="center">
-      <VCol
-        cols="12"
-        md="10"
-        lg="8"
-      >
+      <VCol cols="12" md="10" lg="8">
         <VCard>
           <VCardText class="pa-6">
-            <VForm
-              ref="formRef"
-              @submit.prevent="submitForm"
-            >
+            <VForm ref="formRef" @submit.prevent="submitForm">
               <VRow>
-                <VCol
-                  cols="12"
-                  md="6"
-                >
-                  <AppDateTimePicker
-                    v-model="form.date"
-                    label="Payment Date"
-                    :rules="[rules.required]"
-                    required
-                  />
+                <VCol cols="12" md="6">
+                  <AppDateTimePicker v-model="form.date" label="Payment Date" :rules="[rules.required]" required />
                 </VCol>
 
                 <!-- Banking -->
-                <VCol
-                  cols="12"
-                  md="6"
-                >
-                  <VSelect
-                    v-model="form.account_id"
-                    :items="bankAccounts"
-                    label="Source Account"
-                    :rules="[rules.required]"
-                    required
-                    prepend-inner-icon="tabler-building-bank"
-                  />
-                  <div
-                    v-if="selectedBankAccountInfo"
-                    class="text-caption mt-1 d-flex align-center gap-1 text-medium-emphasis"
-                  >
-                    Available Balance: ₱{{ selectedBankAccountInfo.balance.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
+                <VCol cols="12" md="6">
+                  <VSelect v-model="form.account_id" :items="bankAccounts" label="Source Account"
+                    :rules="[rules.required]" required prepend-inner-icon="tabler-building-bank" />
+                  <div v-if="selectedBankAccountInfo"
+                    class="text-caption mt-1 d-flex align-center gap-1 text-medium-emphasis">
+                    Available Balance: ₱{{ selectedBankAccountInfo.balance.toLocaleString('en-PH', {
+                    minimumFractionDigits: 2 }) }}
                   </div>
                 </VCol>
 
                 <!-- Relational Data & Matching -->
-                <VCol
-                  cols="12"
-                  class="my-2"
-                >
+                <VCol cols="12" class="my-2">
                   <VDivider />
                 </VCol>
 
-                <VCol
-                  cols="12"
-                  md="6"
-                >
-                  <VSelect
-                    v-model="form.vendor_id"
-                    :items="vendors"
-                    label="Vendor / Payee (Optional)"
-                    clearable
-                    prepend-inner-icon="tabler-building-store"
-                  />
+                <VCol cols="12" md="6">
+                  <VSelect v-model="form.vendor_id" :items="vendors" label="Vendor / Payee (Optional)" clearable
+                    prepend-inner-icon="tabler-building-store" />
                 </VCol>
 
-                <VCol
-                  cols="12"
-                  md="6"
-                >
-                  <VSelect
-                    v-model="form.bill_id"
-                    :items="filteredBills"
-                    label="Apply to Bill (Optional)"
-                    clearable
-                    hint="Selecting a bill auto-fills the remaining amount due."
-                    persistent-hint
-                    @update:model-value="onBillChange"
-                  />
+                <VCol cols="12" md="6">
+                  <VSelect v-model="form.bill_id" :items="filteredBills" label="Apply to Bill (Optional)" clearable
+                    hint="Selecting a bill auto-fills the remaining amount due." persistent-hint
+                    @update:model-value="onBillChange" />
                 </VCol>
 
-                <VCol
-                  cols="12"
-                  class="my-2"
-                >
+                <VCol cols="12" class="my-2">
                   <VDivider />
                 </VCol>
 
-                <VCol
-                  cols="12"
-                  md="6"
-                >
-                  <VSelect
-                    v-model="form.category_id"
-                    :items="categories"
-                    label="Expense Category"
-                    :rules="[rules.required]"
-                    required
-                    prepend-inner-icon="tabler-category"
-                  />
+                <VCol cols="12" md="6">
+                  <VSelect v-model="form.category_id" :items="categories" label="Expense Category"
+                    :rules="[rules.required]" required prepend-inner-icon="tabler-category" />
                 </VCol>
 
-                <VCol
-                  cols="12"
-                  md="6"
-                >
-                  <VTextField
-                    v-model.number="form.amount"
-                    label="Amount Paid"
-                    type="number"
-                    prefix="₱"
-                    step="0.01"
-                    :rules="[rules.required, rules.positiveNumber]"
-                    required
-                    class="text-error font-weight-bold"
-                  />
+                <VCol cols="12" md="6">
+                  <VTextField v-model.number="form.amount" label="Amount Paid" type="number" prefix="₱" step="0.01"
+                    :rules="[rules.required, rules.positiveNumber]" required class="text-error font-weight-bold" />
                 </VCol>
 
-                <VCol
-                  cols="12"
-                  md="6"
-                >
-                  <VSelect
-                    v-model="form.payment_method"
-                    :items="paymentMethods"
-                    label="Payment Method"
-                    :rules="[rules.required]"
-                    required
-                  />
+                <VCol cols="12" md="6">
+                  <VSelect v-model="form.payment_method" :items="paymentMethods" label="Payment Method"
+                    :rules="[rules.required]" required />
                 </VCol>
 
                 <!-- Metadata -->
-                <VCol
-                  cols="12"
-                  md="6"
-                >
-                  <VTextField
-                    v-model="form.reference"
-                    label="Payment Reference / Check Number"
-                    :rules="[rules.required]"
-                    required
-                  />
+                <VCol cols="12" md="6">
+                  <VTextField v-model="form.reference" label="Payment Reference / Check Number"
+                    :rules="[rules.required]" required />
                 </VCol>
 
                 <VCol cols="12">
-                  <VTextarea
-                    v-model="form.description"
-                    label="Description / Memo"
-                    rows="2"
-                    placeholder="Details about this outbound payment..."
-                  />
+                  <VTextarea v-model="form.description" label="Description / Memo" rows="2"
+                    placeholder="Details about this outbound payment..." />
                 </VCol>
 
-                <VCol
-                  cols="12"
-                  class="mt-4 d-flex justify-end gap-4"
-                >
-                  <VBtn
-                    color="secondary"
-                    variant="tonal"
-                    size="large"
-                    to="/payments"
-                    min-width="120"
-                  >
+                <VCol cols="12" class="mt-4 d-flex justify-end gap-4">
+                  <VBtn color="secondary" variant="tonal" size="large" to="/payments" min-width="120">
                     Cancel
                   </VBtn>
-                  <VBtn
-                    type="submit"
-                    color="primary"
-                    size="large"
-                    :loading="loading"
-                    min-width="150"
-                  >
+                  <VBtn type="submit" color="primary" size="large" :loading="loading" min-width="150">
                     Record Payment
                   </VBtn>
                 </VCol>
@@ -349,6 +247,6 @@ const submitForm = async () => {
 <style scoped>
 /* Scoped overrides to make the amount field stand out slightly */
 :deep(.v-field__input) {
-    font-size: 1.05rem;
+  font-size: 1.05rem;
 }
 </style>

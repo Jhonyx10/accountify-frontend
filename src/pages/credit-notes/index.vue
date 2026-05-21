@@ -1,6 +1,11 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
-import { useApi } from '@/composables/useApi'
+import { $api } from '@/utils/api'
+import { useModulePermission } from '@/plugins/casl/index'
+import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
+import { useSnackbar } from '@/composables/useSnackbar'
+
+const { showSnackbar } = useSnackbar()
 
 definePage({
   meta: {
@@ -8,6 +13,7 @@ definePage({
   },
 })
 
+const { canManage } = useModulePermission()
 interface CreditNote {
   id: number
   date: string
@@ -25,6 +31,8 @@ const page = ref(1)
 const itemsPerPage = ref(10)
 const totalItems = ref(0)
 const selectedStatus = ref<string | null>(null)
+const isDeleteDialogVisible = ref(false)
+const creditNoteToDelete = ref<number | null>(null)
 
 const statusOptions = ['All', 'Draft', 'Sent', 'Applied']
 
@@ -38,63 +46,67 @@ const headers = [
   { title: 'Actions', key: 'actions', sortable: false },
 ]
 
-import { $api } from '@/utils/api'
-
 // Fetch data
 const fetchCreditNotes = async () => {
-    try {
-        loading.value = true
+  try {
+    loading.value = true
 
-        const response = await $api('/credit-notes', {
-            params: {
-                page: page.value,
-                per_page: itemsPerPage.value,
-                search: search.value || undefined,
-                status: selectedStatus.value && selectedStatus.value !== 'All' ? selectedStatus.value : undefined,
-            },
-        })
+    const response = await $api('/credit-notes', {
+      params: {
+        page: page.value,
+        per_page: itemsPerPage.value,
+        search: search.value || undefined,
+        status: selectedStatus.value && selectedStatus.value !== 'All' ? selectedStatus.value : undefined,
+      },
+    })
 
-        const data = response.data || []
+    const data = response.data || []
 
-        creditNotes.value = data.map((c: any) => ({
-            id: c.id,
-            date: c.date,
-            reference: c.custom_id || c.credit_note_id || `#CN${String(c.id).padStart(5, '0')}`,
-            customer: c.customer?.name || 'N/A',
-            amount: c.amount || 0,
-            status: c.status || 'Draft',
-            description: c.description || '',
-        }))
+    creditNotes.value = data.map((c: any) => ({
+      id: c.id,
+      date: c.date,
+      reference: c.reference || `#CN${String(c.id).padStart(5, '0')}`,
+      customer_data: c.customer_data,
+      amount: c.amount || 0,
+      status: c.status || 'Draft',
+      description: c.description || '',
+    }))
 
-        totalItems.value = response.meta?.total ?? creditNotes.value.length
-    }
-    catch (error) {
-        console.error('Error fetching credit notes:', error)
-    }
-    finally {
-        loading.value = false
-    }
+    totalItems.value = response.meta?.total ?? creditNotes.value.length
+  }
+  catch (error) {
+    console.error('Error fetching credit notes:', error)
+  }
+  finally {
+    loading.value = false
+  }
 }
 
 onMounted(() => {
-    fetchCreditNotes()
+  fetchCreditNotes()
 })
 
 const handleSearch = () => {
-    page.value = 1
-    fetchCreditNotes()
+  page.value = 1
+  fetchCreditNotes()
 }
 
-const handleDelete = async (id: number) => {
-    if (confirm('Are you sure you want to delete this credit note?')) {
-        try {
-            await $api(`/credit-notes/${id}`, { method: 'DELETE' })
-            fetchCreditNotes()
-        }
-        catch (error) {
-            console.error('Error deleting credit note:', error)
-        }
+const handleDelete = (id: number) => {
+  creditNoteToDelete.value = id
+  isDeleteDialogVisible.value = true
+}
+
+const confirmDelete = async (confirmed: boolean) => {
+  if (confirmed && creditNoteToDelete.value) {
+    try {
+      await $api(`/credit-notes/${creditNoteToDelete.value}`, { method: 'DELETE' })
+      showSnackbar('Credit note deleted successfully!')
+      fetchCreditNotes()
     }
+    catch (error) {
+      console.error('Error deleting credit note:', error)
+    }
+  }
 }
 
 const getStatusColor = (status: string) => {
@@ -120,11 +132,7 @@ const getStatusColor = (status: string) => {
           Manage credits issued to customers against their invoices
         </p>
       </div>
-      <VBtn
-        color="primary"
-        prepend-icon="tabler-plus"
-        to="/credit-notes/create"
-      >
+      <VBtn color="primary" prepend-icon="tabler-plus" to="/credit-notes/create" :disabled="!canManage('credit notes')">
         Create Credit Note
       </VBtn>
     </div>
@@ -133,42 +141,16 @@ const getStatusColor = (status: string) => {
     <VCard class="mb-6">
       <VCardText>
         <VRow>
-          <VCol
-            cols="12"
-            md="4"
-          >
-            <VTextField
-              v-model="search"
-              placeholder="Search reference or customer..."
-              prepend-inner-icon="tabler-search"
-              clearable
-              @keyup.enter="handleSearch"
-              @click:clear="handleSearch"
-            />
+          <VCol cols="12" md="4">
+            <VTextField v-model="search" placeholder="Search reference or customer..."
+              prepend-inner-icon="tabler-search" clearable @keyup.enter="handleSearch" @click:clear="handleSearch" />
           </VCol>
-          <VCol
-            cols="12"
-            md="3"
-          >
-            <VSelect
-              v-model="selectedStatus"
-              :items="statusOptions"
-              label="Status"
-              placeholder="All Statuses"
-              clearable
-              @update:model-value="handleSearch"
-            />
+          <VCol cols="12" md="3">
+            <VSelect v-model="selectedStatus" :items="statusOptions" label="Status" placeholder="All Statuses" clearable
+              @update:model-value="handleSearch" />
           </VCol>
-          <VCol
-            cols="12"
-            md="2"
-          >
-            <VBtn
-              color="primary"
-              block
-              class="mt-1"
-              @click="handleSearch"
-            >
+          <VCol cols="12" md="2">
+            <VBtn color="primary" block class="mt-1" @click="handleSearch">
               Search
             </VBtn>
           </VCol>
@@ -178,21 +160,11 @@ const getStatusColor = (status: string) => {
 
     <!-- Data Table -->
     <VCard>
-      <VDataTable
-        :headers="headers as any"
-        :items="creditNotes"
-        :loading="loading"
-        :items-per-page="itemsPerPage"
-        :page="page"
-        :items-length="totalItems"
-        @update:page="page = $event; fetchCreditNotes()"
-        @update:items-per-page="itemsPerPage = $event; fetchCreditNotes()"
-      >
+      <VDataTable :headers="headers as any" :items="creditNotes" :loading="loading" :items-per-page="itemsPerPage"
+        :page="page" :items-length="totalItems" @update:page="page = $event; fetchCreditNotes()"
+        @update:items-per-page="itemsPerPage = $event; fetchCreditNotes()">
         <template #item.reference="{ item }">
-          <RouterLink
-            :to="`/credit-notes/${item.id}`"
-            class="text-primary font-weight-medium text-decoration-none"
-          >
+          <RouterLink :to="`/credit-notes/${item.id}`" class="text-primary font-weight-medium text-decoration-none">
             {{ item.reference }}
           </RouterLink>
         </template>
@@ -202,43 +174,27 @@ const getStatusColor = (status: string) => {
         </template>
 
         <template #item.amount="{ item }">
-          <strong class="text-error">₱{{ Number(item.amount).toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}</strong>
+          <strong class="text-error">₱{{ Number(item.amount).toLocaleString('en-PH', { minimumFractionDigits: 2 })
+          }}</strong>
         </template>
 
         <template #item.status="{ item }">
-          <VChip
-            :color="getStatusColor(item.status)"
-            size="small"
-            class="text-uppercase"
-          >
+          <VChip :color="getStatusColor(item.status)" size="small" class="text-uppercase">
             {{ item.status }}
           </VChip>
         </template>
 
         <template #item.actions="{ item }">
-          <VBtn
-            icon="tabler-eye"
-            variant="text"
-            size="small"
-            color="info"
-            :to="`/credit-notes/${item.id}`"
-          />
-          <VBtn
-            icon="tabler-edit"
-            variant="text"
-            size="small"
-            color="warning"
-            :to="`/credit-notes/${item.id}/edit`"
-          />
-          <VBtn
-            icon="tabler-trash"
-            variant="text"
-            size="small"
-            color="error"
-            @click="handleDelete(item.id)"
-          />
+          <VBtn icon="tabler-eye" variant="text" size="small" color="info" :to="`/credit-notes/${item.id}`" />
+          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" :to="`/credit-notes/${item.id}/edit`"
+            :disabled="!canManage('credit notes')" />
+          <VBtn icon="tabler-trash" variant="text" size="small" color="error" :disabled="!canManage('credit notes')"
+            @click="handleDelete(item.id)" />
         </template>
       </VDataTable>
     </VCard>
+
+    <ConfirmDialog v-model:is-dialog-visible="isDeleteDialogVisible"
+      confirmation-question="Are you sure you want to delete this credit note?" @confirm="confirmDelete" />
   </div>
 </template>

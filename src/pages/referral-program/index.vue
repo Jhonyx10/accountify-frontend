@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, ref, onMounted } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { $api } from '@/utils/api'
+import MessageDialog from '@/components/dialogs/MessageDialog.vue'
 
 definePage({
   meta: {
@@ -14,19 +15,35 @@ const isCustomer = computed(() => userData.value?.type === 'customer')
 const loading = ref(false)
 const search = ref('')
 
+const isMessageDialogVisible = ref(false)
+const messageContent = ref('')
+const messageTitle = ref('')
+const messageColor = ref('success')
+const messageIcon = ref('tabler-check')
+
+const showMessage = (title: string, message: string, color = 'success', icon = 'tabler-check') => {
+  messageTitle.value = title
+  messageContent.value = message
+  messageColor.value = color
+  messageIcon.value = icon
+  isMessageDialogVisible.value = true
+}
+
 const referralData = ref<any[]>([])
 
 const fetchReferrals = async () => {
   loading.value = true
   try {
-    const response = await $api('/api/referrals')
+    const response = await $api('/referrals')
     if (response.success && response.data) {
       referralData.value = response.data.transactions || []
       globalRewardAmount.value = response.data.saveRewardAmount
     }
-  } catch (error) {
+  }
+  catch (error) {
     console.error('Failed to fetch referrals:', error)
-  } finally {
+  }
+  finally {
     loading.value = false
   }
 }
@@ -41,14 +58,13 @@ const headers = computed(() => {
     { title: 'Referral Code', key: 'referralCode', align: 'center' },
   ]
 
-  if (!isCustomer.value) {
+  if (!isCustomer.value)
     baseHeaders.push({ title: 'Signups', key: 'signedUpCount', align: 'end' })
-  }
 
   baseHeaders.push(
     { title: 'Commission Earned', key: 'commissionEarned', align: 'end' },
     { title: 'Status', key: 'status', align: 'center' },
-    { title: 'Actions', key: 'actions', sortable: false, align: 'center' }
+    { title: 'Actions', key: 'actions', sortable: false, align: 'center' },
   )
 
   return baseHeaders
@@ -68,7 +84,7 @@ const resolveStatusColor = (status: string) => {
 
 const copyCode = (code: string) => {
   navigator.clipboard.writeText(code)
-  alert(`Copied ${code} to clipboard`)
+  showMessage('Link Copied', `Copied ${code} to clipboard`, 'info', 'tabler-copy')
 }
 
 const formatCurrency = (value: number) => {
@@ -79,7 +95,7 @@ const formatCurrency = (value: number) => {
 }
 
 const viewDetails = (item: any) => {
-  alert(`View Details: ${item.referrerName}`)
+  showMessage('Referrer Details', `Viewing details for: ${item.referrerName}`, 'info', 'tabler-eye')
 }
 
 const isSubmitting = ref(false)
@@ -88,20 +104,23 @@ const globalRewardAmount = ref<number | null>(null)
 const saveSettings = async () => {
   isSubmitting.value = true
   try {
-    const response = await $api('/api/referral-settings', {
+    const response = await $api('/referral-settings', {
       method: 'POST',
       body: {
         saveRewardAmount: globalRewardAmount.value,
-        is_active: 1
-      }
+        is_active: 1,
+      },
     })
+
     if (response.success) {
-      alert('Global Reward Settings Saved.')
+      showMessage('Success', 'Global Reward Settings Saved.')
       fetchReferrals() // Refresh stats
     }
-  } catch (error) {
+  }
+  catch (error) {
     console.error('Failed to save tracking settings:', error)
-  } finally {
+  }
+  finally {
     isSubmitting.value = false
   }
 }
@@ -122,7 +141,10 @@ const saveSettings = async () => {
 
     <!-- Analytics Cards -->
     <VRow class="mb-6">
-      <VCol cols="12" md="4">
+      <VCol
+        cols="12"
+        md="4"
+      >
         <VCard color="primary">
           <VCardText class="pa-6 d-flex justify-space-between align-center">
             <div>
@@ -133,11 +155,18 @@ const saveSettings = async () => {
                 {{ totalSignups }} Signups
               </div>
             </div>
-            <VIcon icon="tabler-users" size="48" class="opacity-50 text-white" />
+            <VIcon
+              icon="tabler-users"
+              size="48"
+              class="opacity-50 text-white"
+            />
           </VCardText>
         </VCard>
       </VCol>
-      <VCol cols="12" md="4">
+      <VCol
+        cols="12"
+        md="4"
+      >
         <VCard color="success">
           <VCardText class="pa-6 d-flex justify-space-between align-center">
             <div>
@@ -148,11 +177,19 @@ const saveSettings = async () => {
                 {{ formatCurrency(totalCommission) }}
               </div>
             </div>
-            <VIcon icon="tabler-currency-dollar" size="48" class="opacity-50 text-white" />
+            <VIcon
+              icon="tabler-currency-dollar"
+              size="48"
+              class="opacity-50 text-white"
+            />
           </VCardText>
         </VCard>
       </VCol>
-      <VCol v-if="!isCustomer" cols="12" md="4">
+      <VCol
+        v-if="!isCustomer"
+        cols="12"
+        md="4"
+      >
         <!-- Settings Form snippet inline -->
         <VCard>
           <VCardText class="pa-4">
@@ -160,9 +197,20 @@ const saveSettings = async () => {
               Global Reward Amount
             </div>
             <div class="d-flex align-center">
-              <VTextField v-model.number="globalRewardAmount" prefix="₱" label="Per Signup" placeholder="15"
-                class="mr-4" hide-details density="compact" />
-              <VBtn color="primary" :loading="isSubmitting" @click="saveSettings">
+              <VTextField
+                v-model.number="globalRewardAmount"
+                prefix="₱"
+                label="Per Signup"
+                placeholder="15"
+                class="mr-4"
+                hide-details
+                density="compact"
+              />
+              <VBtn
+                color="primary"
+                :loading="isSubmitting"
+                @click="saveSettings"
+              >
                 Save
               </VBtn>
             </div>
@@ -182,16 +230,36 @@ const saveSettings = async () => {
         </VCardTitle>
         <VSpacer />
         <div style="width: 300px;">
-          <VTextField v-model="search" label="Search User or Code" variant="outlined" hide-details
-            prepend-inner-icon="tabler-search" density="compact" />
+          <VTextField
+            v-model="search"
+            label="Search User or Code"
+            variant="outlined"
+            hide-details
+            prepend-inner-icon="tabler-search"
+            density="compact"
+          />
         </div>
       </VCardText>
 
-      <VDataTable :headers="headers" :items="referralData" :search="search" :loading="loading" hover>
+      <VDataTable
+        :headers="headers"
+        :items="referralData"
+        :search="search"
+        :loading="loading"
+        hover
+      >
         <template #item.referralCode="{ item }">
-          <VChip variant="tonal" class="font-weight-bold" @click="copyCode(item.referralLink || item.referralCode)">
+          <VChip
+            variant="tonal"
+            class="font-weight-bold"
+            @click="copyCode(item.referralLink || item.referralCode)"
+          >
             {{ item.referralCode }}
-            <VIcon icon="tabler-copy" size="x-small" class="ml-2" />
+            <VIcon
+              icon="tabler-copy"
+              size="x-small"
+              class="ml-2"
+            />
           </VChip>
         </template>
 
@@ -200,7 +268,10 @@ const saveSettings = async () => {
         </template>
 
         <template #item.status="{ item }">
-          <VChip :color="resolveStatusColor(item.status)" size="small">
+          <VChip
+            :color="resolveStatusColor(item.status)"
+            size="small"
+          >
             {{ item.status }}
           </VChip>
         </template>
@@ -212,5 +283,13 @@ const saveSettings = async () => {
         </template>
       </VDataTable>
     </VCard>
+
+    <MessageDialog
+      v-model:is-dialog-visible="isMessageDialogVisible"
+      :title="messageTitle"
+      :message="messageContent"
+      :color="messageColor"
+      :icon="messageIcon"
+    />
   </div>
 </template>

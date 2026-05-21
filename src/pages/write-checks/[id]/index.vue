@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { $api } from '@/utils/api'
+import { useModulePermission } from '@/composables/useModulePermission'
 
 definePage({
   meta: {
@@ -10,6 +11,7 @@ definePage({
   },
 })
 
+const { canManage } = useModulePermission('write checks')
 const route = useRoute()
 const loading = ref(true)
 
@@ -30,7 +32,6 @@ interface WriteCheck {
   payee_id: number | null
   amount: number
   amount_in_words: string
-  address: string
   bank_account: string
   bank_account_id: number
   status: string
@@ -44,8 +45,10 @@ const check = ref<WriteCheck | null>(null)
 const fetchCheckDetails = async () => {
   try {
     loading.value = true
+
     const response = await $api(`/write-checks/${route.params.id}`)
     const data = response.data ?? response
+
     check.value = {
       ...data,
       splits: (data.items || []).map((i: any) => ({
@@ -75,6 +78,7 @@ const getStatusColor = (status: string) => {
     Voided: 'error',
     Draft: 'warning',
   }
+
   return map[status] || 'secondary'
 }
 
@@ -94,27 +98,14 @@ const printCheck = () => window.print()
         </p>
       </div>
       <div class="d-flex gap-4">
-        <VBtn
-          variant="tonal"
-          color="secondary"
-          to="/write-checks"
-        >
+        <VBtn variant="tonal" color="secondary" to="/write-checks">
           Back
         </VBtn>
-        <VBtn
-          v-if="check"
-          color="primary"
-          prepend-icon="tabler-edit"
-          :to="`/write-checks/${check.id}/edit`"
-        >
+        <VBtn v-if="check && canManage" color="primary" prepend-icon="tabler-edit"
+          :to="`/write-checks/${check.id}/edit`">
           Edit Check
         </VBtn>
-        <VBtn
-          v-if="check"
-          color="info"
-          prepend-icon="tabler-printer"
-          @click="printCheck"
-        >
+        <VBtn v-if="check" color="info" prepend-icon="tabler-printer" @click="printCheck">
           Print
         </VBtn>
       </div>
@@ -122,34 +113,19 @@ const printCheck = () => window.print()
 
     <!-- Content Skeleton -->
     <VRow v-if="loading">
-      <VCol
-        cols="12"
-        class="text-center"
-      >
-        <VProgressCircular
-          indeterminate
-          color="primary"
-        />
+      <VCol cols="12" class="text-center">
+        <VProgressCircular indeterminate color="primary" />
       </VCol>
     </VRow>
 
     <div v-else-if="check">
       <!-- Standard details grid -->
-      <VRow
-        justify="center"
-        class="mb-6"
-      >
-        <VCol
-          cols="12"
-          lg="10"
-        >
+      <VRow justify="center" class="mb-6">
+        <VCol cols="12" lg="10">
           <VCard>
             <VCardText class="pa-6">
               <VRow>
-                <VCol
-                  cols="12"
-                  md="6"
-                >
+                <VCol cols="12" md="6">
                   <div class="text-caption text-medium-emphasis mb-1">
                     Source Bank Account
                   </div>
@@ -157,10 +133,7 @@ const printCheck = () => window.print()
                     {{ check.bank_account }}
                   </div>
                 </VCol>
-                <VCol
-                  cols="12"
-                  md="6"
-                >
+                <VCol cols="12" md="6">
                   <div class="text-caption text-medium-emphasis mb-1">
                     Payee
                   </div>
@@ -169,10 +142,7 @@ const printCheck = () => window.print()
                   </div>
                 </VCol>
 
-                <VCol
-                  cols="12"
-                  md="4"
-                >
+                <VCol cols="12" md="4">
                   <div class="text-caption text-medium-emphasis mb-1">
                     Transaction Date
                   </div>
@@ -180,10 +150,7 @@ const printCheck = () => window.print()
                     {{ check.transaction_date }}
                   </div>
                 </VCol>
-                <VCol
-                  cols="12"
-                  md="4"
-                >
+                <VCol cols="12" md="4">
                   <div class="text-caption text-medium-emphasis mb-1">
                     Check Date
                   </div>
@@ -191,10 +158,7 @@ const printCheck = () => window.print()
                     {{ check.check_date }}
                   </div>
                 </VCol>
-                <VCol
-                  cols="12"
-                  md="4"
-                >
+                <VCol cols="12" md="4">
                   <div class="text-caption text-medium-emphasis mb-1">
                     Terms
                   </div>
@@ -203,10 +167,7 @@ const printCheck = () => window.print()
                   </div>
                 </VCol>
 
-                <VCol
-                  cols="12"
-                  md="6"
-                >
+                <VCol cols="12" md="6">
                   <div class="text-caption text-medium-emphasis mb-1">
                     Amount
                   </div>
@@ -215,10 +176,7 @@ const printCheck = () => window.print()
                       check.amount.toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
                   </div>
                 </VCol>
-                <VCol
-                  cols="12"
-                  md="6"
-                >
+                <VCol cols="12" md="6">
                   <div class="text-caption text-medium-emphasis mb-1">
                     Amount in Words
                   </div>
@@ -227,24 +185,7 @@ const printCheck = () => window.print()
                   </div>
                 </VCol>
 
-                <VCol
-                  cols="12"
-                  md="6"
-                >
-                  <div class="text-caption text-medium-emphasis mb-1">
-                    Address
-                  </div>
-                  <div
-                    class="text-body-1"
-                    style="white-space: pre-wrap;"
-                  >
-                    {{ check.address || '—' }}
-                  </div>
-                </VCol>
-                <VCol
-                  cols="12"
-                  md="6"
-                >
+                <VCol cols="12" md="6">
                   <div class="text-caption text-medium-emphasis mb-1">
                     Description / Memo
                   </div>
@@ -260,61 +201,35 @@ const printCheck = () => window.print()
 
       <!-- Metadata tracking -->
       <VRow justify="center">
-        <VCol
-          cols="12"
-          lg="10"
-        >
+        <VCol cols="12" lg="10">
           <VCard title="Ledger Meta Data">
             <VCardText>
               <VRow>
-                <VCol
-                  cols="12"
-                  sm="4"
-                >
+                <VCol cols="12" sm="4">
                   <div class="text-caption text-medium-emphasis mb-1">
                     Drawn From Account
                   </div>
-                  <RouterLink
-                    :to="`/bank-accounts/${check.bank_account_id}`"
-                    class="font-weight-medium text-primary text-decoration-none"
-                  >
-                    <VIcon
-                      icon="tabler-building-bank"
-                      size="small"
-                      class="mr-1"
-                    />
+                  <RouterLink :to="`/bank-accounts/${check.bank_account_id}`"
+                    class="font-weight-medium text-primary text-decoration-none">
+                    <VIcon icon="tabler-building-bank" size="small" class="mr-1" />
                     {{ check.bank_account }}
                   </RouterLink>
                 </VCol>
 
-                <VCol
-                  cols="12"
-                  sm="4"
-                >
+                <VCol cols="12" sm="4">
                   <div class="text-caption text-medium-emphasis mb-1">
                     Total Categories
                   </div>
-                  <VChip
-                    size="small"
-                    color="secondary"
-                    variant="tonal"
-                  >
+                  <VChip size="small" color="secondary" variant="tonal">
                     {{ check.splits?.length || 1 }} Accounts Affected
                   </VChip>
                 </VCol>
 
-                <VCol
-                  cols="12"
-                  sm="4"
-                >
+                <VCol cols="12" sm="4">
                   <div class="text-caption text-medium-emphasis mb-1">
                     Current Status
                   </div>
-                  <VChip
-                    size="small"
-                    :color="getStatusColor(check.status)"
-                    class="text-uppercase font-weight-bold"
-                  >
+                  <VChip size="small" :color="getStatusColor(check.status)" class="text-uppercase font-weight-bold">
                     {{ check.status }}
                   </VChip>
                 </VCol>
@@ -343,10 +258,7 @@ const printCheck = () => window.print()
                   </tr>
                 </thead>
                 <tbody>
-                  <tr
-                    v-for="(split, index) in check.splits"
-                    :key="index"
-                  >
+                  <tr v-for="(split, index) in check.splits" :key="index">
                     <td class="font-weight-medium">
                       {{ split.account_name || '—' }}
                     </td>
@@ -377,11 +289,7 @@ const printCheck = () => window.print()
     <!-- Error State -->
     <VRow v-else>
       <VCol cols="12">
-        <VAlert
-          color="error"
-          variant="tonal"
-          icon="tabler-alert-circle"
-        >
+        <VAlert color="error" variant="tonal" icon="tabler-alert-circle">
           Check record not found.
         </VAlert>
       </VCol>
@@ -389,10 +297,7 @@ const printCheck = () => window.print()
 
     <!-- PRINT-ONLY CHECK VOUCHER TEMPLATE (teleported to body) -->
     <Teleport to="body">
-      <div
-        v-if="check"
-        class="check-voucher-print"
-      >
+      <div v-if="check" class="check-voucher-print">
         <!-- Series / Check Number -->
         <div class="cv-series">
           Series No: {{ check.check_number }}
@@ -412,9 +317,6 @@ const printCheck = () => window.print()
               <td class="cv-payee-name" rowspan="2">
                 <div class="payee-name">
                   {{ check.payee || '—' }}
-                </div>
-                <div class="payee-address">
-                  {{ check.address || '' }}
                 </div>
               </td>
               <td class="cv-label">
@@ -454,20 +356,14 @@ const printCheck = () => window.print()
             </tr>
           </thead>
           <tbody>
-            <tr
-              v-for="(split, i) in check.splits"
-              :key="i"
-            >
+            <tr v-for="(split, i) in check.splits" :key="i">
               <td>{{ split.account_name || '—' }}</td>
               <td>{{ split.description || '-' }}</td>
               <td class="cv-amount-cell">
                 ₱{{ Number(split.amount).toLocaleString('en-PH', { minimumFractionDigits: 2 }) }}
               </td>
             </tr>
-            <tr
-              v-for="n in Math.max(0, 3 - (check.splits?.length || 0))"
-              :key="'empty-' + n"
-            >
+            <tr v-for="n in Math.max(0, 3 - (check.splits?.length || 0))" :key="`empty-${n}`">
               <td>&nbsp;</td>
               <td />
               <td />
@@ -475,10 +371,7 @@ const printCheck = () => window.print()
           </tbody>
           <tfoot>
             <tr>
-              <td
-                colspan="2"
-                class="cv-total-label"
-              >
+              <td colspan="2" class="cv-total-label">
                 TOTAL:
               </td>
               <td class="cv-amount-cell cv-total-amount">
@@ -536,10 +429,7 @@ const printCheck = () => window.print()
               </td>
             </tr>
             <tr>
-              <td
-                colspan="3"
-                class="cv-bottom-cell"
-              />
+              <td colspan="3" class="cv-bottom-cell" />
               <td class="cv-sig-cell">
                 <div class="cv-sig-name">
                   Checked by:
@@ -573,7 +463,7 @@ const printCheck = () => window.print()
   }
 
   /* Hide all direct children of body (the Vue app shell) */
-  body > *:not(.check-voucher-print) {
+  body>*:not(.check-voucher-print) {
     display: none !important;
   }
 

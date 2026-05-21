@@ -2,6 +2,7 @@
 import { onMounted, ref } from 'vue'
 import { useRoute } from 'vue-router'
 import { $api } from '@/utils/api'
+import { useModulePermission } from '@/composables/useModulePermission'
 
 definePage({
   meta: {
@@ -10,6 +11,7 @@ definePage({
   },
 })
 
+const { canManage } = useModulePermission('debit note')
 const route = useRoute()
 const loading = ref(true)
 
@@ -30,8 +32,10 @@ const debitNote = ref<DebitNote | null>(null)
 const fetchDebitNoteDetails = async () => {
   try {
     loading.value = true
+
     const response = await $api(`/debit-notes/${route.params.id}`)
     const data = response.data ?? response
+
     debitNote.value = {
       ...data,
       vendor: data.vendor_name ?? data.vendor_data?.name ?? '—',
@@ -81,7 +85,7 @@ const getStatusColor = (status: string) => {
           Back
         </VBtn>
         <VBtn
-          v-if="debitNote"
+          v-if="debitNote && canManage"
           color="primary"
           prepend-icon="tabler-edit"
           :to="`/debit-notes/${debitNote.id}/edit`"

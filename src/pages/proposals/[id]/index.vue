@@ -2,6 +2,9 @@
 import { computed, onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { useApi } from '@/composables/useApi'
+import { useModulePermission } from '@/composables/useModulePermission'
+
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -10,6 +13,7 @@ definePage({
   },
 })
 
+const { canManage } = useModulePermission('proposal')
 const route = useRoute()
 const router = useRouter()
 const loading = ref(true)
@@ -59,43 +63,41 @@ interface Proposal {
 
 const proposal = ref<Proposal | null>(null)
 
-import { $api } from '@/utils/api'
-
 const fetchProposalDetails = async () => {
-    try {
-        loading.value = true
+  try {
+    loading.value = true
 
-        const proposalId = route.params.id
-        const response = await $api(`/proposals/${proposalId}`)
-        const data = response.data
+    const proposalId = route.params.id
+    const response = await $api(`/proposals/${proposalId}`)
+    const data = response.data
 
-        proposal.value = {
-            id: data.id,
-            proposal_id: data.proposal_id || `#PROP${String(data.id).padStart(5, '0')}`,
-            customer_name: data.customer?.name || 'N/A',
-            issue_date: data.issue_date,
-            due_date: data.send_date || data.due_date || '', // Mapping to valid until
-            status: data.status,
-            subtotal: data.subtotal || 0,
-            total_tax: data.total_tax || 0,
-            grand_total: data.total_amount || 0,
-            notes: data.notes || '',
-            items: (data.items || []).map((item: any) => ({
-                id: item.id,
-                description: item.product?.name || item.name || 'N/A',
-                quantity: item.quantity,
-                price: item.price,
-                tax_amount: (item.price * item.quantity) * (item.tax / 100),
-                total: (item.price * item.quantity) * (1 + (item.tax / 100)),
-            })),
-        }
+    proposal.value = {
+      id: data.id,
+      proposal_id: data.proposal_id || `#PROP${String(data.id).padStart(5, '0')}`,
+      customer_name: data.customer?.name || 'N/A',
+      issue_date: data.issue_date,
+      due_date: data.send_date || data.due_date || '', // Mapping to valid until
+      status: data.status,
+      subtotal: data.subtotal || 0,
+      total_tax: data.total_tax || 0,
+      grand_total: data.total_amount || 0,
+      notes: data.notes || '',
+      items: (data.items || []).map((item: any) => ({
+        id: item.id,
+        description: item.product?.name || item.name || 'N/A',
+        quantity: item.quantity,
+        price: item.price,
+        tax_amount: (item.price * item.quantity) * (item.tax / 100),
+        total: (item.price * item.quantity) * (1 + (item.tax / 100)),
+      })),
     }
-    catch (error) {
-        console.error('Error fetching proposal details:', error)
-    }
-    finally {
-        loading.value = false
-    }
+  }
+  catch (error) {
+    console.error('Error fetching proposal details:', error)
+  }
+  finally {
+    loading.value = false
+  }
 }
 
 onMounted(() => {
@@ -129,7 +131,8 @@ const canReopen = computed(() => proposal.value?.status === 3) // Declined
 const canConvert = computed(() => proposal.value?.status === 2 && !proposal.value?.is_convert) // Accepted & not converted
 
 const updateStatus = async (newStatus: number, label: string) => {
-  if (!proposal.value) return
+  if (!proposal.value)
+    return
 
   statusLoading.value = true
   try {
@@ -141,7 +144,9 @@ const updateStatus = async (newStatus: number, label: string) => {
 
     if (error.value) {
       const errData = data.value
+
       showSnackbar(errData?.message || `Failed to mark as ${label}`, 'error')
+
       return
     }
 
@@ -158,7 +163,8 @@ const updateStatus = async (newStatus: number, label: string) => {
 }
 
 const convertToInvoice = async () => {
-  if (!proposal.value) return
+  if (!proposal.value)
+    return
 
   convertLoading.value = true
   try {
@@ -169,11 +175,14 @@ const convertToInvoice = async () => {
 
     if (error.value) {
       const errData = data.value
+
       showSnackbar(errData?.message || 'Failed to convert to invoice', 'error')
+
       return
     }
 
     const result = data.value
+
     showSnackbar('Proposal converted to invoice successfully!', 'success')
     convertDialog.value = false
 
@@ -219,7 +228,7 @@ const formatProposalNumber = (id: number) => {
       </div>
       <div class="d-flex gap-2 flex-wrap">
         <VBtn
-          v-if="proposal && !proposal.is_convert"
+          v-if="proposal && !proposal.is_convert && canManage"
           color="warning"
           variant="tonal"
           prepend-icon="tabler-edit"

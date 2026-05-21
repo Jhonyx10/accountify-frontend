@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import { ref, onMounted } from 'vue'
+import { onMounted, ref } from 'vue'
+import { $api } from '@/utils/api'
 import { useApi } from '@/composables/useApi'
+import { useModulePermission } from '@/plugins/casl/index'
+import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
 
 definePage({
   meta: {
@@ -8,6 +11,7 @@ definePage({
   },
 })
 
+const { canManage } = useModulePermission()
 interface Unit {
   id: number
   name: string
@@ -30,6 +34,9 @@ const formData = ref({
   name: '',
 })
 
+const isDeleteDialogVisible = ref(false)
+const unitToDelete = ref<Unit | null>(null)
+
 const headers = [
   { title: 'Unit Name', key: 'name', sortable: true },
   { title: 'Actions', key: 'actions', sortable: false, align: 'center' as const },
@@ -38,15 +45,18 @@ const headers = [
 const fetchUnits = async () => {
   try {
     loading.value = true
+
     const { data } = await useApi(`/product-units?page=${page.value}&per_page=${itemsPerPage.value}&search=${search.value}`).get().json()
 
     if (data.value) {
-        units.value = data.value.data || []
-        totalItems.value = data.value.meta?.total || 0
+      units.value = data.value.data || []
+      totalItems.value = data.value.meta?.total || 0
     }
-  } catch (err) {
+  }
+  catch (err) {
     console.error('Error fetching units:', err)
-  } finally {
+  }
+  finally {
     loading.value = false
   }
 }
@@ -77,30 +87,39 @@ const editUnit = (item: Unit) => {
 
 const saveUnit = async () => {
   const { valid } = await formRef.value.validate()
-  if (!valid) return
+  if (!valid)
+    return
 
   try {
     saving.value = true
-    if (isEditing.value) {
+    if (isEditing.value)
       await useApi(`/product-units/${formData.value.id}`).put(formData.value)
-    } else {
+    else
       await useApi('/product-units').post(formData.value)
-    }
+
     isDialogVisible.value = false
     fetchUnits()
-  } catch (err) {
+  }
+  catch (err) {
     console.error('Error saving unit:', err)
-  } finally {
+  }
+  finally {
     saving.value = false
   }
 }
 
-const deleteUnit = async (item: Unit) => {
-  if (confirm(`Are you sure you want to delete ${item.name}?`)) {
+const deleteUnit = (item: Unit) => {
+  unitToDelete.value = item
+  isDeleteDialogVisible.value = true
+}
+
+const confirmDelete = async (confirmed: boolean) => {
+  if (confirmed && unitToDelete.value) {
     try {
-      await useApi(`/product-units/${item.id}`).delete()
+      await $api(`/product-units/${unitToDelete.value.id}`, { method: 'DELETE' })
       fetchUnits()
-    } catch (err) {
+    }
+    catch (err) {
       console.error('Error deleting unit:', err)
     }
   }
@@ -121,6 +140,7 @@ const deleteUnit = async (item: Unit) => {
       <VBtn
         color="primary"
         prepend-icon="tabler-plus"
+        :disabled="!canManage('units')"
         @click="openCreateDialog"
       >
         Add Unit
@@ -155,11 +175,15 @@ const deleteUnit = async (item: Unit) => {
         @update:options="fetchUnits"
       >
         <template #item.actions="{ item }">
-          <IconBtn @click="editUnit(item)">
+          <IconBtn
+            :disabled="!canManage('units')"
+            @click="editUnit(item)"
+          >
             <VIcon icon="tabler-edit" />
           </IconBtn>
           <IconBtn
             color="error"
+            :disabled="!canManage('units')"
             @click="deleteUnit(item)"
           >
             <VIcon icon="tabler-trash" />
@@ -175,7 +199,10 @@ const deleteUnit = async (item: Unit) => {
     >
       <VCard :title="isEditing ? 'Edit Unit' : 'Add Unit'">
         <VCardText>
-          <VForm ref="formRef" @submit.prevent="saveUnit">
+          <VForm
+            ref="formRef"
+            @submit.prevent="saveUnit"
+          >
             <VRow>
               <VCol cols="12">
                 <VTextField
@@ -208,5 +235,11 @@ const deleteUnit = async (item: Unit) => {
         </VCardActions>
       </VCard>
     </VDialog>
+
+    <ConfirmDialog
+      v-model:is-dialog-visible="isDeleteDialogVisible"
+      :confirmation-question="`Are you sure you want to delete ${unitToDelete?.name}?`"
+      @confirm="confirmDelete"
+    />
   </div>
 </template>

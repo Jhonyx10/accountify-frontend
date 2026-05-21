@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { $api } from '@/utils/api'
+import { useModulePermission } from '@/plugins/casl/index'
+import MessageDialog from '@/components/dialogs/MessageDialog.vue'
+import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
 
 definePage({
   meta: {
@@ -8,6 +11,7 @@ definePage({
   },
 })
 
+const { canManage } = useModulePermission()
 interface EmailTemplate {
   id: number
   name: string
@@ -37,6 +41,14 @@ const dialogMode = ref<'add' | 'edit'>('add')
 const isSubmitting = ref(false)
 const formRef = ref()
 
+const isMessageDialogVisible = ref(false)
+const messageContent = ref('')
+
+const showMessage = (message: string) => {
+  messageContent.value = message
+  isMessageDialogVisible.value = true
+}
+
 const defaultForm = {
   id: 0,
   name: '',
@@ -64,18 +76,21 @@ const fetchTemplates = async () => {
     if (search.value)
       query.append('search', search.value)
 
-    const response = await $api(`/api/email-templates?${query.toString()}`)
+    const response = await $api(`/email-templates?${query.toString()}`)
 
     if (response.data) {
       templates.value = response.data
       totalItems.value = response.meta?.total || response.data.length
-    } else {
+    }
+    else {
       templates.value = []
       totalItems.value = 0
     }
-  } catch (err: any) {
+  }
+  catch (err: any) {
     console.error('Failed to fetch templates:', err)
-  } finally {
+  }
+  finally {
     loading.value = false
   }
 }
@@ -85,6 +100,7 @@ onMounted(() => {
 })
 
 let searchTimeout: ReturnType<typeof setTimeout>
+
 const handleSearchInput = () => {
   clearTimeout(searchTimeout)
   searchTimeout = setTimeout(() => {
@@ -128,13 +144,13 @@ const submitForm = async () => {
       }
 
       if (dialogMode.value === 'add') {
-        await $api('/api/email-templates', {
+        await $api('/email-templates', {
           method: 'POST',
           body: payload,
         })
       }
       else {
-        await $api(`/api/email-templates/${form.value.id}`, {
+        await $api(`/email-templates/${form.value.id}`, {
           method: 'PUT',
           body: payload,
         })
@@ -145,7 +161,7 @@ const submitForm = async () => {
     }
     catch (error: any) {
       console.error('Submission error', error)
-      alert(error?.response?._data?.message || 'Failed to save template')
+      showMessage(error?.response?._data?.message || 'Failed to save template')
     }
     finally {
       isSubmitting.value = false
@@ -154,31 +170,27 @@ const submitForm = async () => {
 }
 
 // Delete Confirmation Dialog State
-const isDeleteDialogOpen = ref(false)
+const isDeleteDialogVisible = ref(false)
 const itemToDelete = ref<number | null>(null)
-const isDeleting = ref(false)
 
 const confirmDelete = (id: number) => {
   itemToDelete.value = id
-  isDeleteDialogOpen.value = true
+  isDeleteDialogVisible.value = true
 }
 
-const executeDelete = async () => {
-  if (!itemToDelete.value) return
-
-  isDeleting.value = true
-  try {
-    await $api(`/api/email-templates/${itemToDelete.value}`, { method: 'DELETE' })
-    fetchTemplates()
-    isDeleteDialogOpen.value = false
-  }
-  catch (error: any) {
-    console.error('Delete error', error)
-    alert(error?.response?._data?.message || 'Failed to delete template')
-  }
-  finally {
-    isDeleting.value = false
-    itemToDelete.value = null
+const handleDelete = async (confirmed: boolean) => {
+  if (confirmed && itemToDelete.value) {
+    try {
+      await $api(`/email-templates/${itemToDelete.value}`, { method: 'DELETE' })
+      fetchTemplates()
+    }
+    catch (error: any) {
+      console.error('Delete error', error)
+      showMessage(error?.response?._data?.message || 'Failed to delete template')
+    }
+    finally {
+      itemToDelete.value = null
+    }
   }
 }
 </script>
@@ -195,7 +207,12 @@ const executeDelete = async () => {
           Manage system email templates.
         </p>
       </div>
-      <VBtn color="primary" prepend-icon="tabler-plus" @click="openAddDialog">
+      <VBtn
+        color="primary"
+        prepend-icon="tabler-plus"
+        :disabled="!canManage('email templates')"
+        @click="openAddDialog"
+      >
         Add Template
       </VBtn>
     </div>
@@ -204,10 +221,19 @@ const executeDelete = async () => {
     <VCard class="mb-6">
       <VCardText>
         <VRow>
-          <VCol cols="12" md="6">
-            <VTextField v-model="search" placeholder="Search templates by name or slug..."
-              prepend-inner-icon="tabler-search" clearable hide-details @update:model-value="handleSearchInput"
-              @click:clear="handleSearch" />
+          <VCol
+            cols="12"
+            md="6"
+          >
+            <VTextField
+              v-model="search"
+              placeholder="Search templates by name or slug..."
+              prepend-inner-icon="tabler-search"
+              clearable
+              hide-details
+              @update:model-value="handleSearchInput"
+              @click:clear="handleSearch"
+            />
           </VCol>
         </VRow>
       </VCardText>
@@ -215,22 +241,39 @@ const executeDelete = async () => {
 
     <!-- Data Table -->
     <VCard>
-      <VDataTable :headers="headers" :items="templates" :loading="loading" :items-per-page="itemsPerPage" :page="page"
-        :items-length="totalItems" @update:page="page = $event; fetchTemplates()"
-        @update:items-per-page="itemsPerPage = $event; fetchTemplates()">
+      <VDataTable
+        :headers="headers"
+        :items="templates"
+        :loading="loading"
+        :items-per-page="itemsPerPage"
+        :page="page"
+        :items-length="totalItems"
+        @update:page="page = $event; fetchTemplates()"
+        @update:items-per-page="itemsPerPage = $event; fetchTemplates()"
+      >
         <template #item.name="{ item }">
           <span class="font-weight-medium">{{ item.name }}</span>
         </template>
 
         <template #item.slug="{ item }">
-          <VChip size="small" variant="tonal" class="font-monospace">
+          <VChip
+            size="small"
+            variant="tonal"
+            class="font-monospace"
+          >
             {{ item.slug }}
           </VChip>
         </template>
 
         <template #item.from="{ item }">
-          <span v-if="item.from" class="text-medium-emphasis">{{ item.from }}</span>
-          <span v-else class="text-disabled italic">Default</span>
+          <span
+            v-if="item.from"
+            class="text-medium-emphasis"
+          >{{ item.from }}</span>
+          <span
+            v-else
+            class="text-disabled italic"
+          >Default</span>
         </template>
 
         <template #item.created_at="{ item }">
@@ -240,45 +283,93 @@ const executeDelete = async () => {
         </template>
 
         <template #item.actions="{ item }">
-          <VBtn icon="tabler-edit" variant="text" size="small" color="warning" @click="openEditDialog(item)" />
-          <VBtn icon="tabler-trash" variant="text" size="small" color="error" @click="confirmDelete(item.id)" />
+          <VBtn
+            icon="tabler-edit"
+            variant="text"
+            size="small"
+            color="warning"
+            :disabled="!canManage('email templates')"
+            @click="openEditDialog(item)"
+          />
+          <VBtn
+            icon="tabler-trash"
+            variant="text"
+            size="small"
+            color="error"
+            :disabled="!canManage('email templates')"
+            @click="confirmDelete(item.id)"
+          />
         </template>
       </VDataTable>
     </VCard>
 
     <!-- Add/Edit Dialog -->
-    <VDialog v-model="isDialogVisible" max-width="500px">
+    <VDialog
+      v-model="isDialogVisible"
+      max-width="500px"
+    >
       <VCard>
         <VCardTitle class="pa-6 border-b d-flex justify-space-between align-center">
           <span class="text-h6">{{ dialogMode === 'add' ? 'Create New Template' : 'Edit Template' }}</span>
-          <VBtn icon="tabler-x" variant="text" size="small" @click="isDialogVisible = false" />
+          <VBtn
+            icon="tabler-x"
+            variant="text"
+            size="small"
+            @click="isDialogVisible = false"
+          />
         </VCardTitle>
         <VCardText class="pa-6">
-          <VForm ref="formRef" @submit.prevent="submitForm">
+          <VForm
+            ref="formRef"
+            @submit.prevent="submitForm"
+          >
             <VRow>
               <VCol cols="12">
-                <VTextField v-model="form.name" label="Template Name" placeholder="e.g. Welcome Email"
-                  :rules="[rules.required]" required />
+                <VTextField
+                  v-model="form.name"
+                  label="Template Name"
+                  placeholder="e.g. Welcome Email"
+                  :rules="[rules.required]"
+                  required
+                />
               </VCol>
 
               <VCol cols="12">
-                <VTextField v-model="form.slug" label="Slug (Optional)" placeholder="e.g. welcome_email"
-                  class="font-monospace" hint="Auto-generated if left blank." />
+                <VTextField
+                  v-model="form.slug"
+                  label="Slug (Optional)"
+                  placeholder="e.g. welcome_email"
+                  class="font-monospace"
+                  hint="Auto-generated if left blank."
+                />
               </VCol>
 
               <VCol cols="12">
-                <VTextField v-model="form.from" label="From Name (Optional)" placeholder="e.g. Acme Support"
-                  hint="Overrides global default if provided." />
+                <VTextField
+                  v-model="form.from"
+                  label="From Name (Optional)"
+                  placeholder="e.g. Acme Support"
+                  hint="Overrides global default if provided."
+                />
               </VCol>
             </VRow>
           </VForm>
         </VCardText>
         <VCardActions class="pa-6 border-t font-weight-bold">
           <VSpacer />
-          <VBtn color="secondary" variant="outlined" @click="isDialogVisible = false">
+          <VBtn
+            color="secondary"
+            variant="outlined"
+            @click="isDialogVisible = false"
+          >
             Cancel
           </VBtn>
-          <VBtn color="primary" variant="elevated" :loading="isSubmitting" @click="submitForm">
+          <VBtn
+            color="primary"
+            variant="elevated"
+            :loading="isSubmitting"
+            @click="submitForm"
+          >
             {{ dialogMode === 'add' ? 'Create Template' : 'Save Changes' }}
           </VBtn>
         </VCardActions>
@@ -286,25 +377,17 @@ const executeDelete = async () => {
     </VDialog>
 
     <!-- Delete Confirmation Dialog -->
-    <VDialog v-model="isDeleteDialogOpen" max-width="500px">
-      <VCard>
-        <VCardTitle class="pa-6 border-b d-flex justify-space-between align-center">
-          <span class="text-h6 text-error">Confirm Delete</span>
-          <VBtn icon="tabler-x" variant="text" size="small" @click="isDeleteDialogOpen = false" />
-        </VCardTitle>
-        <VCardText class="pa-6">
-          Are you sure you want to delete this email template? This action cannot be undone.
-        </VCardText>
-        <VCardActions class="pa-6 border-t font-weight-bold">
-          <VSpacer />
-          <VBtn color="secondary" variant="outlined" @click="isDeleteDialogOpen = false">
-            Cancel
-          </VBtn>
-          <VBtn color="error" variant="elevated" :loading="isDeleting" @click="executeDelete">
-            Delete
-          </VBtn>
-        </VCardActions>
-      </VCard>
-    </VDialog>
+    <ConfirmDialog
+      v-model:is-dialog-visible="isDeleteDialogVisible"
+      confirmation-question="Are you sure you want to delete this email template?"
+      @confirm="handleDelete"
+    />
+
+    <MessageDialog
+      v-model:is-dialog-visible="isMessageDialogVisible"
+      :message="messageContent"
+      color="error"
+      icon="tabler-alert-circle"
+    />
   </div>
 </template>

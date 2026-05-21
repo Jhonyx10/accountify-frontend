@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { onMounted, ref, computed } from 'vue'
+import { computed, onMounted, ref } from 'vue'
 import { useApi } from '@/composables/useApi'
+import { useModulePermission } from '@/plugins/casl/index'
 
 definePage({
   meta: {
@@ -8,6 +9,7 @@ definePage({
   },
 })
 
+const { canManage } = useModulePermission()
 interface StockItem {
   product_id: number
   product_name: string
@@ -35,14 +37,16 @@ const headers = [
 const fetchStock = async () => {
   try {
     loading.value = true
+
     const { data } = await useApi('/product-stock/summary').get().json()
 
-    if (data.value && data.value.data) {
-        stockItems.value = data.value.data
-    }
-  } catch (err) {
+    if (data.value && data.value.data)
+      stockItems.value = data.value.data
+  }
+  catch (err) {
     console.error('Error fetching stock summary:', err)
-  } finally {
+  }
+  finally {
     loading.value = false
   }
 }
@@ -52,17 +56,22 @@ onMounted(() => {
 })
 
 const filteredItems = computed(() => {
-  if (!search.value) return stockItems.value
+  if (!search.value)
+    return stockItems.value
   const lowerSearch = search.value.toLowerCase()
-  return stockItems.value.filter(item => 
-    item.product_name.toLowerCase().includes(lowerSearch) || 
-    (item.product_sku && item.product_sku.toLowerCase().includes(lowerSearch))
+
+  return stockItems.value.filter(item =>
+    item.product_name.toLowerCase().includes(lowerSearch)
+    || (item.product_sku && item.product_sku.toLowerCase().includes(lowerSearch)),
   )
 })
 
 const getStockColor = (quantity: number) => {
-  if (quantity <= 0) return 'error'
-  if (quantity <= 10) return 'warning'
+  if (quantity <= 0)
+    return 'error'
+  if (quantity <= 10)
+    return 'warning'
+
   return 'success'
 }
 </script>
@@ -83,6 +92,7 @@ const getStockColor = (quantity: number) => {
         color="primary"
         prepend-icon="tabler-plus"
         to="/product-stock/add"
+        :disabled="!canManage('product stocks')"
       >
         Add Manual Stock
       </VBtn>
@@ -92,7 +102,10 @@ const getStockColor = (quantity: number) => {
     <VCard class="mb-6">
       <VCardText>
         <VRow>
-          <VCol cols="12" md="4">
+          <VCol
+            cols="12"
+            md="4"
+          >
             <VTextField
               v-model="search"
               placeholder="Search by product or SKU..."
@@ -109,11 +122,11 @@ const getStockColor = (quantity: number) => {
     <!-- Data Table -->
     <VCard>
       <VDataTable
+        v-model:page="page"
         :headers="headers"
         :items="filteredItems"
         :loading="loading"
         :items-per-page="itemsPerPage"
-        v-model:page="page"
         hover
       >
         <template #item.product_name="{ item }">
@@ -137,10 +150,11 @@ const getStockColor = (quantity: number) => {
 
         <template #item.actions="{ item }">
           <IconBtn
+            :disabled="!canManage('product stocks')"
             :to="{ path: '/product-stock/add', query: { product_id: item.product_id } }"
             title="Adjust Stock for this item"
           >
-             <VIcon icon="tabler-plus" />
+            <VIcon icon="tabler-plus" />
           </IconBtn>
         </template>
       </VDataTable>

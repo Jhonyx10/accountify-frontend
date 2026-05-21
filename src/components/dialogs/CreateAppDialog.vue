@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import laptopGirl from '@images/illustrations/laptop-girl.png'
+import MessageDialog from '@/components/dialogs/MessageDialog.vue'
 
 const props = defineProps<{
   isDialogVisible: boolean
@@ -140,9 +141,16 @@ watch(() => props, () => {
     currentStep.value = 0
 })
 
+const isMessageDialogVisible = ref(false)
+const messageContent = ref('')
+
+const showMessage = (message: string) => {
+  messageContent.value = message
+  isMessageDialogVisible.value = true
+}
+
 const onSubmit = () => {
-  // eslint-disable-next-line no-alert
-  alert('submitted...!!')
+  showMessage('Application details submitted successfully!')
   emit('updatedData', createAppData.value)
 }
 </script>
@@ -449,6 +457,12 @@ const onSubmit = () => {
         </VRow>
       </VCardText>
     </VCard>
+
+    <MessageDialog
+      v-model:is-dialog-visible="isMessageDialogVisible"
+      :message="messageContent"
+      color="success"
+    />
   </VDialog>
 </template>
 

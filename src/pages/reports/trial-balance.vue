@@ -41,12 +41,13 @@ const fetchReport = async () => {
     })
 
     if (response?.data) {
-        reportData.value = response.data.accounts || []
-        _isBalanced.value = response.data.is_balanced
-        if (response.data.start_date) startDate.value = response.data.start_date
-        if (response.data.end_date) endDate.value = response.data.end_date
+      reportData.value = response.data.accounts || []
+      _isBalanced.value = response.data.is_balanced
+      if (response.data.start_date)
+        startDate.value = response.data.start_date
+      if (response.data.end_date)
+        endDate.value = response.data.end_date
     }
-
   }
   catch (error) {
     console.error('Failed to load trial balance', error)
@@ -79,31 +80,36 @@ const handleFilter = () => {
 const downloadPDF = async () => {
   try {
     downloading.value = true
+
     const url = `/reports/trial-balance/export?start_date=${startDate.value}&end_date=${endDate.value}`
     const token = useCookie('accessToken').value || localStorage.getItem('accessToken')
 
     const response = await fetch(`${import.meta.env.VITE_API_BASE_URL}${url}`, {
       method: 'GET',
       headers: {
-        'Authorization': `Bearer ${token}`,
-        'Accept': 'application/pdf',
+        Authorization: `Bearer ${token}`,
+        Accept: 'application/pdf',
       },
     })
 
-    if (!response.ok) throw new Error('Network response was not ok')
+    if (!response.ok)
+      throw new Error('Network response was not ok')
 
     const blob = await response.blob()
     const downloadUrl = window.URL.createObjectURL(blob)
     const link = document.createElement('a')
+
     link.href = downloadUrl
     link.setAttribute('download', `trial-balance-${startDate.value}-to-${endDate.value}.pdf`)
     document.body.appendChild(link)
     link.click()
     link.remove()
     window.URL.revokeObjectURL(downloadUrl)
-  } catch (error) {
+  }
+  catch (error) {
     console.error('Failed to download PDF:', error)
-  } finally {
+  }
+  finally {
     downloading.value = false
   }
 }

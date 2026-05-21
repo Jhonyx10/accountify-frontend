@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue'
+import { useModulePermission } from '@/plugins/casl/index'
+import MessageDialog from '@/components/dialogs/MessageDialog.vue'
 
 definePage({
   meta: {
@@ -7,8 +9,17 @@ definePage({
   },
 })
 
+const { canManage } = useModulePermission()
 const activeTab = ref('hero')
 const isSubmitting = ref(false)
+
+const isMessageDialogVisible = ref(false)
+const messageContent = ref('')
+
+const showMessage = (message: string) => {
+  messageContent.value = message
+  isMessageDialogVisible.value = true
+}
 
 const settings = ref({
   hero_headline: 'The Ultimate Accounting Software',
@@ -31,7 +42,7 @@ const saveSettings = () => {
   isSubmitting.value = true
   setTimeout(() => {
     isSubmitting.value = false
-    alert('Landing Page Content Saved Successfully!')
+    showMessage('Landing Page Content Saved Successfully!')
   }, 600)
 }
 
@@ -67,6 +78,7 @@ const removeTestimonial = (index: number) => {
         color="primary"
         prepend-icon="tabler-device-floppy"
         :loading="isSubmitting"
+        :disabled="!canManage('landing page')"
         @click="saveSettings"
       >
         Save Changes
@@ -146,6 +158,7 @@ const removeTestimonial = (index: number) => {
               color="primary"
               variant="tonal"
               prepend-icon="tabler-plus"
+              :disabled="!canManage('landing page')"
               @click="addFeature"
             >
               Add Feature
@@ -186,6 +199,7 @@ const removeTestimonial = (index: number) => {
             >
               <IconBtn
                 color="error"
+                :disabled="!canManage('landing page')"
                 @click="removeFeature(index)"
               >
                 <VIcon icon="tabler-trash" />
@@ -204,6 +218,7 @@ const removeTestimonial = (index: number) => {
               color="primary"
               variant="tonal"
               prepend-icon="tabler-plus"
+              :disabled="!canManage('landing page')"
               @click="addTestimonial"
             >
               Add
@@ -256,6 +271,7 @@ const removeTestimonial = (index: number) => {
                 >
                   <IconBtn
                     color="error"
+                    :disabled="!canManage('landing page')"
                     @click="removeTestimonial(index)"
                   >
                     <VIcon icon="tabler-trash" />
@@ -267,5 +283,11 @@ const removeTestimonial = (index: number) => {
         </VWindowItem>
       </VWindow>
     </VCard>
+
+    <MessageDialog
+      v-model:is-dialog-visible="isMessageDialogVisible"
+      :message="messageContent"
+      color="success"
+    />
   </div>
 </template>

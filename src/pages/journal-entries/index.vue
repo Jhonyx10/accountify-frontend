@@ -1,6 +1,9 @@
 <script setup lang="ts">
-import { $api } from '@/utils/api'
 import { onMounted, ref } from 'vue'
+import { $api } from '@/utils/api'
+import { useModulePermission } from '@/plugins/casl/index'
+import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
+import MessageDialog from '@/components/dialogs/MessageDialog.vue'
 
 definePage({
   meta: {
@@ -8,6 +11,7 @@ definePage({
   },
 })
 
+const { canManage } = useModulePermission()
 interface JournalEntry {
   id: number
   journal_id: string
@@ -23,6 +27,20 @@ const search = ref('')
 const page = ref(1)
 const itemsPerPage = ref(10)
 const totalItems = ref(0)
+const isDeleteDialogVisible = ref(false)
+const journalToDelete = ref<number | null>(null)
+
+const isMessageDialogVisible = ref(false)
+const messageTitle = ref('')
+const messageContent = ref('')
+const messageColor = ref('error')
+
+const showErrorMessage = (message: string) => {
+  messageTitle.value = 'Error'
+  messageContent.value = message
+  messageColor.value = 'error'
+  isMessageDialogVisible.value = true
+}
 
 const headers = [
   { title: 'Journal ID', key: 'journal_id', sortable: true },
@@ -46,7 +64,8 @@ const fetchJournals = async () => {
       },
     })
 
-    const data = response.data || response;
+    const data = response.data || response
+
     journalEntries.value = data
     totalItems.value = response.meta ? response.meta.total : data.length
   }
@@ -67,14 +86,20 @@ const handleSearch = () => {
   fetchJournals()
 }
 
-const handleDelete = async (id: number) => {
-  if (confirm('Are you sure you want to delete this journal entry? This will reverse its effect on the ledger.')) {
-      try {
-          await $api(`/journal-entries/${id}`, { method: 'DELETE' });
-          fetchJournals();
-      } catch (e: any) {
-          alert(e.response?.data?.message || 'Error deleting journal entry');
-      }
+const handleDelete = (id: number) => {
+  journalToDelete.value = id
+  isDeleteDialogVisible.value = true
+}
+
+const confirmDelete = async (confirmed: boolean) => {
+  if (confirmed && journalToDelete.value) {
+    try {
+      await $api(`/journal-entries/${journalToDelete.value}`, { method: 'DELETE' })
+      fetchJournals()
+    }
+    catch (e: any) {
+      showErrorMessage(e.response?.data?.message || 'Error deleting journal entry')
+    }
   }
 }
 </script>
@@ -95,6 +120,7 @@ const handleDelete = async (id: number) => {
         color="primary"
         prepend-icon="tabler-plus"
         to="/journal-entries/create"
+        :disabled="!canManage('journal entries')"
       >
         New Journal Entry
       </VBtn>
@@ -191,16 +217,32 @@ const handleDelete = async (id: number) => {
             size="small"
             color="warning"
             :to="`/journal-entries/${item.id}/edit`"
+            :disabled="!canManage('journal entries')"
           />
           <VBtn
             icon="tabler-trash"
             variant="text"
             size="small"
             color="error"
+            :disabled="!canManage('journal entries')"
             @click="handleDelete(item.id)"
           />
         </template>
       </VDataTable>
     </VCard>
+
+    <ConfirmDialog
+      v-model:is-dialog-visible="isDeleteDialogVisible"
+      confirmation-question="Are you sure you want to delete this journal entry? This will reverse its effect on the ledger."
+      @confirm="confirmDelete"
+    />
+
+    <MessageDialog
+      v-model:is-dialog-visible="isMessageDialogVisible"
+      :title="messageTitle"
+      :message="messageContent"
+      :color="messageColor"
+      icon="tabler-alert-circle"
+    />
   </div>
 </template>

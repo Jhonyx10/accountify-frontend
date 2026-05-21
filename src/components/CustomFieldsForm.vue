@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { ref, watch, onMounted } from 'vue'
+import { onMounted, ref, watch } from 'vue'
 
 const props = defineProps({
   moduleName: {
@@ -26,17 +26,21 @@ const fetchCustomFields = async () => {
     const res = await $api('/custom-fields', {
       query: { module: props.moduleName },
     })
+
     customFields.value = res.data || res || []
 
     // Initialize values based on v-model passed in, or empty
     const initValues: { [key: number]: any } = {}
-    customFields.value.forEach((field) => {
+
+    customFields.value.forEach(field => {
       initValues[field.id] = props.modelValue[field.id] !== undefined ? props.modelValue[field.id] : null
     })
     values.value = initValues
-  } catch (err) {
+  }
+  catch (err) {
     console.error('Failed to fetch custom fields', err)
-  } finally {
+  }
+  finally {
     loading.value = false
   }
 }
@@ -47,21 +51,21 @@ onMounted(() => {
 
 watch(
   () => values.value,
-  (newVal) => {
+  newVal => {
     emit('update:modelValue', newVal)
   },
-  { deep: true }
+  { deep: true },
 )
 
 // Ensure we react to changes from parent too (e.g. edit mode initialization)
 watch(
   () => props.modelValue,
-  (newVal) => {
+  newVal => {
     Object.keys(newVal).forEach(key => {
       values.value[Number(key)] = newVal[key]
     })
   },
-  { deep: true }
+  { deep: true },
 )
 
 const getRule = (field: any) => {

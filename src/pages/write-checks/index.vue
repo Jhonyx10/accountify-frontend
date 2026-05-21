@@ -1,6 +1,9 @@
 <script setup lang="ts">
 import { onMounted, ref } from 'vue'
 import { $api } from '@/utils/api'
+import { useModulePermission } from '@/plugins/casl/index'
+import ConfirmDialog from '@/components/dialogs/ConfirmDialog.vue'
+import MessageDialog from '@/components/dialogs/MessageDialog.vue'
 
 definePage({
   meta: {
@@ -9,6 +12,7 @@ definePage({
   },
 })
 
+const { canManage } = useModulePermission()
 interface WriteCheck {
   id: number
   transaction_date: string
@@ -27,6 +31,16 @@ const search = ref('')
 const page = ref(1)
 const itemsPerPage = ref(10)
 const totalItems = ref(0)
+const isDeleteDialogVisible = ref(false)
+const checkToDelete = ref<number | null>(null)
+
+const isMessageDialogVisible = ref(false)
+const messageContent = ref('')
+
+const showErrorMessage = (message: string) => {
+  messageContent.value = message
+  isMessageDialogVisible.value = true
+}
 
 const headers = [
   { title: 'Date', key: 'check_date', sortable: true },
@@ -42,6 +56,7 @@ const headers = [
 const fetchWriteChecks = async () => {
   try {
     loading.value = true
+
     const response = await $api('/write-checks', {
       params: {
         page: page.value,
@@ -49,6 +64,7 @@ const fetchWriteChecks = async () => {
         search: search.value || undefined,
       },
     })
+
     writeChecks.value = response.data || []
     totalItems.value = response.meta?.total ?? writeChecks.value.length
   }
@@ -67,16 +83,21 @@ const handleSearch = () => {
   fetchWriteChecks()
 }
 
-const handleDelete = async (id: number) => {
-  if (!confirm('Are you sure you want to delete this check record?'))
-    return
-  try {
-    await $api(`/write-checks/${id}`, { method: 'DELETE' })
-    await fetchWriteChecks()
-  }
-  catch (error) {
-    console.error('Delete failed:', error)
-    alert('Failed to delete check record.')
+const handleDelete = (id: number) => {
+  checkToDelete.value = id
+  isDeleteDialogVisible.value = true
+}
+
+const confirmDelete = async (confirmed: boolean) => {
+  if (confirmed && checkToDelete.value) {
+    try {
+      await $api(`/write-checks/${checkToDelete.value}`, { method: 'DELETE' })
+      await fetchWriteChecks()
+    }
+    catch (error) {
+      console.error('Delete failed:', error)
+      showErrorMessage('Failed to delete check record.')
+    }
   }
 }
 
@@ -87,6 +108,7 @@ const getStatusColor = (status: string) => {
     Voided: 'error',
     Draft: 'warning',
   }
+
   return map[status] || 'secondary'
 }
 </script>
@@ -107,6 +129,7 @@ const getStatusColor = (status: string) => {
         color="primary"
         prepend-icon="tabler-plus"
         to="/write-checks/create"
+        :disabled="!canManage('write checks')"
       >
         Write Check
       </VBtn>
@@ -199,12 +222,14 @@ const getStatusColor = (status: string) => {
             size="small"
             color="warning"
             :to="`/write-checks/${item.id}/edit`"
+            :disabled="!canManage('write checks')"
           />
           <VBtn
             icon="tabler-trash"
             variant="text"
             size="small"
             color="error"
+            :disabled="!canManage('write checks')"
             @click="handleDelete(item.id)"
           />
         </template>
@@ -218,5 +243,19 @@ const getStatusColor = (status: string) => {
         </template>
       </VDataTable>
     </VCard>
+
+    <ConfirmDialog
+      v-model:is-dialog-visible="isDeleteDialogVisible"
+      confirmation-question="Are you sure you want to delete this check record?"
+      @confirm="confirmDelete"
+    />
+
+    <MessageDialog
+      v-model:is-dialog-visible="isMessageDialogVisible"
+      title="Error"
+      :message="messageContent"
+      color="error"
+      icon="tabler-alert-circle"
+    />
   </div>
 </template>

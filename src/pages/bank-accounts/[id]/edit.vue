@@ -1,7 +1,7 @@
 <script setup lang="ts">
-import { $api } from '@/utils/api'
 import { onMounted, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
+import { $api } from '@/utils/api'
 
 definePage({
   meta: {
@@ -43,10 +43,11 @@ const fetchAccountData = async () => {
 
     const [accountRes, coaRes]: any = await Promise.all([
       $api(`/bank-accounts/${route.params.id}`),
-      $api('/chart-of-accounts', { params: { per_page: -1 } })
+      $api('/chart-of-accounts', { params: { per_page: -1 } }),
     ])
 
     const data = accountRes.data || accountRes
+
     form.value = {
       bank_name: data.bank_name || '',
       holder_name: data.holder_name || '',
@@ -58,6 +59,7 @@ const fetchAccountData = async () => {
     }
 
     const coaData = coaRes.data || coaRes
+
     chartAccounts.value = coaData.map((a: any) => ({
       title: a.code ? `${a.code} - ${a.name}` : a.name,
       value: a.id,
